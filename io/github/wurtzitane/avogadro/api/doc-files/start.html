@@ -65,7 +65,7 @@ loadScripts(document, 'script');</script>
         starts with a JSON file you can write in any text editor. The same recipe is available in
         five programming and scripting languages.
       </p>
-      
+
       <h2 id="start-setup">1. Install the basics</h2>
       <p>
         Use Avogadro with <strong>Minecraft 1.12.2, Cleanroom, and ModularUI</strong>. Java
@@ -160,14 +160,17 @@ public class WaterExample {
     public static CompletableFuture&lt;MoleculeView&gt; register() {
         var water = AvogadroApi.builder("guide:water")
             .name("Water")
+
             .atom("O", 0, 0, 0)
             .atom("H", 0.7586, 0.5043, 0)
             .atom("H", -0.7586, 0.5043, 0)
+
             .bond(0, 1)
             .bond(0, 2)
             .items("minecraft:water_bucket")
             .fluids("minecraft:water")
             .generateItem(true)
+
             .build();
         return AvogadroApi.owner("guide")
             .register(water);
@@ -194,6 +197,7 @@ object WaterRecipe {
       .atom("O", 0.0, 0.0, 0.0)
       .atom("H", 0.7586, 0.5043, 0.0)
       .atom("H", -0.7586, 0.5043, 0.0)
+
       .bond(0, 1)
       .bond(0, 2)
       .items("minecraft:water_bucket")
@@ -204,9 +208,11 @@ object WaterRecipe {
         <pre data-wiki-readable="true" data-language="zenscript" tabindex="0" role="region" aria-label="Add water using CraftTweaker"><code class="language-zenscript">import mods.avogadro.Molecules;
 
 val water = Molecules.fragment()
+
     .atom("O", 0.0, 0.0, 0.0)
     .atom("H", 0.7586, 0.5043, 0.0)
     .atom("H", -0.7586, 0.5043, 0.0)
+
     .bond(0, 1, 1)
     .bond(0, 2, 1);
 

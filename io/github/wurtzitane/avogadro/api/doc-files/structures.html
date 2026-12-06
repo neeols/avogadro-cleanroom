@@ -65,7 +65,7 @@ loadScripts(document, 'script');</script>
         methanol or edit a copy to make an ammonia model. Named attachment points let you refer to
         connection atoms without keeping track of their indices yourself.
       </p>
-      
+
       <div class="av-language">
         <span class="av-language-controls">Example language</span><noscript>Java, Groovy, and JSON variants are all shown below. Enable JavaScript to choose
           one.</noscript><span class="av-step"> Your choice applies across the guides.</span>
@@ -96,12 +96,15 @@ import java.util.Map;</code>
         .atom("O", 0, 0, 0)
         .atom("H", .7586, .5043, 0)
         .atom("H", -.7586, .5043, 0)
+
         .bond(0, 1)
         .bond(0, 2)
         .attachment("oxygen", 0)
+
         .atomConfiguration(0, new AtomicConfiguration(8, 8, 0, List.of(2, 6)))
         .atomConfiguration(1, new AtomicConfiguration(1, 0, 0, List.of(1)))
         .atomConfiguration(2, new AtomicConfiguration(1, 0, 0, List.of(1)))
+
         .build();
 }</code>
 </pre>
@@ -116,12 +119,15 @@ import java.util.Map;</code>
         .atom("O", 0, 0, 0)
         .atom("H", .7586, .5043, 0)
         .atom("H", -.7586, .5043, 0)
+
         .bond(0, 1)
         .bond(0, 2)
         .attachment("oxygen", 0)
+
         .atomConfiguration(0, new AtomicConfiguration(8, 8, 0, List.of(2, 6)))
         .atomConfiguration(1, new AtomicConfiguration(1, 0, 0, List.of(1)))
         .atomConfiguration(2, new AtomicConfiguration(1, 0, 0, List.of(1)))
+
         .build();
 }</code>
 </pre>
@@ -277,10 +283,12 @@ import java.util.Map;</code>
         .atom("H", -.36, 1.03, 0)
         .atom("H", -.36, -.515, .892)
         .atom("H", -.36, -.515, -.892)
+
         .bond(0, 1)
         .bond(0, 2)
         .bond(0, 3)
         .attachment("carbon", 0)
+
         .build();
 }</code>
 </pre>
@@ -295,10 +303,12 @@ import java.util.Map;</code>
         .atom("H", -.36, 1.03, 0)
         .atom("H", -.36, -.515, .892)
         .atom("H", -.36, -.515, -.892)
+
         .bond(0, 1)
         .bond(0, 2)
         .bond(0, 3)
         .attachment("carbon", 0)
+
         .build();
 }</code>
 </pre>
@@ -321,8 +331,10 @@ import java.util.Map;</code>
     return new StructureBuilder()
         .atom("O", 1.43, 0, 0)
         .atom("H", 1.8, .85, 0)
+
         .bond(0, 1)
         .attachment("oxygen", 0)
+
         .build();
 }</code>
 </pre>
@@ -336,8 +348,10 @@ import java.util.Map;</code>
     return new StructureBuilder()
         .atom("O", 1.43, 0, 0)
         .atom("H", 1.8, .85, 0)
+
         .bond(0, 1)
         .attachment("oxygen", 0)
+
         .build();
 }</code>
 </pre>
@@ -369,6 +383,7 @@ import java.util.Map;</code>
     return StructureAssembly.builder()
         .part("methyl", methyl())
         .part("hydroxyl", hydroxyl())
+
         .link("methyl/carbon", "hydroxyl/oxygen", BondType.SINGLE)
         .build()
         .build(); // recipe first, then finite geometry
@@ -384,6 +399,7 @@ import java.util.Map;</code>
     return StructureAssembly.builder()
         .part("methyl", methyl())
         .part("hydroxyl", hydroxyl())
+
         .link("methyl/carbon", "hydroxyl/oxygen", BondType.SINGLE)
         .build()
         .build(); // recipe first, then finite geometry
@@ -625,12 +641,15 @@ public static StructureFragment water() {
             -.7586,
             .5043,
             0)
+
         .bond(0, 1)
         .bond(0, 2)
         .attachment("oxygen", 0)
+
         .atomConfiguration(0, new AtomicConfiguration(8, 8, 0, List.of(2, 6)))
         .atomConfiguration(1, new AtomicConfiguration(1, 0, 0, List.of(1)))
         .atomConfiguration(2, new AtomicConfiguration(1, 0, 0, List.of(1)))
+
         .build();
 }</code>
 </pre>
@@ -664,12 +683,15 @@ public static StructureFragment water() {
             -.7586,
             .5043,
             0)
+
         .bond(0, 1)
         .bond(0, 2)
         .attachment("oxygen", 0)
+
         .atomConfiguration(0, new AtomicConfiguration(8, 8, 0, List.of(2, 6)))
         .atomConfiguration(1, new AtomicConfiguration(1, 0, 0, List.of(1)))
         .atomConfiguration(2, new AtomicConfiguration(1, 0, 0, List.of(1)))
+
         .build();
 }</code>
 </pre>
@@ -704,6 +726,7 @@ public static StructureFragment water() {
         .moveAtom(2, -.9, -.95, 0)
         .atom("H", -1.65, -.6, .4)
         .setBond(2, 3, BondType.SINGLE)
+
         .build();
 }</code>
 </pre>
@@ -719,6 +742,7 @@ public static StructureFragment water() {
         .moveAtom(2, -.9, -.95, 0)
         .atom("H", -1.65, -.6, .4)
         .setBond(2, 3, BondType.SINGLE)
+
         .build();
 }</code>
 </pre>
@@ -860,12 +884,15 @@ public static StructureFragment water() {
             -.7586,
             .5043,
             0)
+
         .bond(0, 1)
         .bond(0, 2)
         .attachment("oxygen", 0)
+
         .atomConfiguration(0, new AtomicConfiguration(8, 8, 0, List.of(2, 6)))
         .atomConfiguration(1, new AtomicConfiguration(1, 0, 0, List.of(1)))
         .atomConfiguration(2, new AtomicConfiguration(1, 0, 0, List.of(1)))
+
         .build();
 }</code>
 </pre>
@@ -898,12 +925,15 @@ public static StructureFragment water() {
             -.7586,
             .5043,
             0)
+
         .bond(0, 1)
         .bond(0, 2)
         .attachment("oxygen", 0)
+
         .atomConfiguration(0, new AtomicConfiguration(8, 8, 0, List.of(2, 6)))
         .atomConfiguration(1, new AtomicConfiguration(1, 0, 0, List.of(1)))
         .atomConfiguration(2, new AtomicConfiguration(1, 0, 0, List.of(1)))
+
         .build();
 }</code>
 </pre>
@@ -1036,18 +1066,21 @@ public static StructureFragment water() {
             int h1 = unit.addAtom("H", x, y, .95);
             int h2 = unit.addAtom("H", x, y, -.95);
             unit.bond(atom, h1)
+
                 .bond(atom, h2);
         }
     }
     // Indices after H insertion: O=0, first C=1, second C=4.
     var fragment = unit.bond(0,
         1)
+
         .bond(1,
             4)
         .attachment("head",
             0)
         .attachment("tail",
             4)
+
         .build();
     double c = Math.cos(Math.PI / 3), s = Math.sin(Math.PI / 3);
     double[][] turn = {
@@ -1062,7 +1095,9 @@ public static StructureFragment water() {
     return StructureAssembly.builder()
         .repeat("ring", StructureAssembly.builder()
             .part("unit", fragment)
+
             .build(), 6, turn)
+
         .neighbor("unit/tail", "unit/head", 1, BondType.SINGLE)
     // Neighbor links leave the boundary open; this closes it explicitly.
         .link("ring[last]/unit/tail", "ring[first]/unit/head", BondType.SINGLE)
@@ -1083,6 +1118,7 @@ molecule.name("18-crown-6")
 def assembly1 = molecules.assemblyBuilder()
 def assembly2 = molecules.assemblyBuilder()
 def fragment3 = molecules.structureBuilder()
+
 fragment3.atom("O", 4.4, 0.0, 0.0)
 fragment3.atom("C", 4.134647531457998, 1.5048886306329425, 0.0)
 fragment3.atom("H", 4.134647531457998, 1.5048886306329425, 0.95)
@@ -1090,6 +1126,7 @@ fragment3.atom("H", 4.134647531457998, 1.5048886306329425, -0.95)
 fragment3.atom("C", 3.3705955497235034, 2.828265482620773, 0.0)
 fragment3.atom("H", 3.3705955497235034, 2.828265482620773, 0.95)
 fragment3.atom("H", 3.3705955497235034, 2.828265482620773, -0.95)
+
 fragment3.bond(1, 2, BondType.SINGLE)
 fragment3.bond(1, 3, BondType.SINGLE)
 fragment3.bond(4, 5, BondType.SINGLE)
@@ -1098,8 +1135,10 @@ fragment3.bond(0, 1, BondType.SINGLE)
 fragment3.bond(1, 4, BondType.SINGLE)
 fragment3.attachment("head", 0)
 fragment3.attachment("tail", 4)
+
 def geometry4 = fragment3.build()
 assembly2.part("unit", geometry4)
+
 def geometryRecipe5 = assembly2.build()
 assembly1.repeat("ring",
     geometryRecipe5,
@@ -1325,6 +1364,7 @@ molecules.register(molecule)</code>
           inferred reactions.
         </p>
         <pre data-wiki-readable="true" data-language="java" tabindex="0" role="region" aria-label="Repeat a connected row of carbon atoms — java"><code class="language-java">var cell = new StructureBuilder()
+
     .atom("C", 0, 0, 0)
     .cell(new double[][] {
         {
@@ -1335,6 +1375,7 @@ molecules.register(molecule)</code>
         1
     })
     .build();
+
 var chain = cell.repeat(new int[] {
     3
 }, new boolean[] {
@@ -1362,8 +1403,10 @@ def moved = chain.translate(2d, 0d, 0d)
     .rotate(0d, 0d, 1d, 90d)</code>
 </pre>
         <pre data-wiki-readable="true" data-language="scala" tabindex="0" role="region" aria-label="Repeat a connected row of carbon atoms — scala"><code class="language-scala">val cell = Avogadro.fragment { b =&gt;
+
   b.atom("C", 0, 0, 0)
       .cell(Array(Array(1.42, 0.0, 0.0)))
+
       .link(0, 0, Array(1))
 }
 val chain = cell.repeat(Array(3), Array(false))
@@ -1371,10 +1414,13 @@ val moved = chain.translate(2, 0, 0)
       .rotate(0, 0, 1, 90)</code>
 </pre>
         <pre data-wiki-readable="true" data-language="zenscript" tabindex="0" role="region" aria-label="Repeat a connected row of carbon atoms — zenscript"><code class="language-zenscript">val cell = Molecules.fragment()
+
     .atom("C", 0.0, 0.0, 0.0)
     .cell([[1.42, 0.0, 0.0]])
+
     .link(0, 0, [1], "SINGLE")
     .build();
+
 val chain = cell.repeat([3], [false]);
 val moved = chain.translate(2.0, 0.0, 0.0)
     .rotate(0.0, 0.0, 1.0, 90.0);
@@ -1405,14 +1451,19 @@ Molecules.molecule("my_pack:chain")
           each original atom, or <code>-1</code> if it was removed.
         </p>
         <pre data-wiki-readable="true" data-language="java" tabindex="0" role="region" aria-label="Edit a copy and keep the original structure — java"><code class="language-java">var hydroxyl = new StructureBuilder()
+
     .atom("O", 0, 0, 0)
     .atom("H", 0.96, 0, 0)
+
     .bond(0, 1)
     .attachment("oxygen", 0)
+
     .build();
+
 var result = hydroxyl.edit()
     .moveAtom(1, 0.97, 0, 0)
     .removeAtom(1)
+
     .build();
 int oxygenNow = result.remap(0);
 int removedHydrogen = result.remap(1);
@@ -1447,8 +1498,11 @@ def removedHydrogen = result.remap(1)
 def edited = result.fragment()</code>
 </pre>
         <pre data-wiki-readable="true" data-language="scala" tabindex="0" role="region" aria-label="Edit a copy and keep the original structure — scala"><code class="language-scala">val hydroxyl = Avogadro.fragment { b =&gt;
+
   b.atom("O", 0, 0, 0)
+
       .atom("H", 0.96, 0, 0)
+
       .bond(0, 1)
       .attachment("oxygen", 0)
 }
@@ -1461,15 +1515,21 @@ val removedHydrogen = result.remap(1)
 val edited = result.fragment()</code>
 </pre>
         <pre data-wiki-readable="true" data-language="zenscript" tabindex="0" role="region" aria-label="Edit a copy and keep the original structure — zenscript"><code class="language-zenscript">val hydroxyl = Molecules.fragment()
+
     .atom("O", 0.0, 0.0, 0.0)
     .atom("H", 0.96, 0.0, 0.0)
+
     .bond(0, 1, 1)
     .attachment("oxygen", 0)
+
     .build();
+
 val result = hydroxyl.edit()
     .moveAtom(1, 0.97, 0.0, 0.0)
     .removeAtoms([1])
+
     .build();
+
 val oxygenNow = result.remap(0);
 val removedHydrogen = result.remap(1);
 val edited = result.geometry;</code>

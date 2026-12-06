@@ -65,7 +65,7 @@ loadScripts(document, 'script');</script>
         preview. Each example supplies the model and export settings, submits the request on the
         client thread, and keeps the returned job to check its result.
       </p>
-      
+
       <div class="av-language">
         <span class="av-language-controls">Example language</span><noscript>Java, Groovy, and JSON variants are all shown below. Enable JavaScript to choose
           one.</noscript><span class="av-step"> Your choice applies across the guides.</span>
@@ -103,6 +103,7 @@ import net.minecraft.item.ItemStack;</code>
         .secondsPerRotation(3)
         .background(0xf8f7f2)
         .filename("aspirin.gif")
+
         .build();
     return AvogadroClientApi.exports()
         .submit(MediaExportRequest.molecule(aspirin)
@@ -122,6 +123,7 @@ import net.minecraft.item.ItemStack;</code>
         .secondsPerRotation(3)
         .background(0xf8f7f2)
         .filename("aspirin.gif")
+
         .build();
     return AvogadroClientApi.exports()
         .submit(MediaExportRequest.molecule(aspirin)
@@ -165,6 +167,7 @@ import net.minecraft.item.ItemStack;</code>
         .secondsPerRotation(3)
         .background(0xf8f7f2)
         .filename("gallery.gif")
+
         .build();
     return AvogadroClientApi.exports()
         .submit(MediaExportRequest.molecules(molecules)
@@ -186,6 +189,7 @@ import net.minecraft.item.ItemStack;</code>
         .secondsPerRotation(3)
         .background(0xf8f7f2)
         .filename("gallery.gif")
+
         .build();
     return AvogadroClientApi.exports()
         .submit(MediaExportRequest.molecules(molecules)
@@ -230,6 +234,7 @@ import net.minecraft.item.ItemStack;</code>
         .background(0xf8f7f2)
         .encoder(ffmpeg.toString())
         .filename("caffeine.mp4")
+
         .build();
     return AvogadroClientApi.exports()
         .submit(MediaExportRequest.molecule(caffeine)
@@ -251,6 +256,7 @@ import net.minecraft.item.ItemStack;</code>
         .background(0xf8f7f2)
         .encoder(ffmpeg.toString())
         .filename("caffeine.mp4")
+
         .build();
     return AvogadroClientApi.exports()
         .submit(MediaExportRequest.molecule(caffeine)
@@ -300,6 +306,7 @@ import net.minecraft.item.ItemStack;</code>
         .textScale(2)
         .background(0xf8f7f2)
         .filename("water-card.gif")
+
         .build();
     return AvogadroClientApi.exports()
         .submit(
@@ -323,6 +330,7 @@ import net.minecraft.item.ItemStack;</code>
         .textScale(2)
         .background(0xf8f7f2)
         .filename("water-card.gif")
+
         .build();
     return AvogadroClientApi.exports()
         .submit(
@@ -368,6 +376,7 @@ import net.minecraft.item.ItemStack;</code>
         .secondsPerRotation(3)
         .background(0xf8f7f2)
         .filename("oxygen.gif")
+
         .build();
     return AvogadroClientApi.exports()
         .submit(
@@ -390,6 +399,7 @@ import net.minecraft.item.ItemStack;</code>
         .secondsPerRotation(3)
         .background(0xf8f7f2)
         .filename("oxygen.gif")
+
         .build();
     return AvogadroClientApi.exports()
         .submit(
@@ -434,6 +444,7 @@ import net.minecraft.item.ItemStack;</code>
         .secondsPerRotation(3)
         .background(0xf8f7f2)
         .filename("polyisoprene.gif")
+
         .build();
     return AvogadroClientApi.exports()
         .submit(MediaExportRequest
@@ -455,6 +466,7 @@ import net.minecraft.item.ItemStack;</code>
         .secondsPerRotation(3)
         .background(0xf8f7f2)
         .filename("polyisoprene.gif")
+
         .build();
     return AvogadroClientApi.exports()
         .submit(MediaExportRequest
@@ -924,8 +936,10 @@ public class WaterPresentation {
                 .size(850,
                     600)
                 .filename("water.gif")
+
                 .build())
             .build();
+
         var job = AvogadroClientApi.exports()
             .submit(request);
         job.onComplete(result -&gt; System.out.println(result.state()));
@@ -959,8 +973,10 @@ def request = MediaExportRequest.molecule(definition)
     .options(ExportOptions.builder(1)
         .size(850, 600)
         .filename('water.gif')
+
         .build())
     .build()
+
 def job = AvogadroClientApi.exports()
     .submit(request)
 job.onComplete {

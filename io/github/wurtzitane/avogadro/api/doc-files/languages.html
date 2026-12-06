@@ -56,13 +56,13 @@ loadScripts(document, 'script');</script>
 <div class="main-grid">
 <main role="main"><div class="av-guide" data-languages="java kotlin groovy scala zenscript">
       <h1 id="molecule-api-recipes-heading">Molecule API recipes</h1>
-      
+
       <p class="av-lead">
         Choose Java, Kotlin, Scala, Groovy, or ZenScript to build water, register it for a bucket,
         and query the result. Later examples draw the model and export a GIF. Each language calls
         the same Java implementation and follows the same registration and cleanup rules.
       </p>
-      
+
 
       <h2 id="runtime">Install the support needed by your language</h2>
       <p>
@@ -95,6 +95,7 @@ public class WaterRegistration {
             .smiles("[H]O[H]")
             .items("minecraft:water_bucket")
             .fluids("water")
+
             .build();
         AvogadroApi.owner("my_mod")
             .register(water)
@@ -224,14 +225,19 @@ val geometry = Molecules.geometry("my_pack:water");</code>
           each original atom, or <code>-1</code> if it was removed.
         </p>
         <pre data-wiki-readable="true" data-language="java" tabindex="0" role="region" aria-label="Edit a copy and keep the original structure — java"><code class="language-java">var hydroxyl = new StructureBuilder()
+
     .atom("O", 0, 0, 0)
     .atom("H", 0.96, 0, 0)
+
     .bond(0, 1)
     .attachment("oxygen", 0)
+
     .build();
+
 var result = hydroxyl.edit()
     .moveAtom(1, 0.97, 0, 0)
     .removeAtom(1)
+
     .build();
 int oxygenNow = result.remap(0);
 int removedHydrogen = result.remap(1);
@@ -266,8 +272,11 @@ def removedHydrogen = result.remap(1)
 def edited = result.fragment()</code>
 </pre>
         <pre data-wiki-readable="true" data-language="scala" tabindex="0" role="region" aria-label="Edit a copy and keep the original structure — scala"><code class="language-scala">val hydroxyl = Avogadro.fragment { b =&gt;
+
   b.atom("O", 0, 0, 0)
+
       .atom("H", 0.96, 0, 0)
+
       .bond(0, 1)
       .attachment("oxygen", 0)
 }
@@ -280,15 +289,21 @@ val removedHydrogen = result.remap(1)
 val edited = result.fragment()</code>
 </pre>
         <pre data-wiki-readable="true" data-language="zenscript" tabindex="0" role="region" aria-label="Edit a copy and keep the original structure — zenscript"><code class="language-zenscript">val hydroxyl = Molecules.fragment()
+
     .atom("O", 0.0, 0.0, 0.0)
     .atom("H", 0.96, 0.0, 0.0)
+
     .bond(0, 1, 1)
     .attachment("oxygen", 0)
+
     .build();
+
 val result = hydroxyl.edit()
     .moveAtom(1, 0.97, 0.0, 0.0)
     .removeAtoms([1])
+
     .build();
+
 val oxygenNow = result.remap(0);
 val removedHydrogen = result.remap(1);
 val edited = result.geometry;</code>
@@ -310,6 +325,7 @@ val edited = result.geometry;</code>
           inferred reactions.
         </p>
         <pre data-wiki-readable="true" data-language="java" tabindex="0" role="region" aria-label="Repeat a connected row of carbon atoms — java"><code class="language-java">var cell = new StructureBuilder()
+
     .atom("C", 0, 0, 0)
     .cell(new double[][] {
         {
@@ -320,6 +336,7 @@ val edited = result.geometry;</code>
         1
     })
     .build();
+
 var chain = cell.repeat(new int[] {
     3
 }, new boolean[] {
@@ -347,8 +364,10 @@ def moved = chain.translate(2d, 0d, 0d)
     .rotate(0d, 0d, 1d, 90d)</code>
 </pre>
         <pre data-wiki-readable="true" data-language="scala" tabindex="0" role="region" aria-label="Repeat a connected row of carbon atoms — scala"><code class="language-scala">val cell = Avogadro.fragment { b =&gt;
+
   b.atom("C", 0, 0, 0)
       .cell(Array(Array(1.42, 0.0, 0.0)))
+
       .link(0, 0, Array(1))
 }
 val chain = cell.repeat(Array(3), Array(false))
@@ -356,10 +375,13 @@ val moved = chain.translate(2, 0, 0)
       .rotate(0, 0, 1, 90)</code>
 </pre>
         <pre data-wiki-readable="true" data-language="zenscript" tabindex="0" role="region" aria-label="Repeat a connected row of carbon atoms — zenscript"><code class="language-zenscript">val cell = Molecules.fragment()
+
     .atom("C", 0.0, 0.0, 0.0)
     .cell([[1.42, 0.0, 0.0]])
+
     .link(0, 0, [1], "SINGLE")
     .build();
+
 val chain = cell.repeat([3], [false]);
 val moved = chain.translate(2.0, 0.0, 0.0)
     .rotate(0.0, 0.0, 1.0, 90.0);
@@ -394,7 +416,9 @@ public class WaterReplacement {
             .smiles("[H]O[H]")
             .items("minecraft:water_bucket")
             .fluids("minecraft:water")
+
             .build();
+
         var batch = new MoleculeBatch();
         batch.register(water);
         batch.itemTag("my_mod:water_items", false, "minecraft:water_bucket");
@@ -574,8 +598,10 @@ public class WaterPresentation {
                 .size(850,
                     600)
                 .filename("water.gif")
+
                 .build())
             .build();
+
         var job = AvogadroClientApi.exports()
             .submit(request);
         job.onComplete(result -&gt; System.out.println(result.state()));
@@ -609,8 +635,10 @@ def request = MediaExportRequest.molecule(definition)
     .options(ExportOptions.builder(1)
         .size(850, 600)
         .filename('water.gif')
+
         .build())
     .build()
+
 def job = AvogadroClientApi.exports()
     .submit(request)
 job.onComplete {
@@ -705,7 +733,7 @@ val view = AvogadroCoroutines.registerAwait("my_mod", water)</code></pre>
         execution resumes. Schedule Minecraft UI work on the client thread. Groovy still uses
         closures and ordinary collections; CraftTweaker uses its typed callbacks and job objects.
       </p>
-      
+
 <section class="av-call-guide">
         <h2 id="languages-call-sequence">Calls used in the examples</h2>
         <table>

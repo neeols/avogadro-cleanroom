@@ -64,7 +64,7 @@ loadScripts(document, 'script');</script>
         carbon → dark gray and oxygen → red under a name belonging to your mod. You can later
         replace that map, change selected colors, or remove it.
       </p>
-      
+
       <figure>
         <img src="chemistry-colors.png" alt="The same lactic-acid geometry in its original palette and a blue-carbon, amber-oxygen palette" style="max-width:100%;height:auto"/>
         <figcaption>
@@ -223,6 +223,7 @@ AvogadroClientApi.reloadElementColors()
 
 var options = MoleculeRenderOptions.builder()
     .palette(Map.of("C", 0x365E9D, "O", 0xE99A24))
+
     .build();</code></pre>
       <p>
         Build options once and reuse them. Options deliberately capture colors; rebuild them when a

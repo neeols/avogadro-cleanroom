@@ -65,7 +65,7 @@ loadScripts(document, 'script');</script>
         carbon-13 atom, or show sodium chloride as charged atoms. You supply the proton, neutron,
         and electron counts through <code>AtomicConfiguration</code>.
       </p>
-      
+
       <div class="av-language">
         <span class="av-language-controls">Example language</span><noscript>Java, Groovy, and JSON variants are all shown below. Enable JavaScript to choose
           one.</noscript><span class="av-step"> Your choice applies across the guides.</span>
@@ -195,6 +195,7 @@ public static StructureFragment methanol() {
     return StructureAssembly.builder()
         .part("methyl", methyl())
         .part("hydroxyl", hydroxyl())
+
         .link("methyl/carbon",
             "hydroxyl/oxygen",
             BondType.SINGLE)
@@ -220,6 +221,7 @@ public static StructureFragment methyl() {
             -.36,
             -.515,
             -.892)
+
         .bond(0,
             1)
         .bond(0,
@@ -228,6 +230,7 @@ public static StructureFragment methyl() {
             3)
         .attachment("carbon",
             0)
+
         .build();
 }
 
@@ -242,10 +245,12 @@ public static StructureFragment hydroxyl() {
             1.8,
             .85,
             0)
+
         .bond(0,
             1)
         .attachment("oxygen",
             0)
+
         .build();
 }</code></pre>
         </div>
@@ -265,6 +270,7 @@ public static StructureFragment methanol() {
     return StructureAssembly.builder()
         .part("methyl", methyl())
         .part("hydroxyl", hydroxyl())
+
         .link("methyl/carbon",
             "hydroxyl/oxygen",
             BondType.SINGLE)
@@ -290,6 +296,7 @@ public static StructureFragment methyl() {
             -.36,
             -.515,
             -.892)
+
         .bond(0,
             1)
         .bond(0,
@@ -298,6 +305,7 @@ public static StructureFragment methyl() {
             3)
         .attachment("carbon",
             0)
+
         .build();
 }
 
@@ -312,10 +320,12 @@ public static StructureFragment hydroxyl() {
             1.8,
             .85,
             0)
+
         .bond(0,
             1)
         .attachment("oxygen",
             0)
+
         .build();
 }</code></pre>
         </div>
@@ -358,6 +368,7 @@ public static StructureFragment hydroxyl() {
         .atom("Na", 0, 0, 0)
         .noBonds()
         .atomConfiguration(0, 11, 12, 1, 2, 8)
+
         .build();
 }</code></pre>
         </div>
@@ -371,6 +382,7 @@ public static StructureFragment hydroxyl() {
         .atom("Na", 0, 0, 0)
         .noBonds()
         .atomConfiguration(0, 11, 12, 1, 2, 8)
+
         .build();
 }</code></pre>
         </div>
@@ -583,6 +595,8 @@ public static StructureFragment hydroxyl() {
         <strong>Atomic tooltip preview</strong> in Controls → Avogadro. This affects single-atom
         elements; O2 and other multi-atom structures keep their molecular preview.
       </p>
+      <p>To hide the mass on Avogadro molecule items, turn off <strong>Show mass in molecule
+        tooltips</strong> under <strong>Mod Options → Avogadro → Tooltips</strong>.</p>
       <p>
         At normal zoom, atom balls remain opaque. Zoom in to reveal nuclei, electrons and their
         paths. Molecules with fewer atoms reach this view earlier. Particle visibility and viewer
@@ -619,7 +633,19 @@ public static StructureFragment hydroxyl() {
       </p>
       <p>
         With Offscreen installed, <strong>Pop out</strong> moves the viewer into a desktop window
-        and closes the in-game menu once the window is ready.
+        and closes the in-game menu once the window is ready. The desktop window uses the system
+        title bar and fits the active panel. On Windows, drag the window border to change scale
+        in whole steps. The window offers the scales that fit the monitor.
+      </p>
+      <p>
+        In <strong>Mod Options → Avogadro → Atom viewer and exports</strong>, turn on
+        <strong>Solid atoms on zoom</strong> to keep the ball-and-stick model at every zoom level.
+        You can still select an atom to inspect its internal parts. Turn off
+        <strong>Show atom hover label</strong> to hide the symbol and number shown when you point
+        at an atom. Turn off
+        <strong>Confirm large crystal previews</strong> to load larger repeats directly, within the
+        preview atom limit. Set <strong>Offscreen frame rate</strong> to cap popped-out viewers
+        separately. A value of <code>0</code> follows the in-game viewer limit.
       </p>
       <section class="av-call-guide">
         <h2 id="atoms-call-sequence">Calls used in the examples</h2>

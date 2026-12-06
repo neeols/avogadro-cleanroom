@@ -66,7 +66,7 @@ loadScripts(document, 'script');</script>
         <code>AvogadroClientApi.render</code> from the screen’s drawing callback. The examples start
         with water and then add camera controls and separate styles.
       </p>
-      
+
       <div class="av-language">
         <span class="av-language-controls">Example language</span><noscript>Java, Groovy, and JSON variants are all shown below. Enable JavaScript to choose
           one.</noscript><span class="av-step"> Your choice applies across the guides.</span>
@@ -99,6 +99,7 @@ import net.minecraftforge.fluids.FluidStack;</code>
             20,
             0)
         .rotationSpeed(0)
+
         .build();
     AvogadroClientApi.render(structure, x, y, 240, 180, options, 0);
 }</code>
@@ -114,6 +115,7 @@ import net.minecraftforge.fluids.FluidStack;</code>
             20,
             0)
         .rotationSpeed(0)
+
         .build();
     AvogadroClientApi.render(structure, x, y, 240, 180, options, 0);
 }</code>
@@ -301,10 +303,13 @@ import net.minecraftforge.fluids.FluidStack;</code>
     var large = MoleculeRenderOptions.builder()
         .atomScale(1.6f)
         .bondScale(.6f)
+
         .build();
+
     var fine = MoleculeRenderOptions.builder()
         .atomScale(.8f)
         .bondScale(1.2f)
+
         .build();
     AvogadroClientApi.render(structure, 10, 30, 220, 180, large, 0);
     AvogadroClientApi.render(structure, 240, 30, 220, 180, fine, 0);
@@ -319,10 +324,13 @@ import net.minecraftforge.fluids.FluidStack;</code>
     def large = MoleculeRenderOptions.builder()
         .atomScale(1.6f)
         .bondScale(.6f)
+
         .build();
+
     def fine = MoleculeRenderOptions.builder()
         .atomScale(.8f)
         .bondScale(1.2f)
+
         .build();
     AvogadroClientApi.render(structure, 10, 30, 220, 180, large, 0);
     AvogadroClientApi.render(structure, 240, 30, 220, 180, fine, 0);

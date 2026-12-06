@@ -117,8 +117,13 @@ loadScripts(document, 'script');</script>
 <li><a href="#ATOM_HEIGHT" tabindex="0">ATOM_HEIGHT</a></li>
 <li><a href="#ATOM_FPS" tabindex="0">ATOM_FPS</a></li>
 <li><a href="#VIEWER_FPS" tabindex="0">VIEWER_FPS</a></li>
+<li><a href="#OFFSCREEN_FPS" tabindex="0">OFFSCREEN_FPS</a></li>
+<li><a href="#SOLID_ATOMS_ON_ZOOM" tabindex="0">SOLID_ATOMS_ON_ZOOM</a></li>
+<li><a href="#SHOW_ATOM_HOVER_LABEL" tabindex="0">SHOW_ATOM_HOVER_LABEL</a></li>
+<li><a href="#CONFIRM_LARGE_CRYSTALS" tabindex="0">CONFIRM_LARGE_CRYSTALS</a></li>
 <li><a href="#ATOM_TEXT_SCALE" tabindex="0">ATOM_TEXT_SCALE</a></li>
 <li><a href="#ENABLE_TOOLTIPS" tabindex="0">ENABLE_TOOLTIPS</a></li>
+<li><a href="#SHOW_TOOLTIP_MASS" tabindex="0">SHOW_TOOLTIP_MASS</a></li>
 <li><a href="#TOOLTIP_SIZE" tabindex="0">TOOLTIP_SIZE</a></li>
 <li><a href="#TOOLTIP_ATOM_MODE" tabindex="0">TOOLTIP_ATOM_MODE</a></li>
 <li><a href="#SPIN_SECONDS" tabindex="0">SPIN_SECONDS</a></li>
@@ -288,58 +293,64 @@ loadScripts(document, 'script');</script>
 <div class="col-last even-row-color">
 <div class="block">Forge configuration instance.</div>
 </div>
-<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="Config.CreativeSort.html" title="enum class in io.github.wurtzitane.avogadro">Config.CreativeSort</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#CREATIVE_SORT" class="member-name-link">CREATIVE_SORT</a></code></div>
+<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
+<div class="col-second odd-row-color"><code><a href="#CONFIRM_LARGE_CRYSTALS" class="member-name-link">CONFIRM_LARGE_CRYSTALS</a></code></div>
 <div class="col-last odd-row-color">&nbsp;</div>
-<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#CUBIC_ATOMS" class="member-name-link">CUBIC_ATOMS</a></code></div>
-<div class="col-last even-row-color">&nbsp;</div>
-<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Double.html" title="class or interface in java.lang" class="external-link">Double</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#DROPPED_ITEM_TILT" class="member-name-link">DROPPED_ITEM_TILT</a></code></div>
-<div class="col-last odd-row-color">
-<div class="block">Fixed dropped-item pitch in degrees; random mode uses the two range endpoints instead.</div>
-</div>
-<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#DROPPED_ITEM_TILT_MAX" class="member-name-link">DROPPED_ITEM_TILT_MAX</a></code></div>
-<div class="col-last even-row-color">&nbsp;</div>
-<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#DROPPED_ITEM_TILT_MIN" class="member-name-link">DROPPED_ITEM_TILT_MIN</a></code></div>
-<div class="col-last odd-row-color">
-<div class="block">Inclusive lower and upper random pitch bounds in degrees.</div>
-</div>
 <div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="Config.CreativeSort.html" title="enum class in io.github.wurtzitane.avogadro">Config.CreativeSort</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#ELEMENT_SORT" class="member-name-link">ELEMENT_SORT</a></code></div>
-<div class="col-last even-row-color">&nbsp;</div>
-<div class="col-first odd-row-color"><code>static final <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
-<div class="col-second odd-row-color"><code><a href="#ELEMENTS" class="member-name-link">ELEMENTS</a></code></div>
-<div class="col-last odd-row-color">&nbsp;</div>
-<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#ENABLE_TOOLTIPS" class="member-name-link">ENABLE_TOOLTIPS</a></code></div>
-<div class="col-last even-row-color">&nbsp;</div>
-<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="Config.ExportPerformance.html" title="enum class in io.github.wurtzitane.avogadro">Config.ExportPerformance</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#EXPORT_PERFORMANCE" class="member-name-link">EXPORT_PERFORMANCE</a></code></div>
-<div class="col-last odd-row-color">&nbsp;</div>
-<div class="col-first even-row-color"><code>static final <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
-<div class="col-second even-row-color"><code><a href="#EXPORTS" class="member-name-link">EXPORTS</a></code></div>
+<div class="col-second even-row-color"><code><a href="#CREATIVE_SORT" class="member-name-link">CREATIVE_SORT</a></code></div>
 <div class="col-last even-row-color">&nbsp;</div>
 <div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#JEI_CATEGORY" class="member-name-link">JEI_CATEGORY</a></code></div>
+<div class="col-second odd-row-color"><code><a href="#CUBIC_ATOMS" class="member-name-link">CUBIC_ATOMS</a></code></div>
 <div class="col-last odd-row-color">&nbsp;</div>
-<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#MESH_MAX_SEGMENTS" class="member-name-link">MESH_MAX_SEGMENTS</a></code></div>
+<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Double.html" title="class or interface in java.lang" class="external-link">Double</a>&gt;</code></div>
+<div class="col-second even-row-color"><code><a href="#DROPPED_ITEM_TILT" class="member-name-link">DROPPED_ITEM_TILT</a></code></div>
 <div class="col-last even-row-color">
-<div class="block">Maximum radial detail tier used for enlarged previews and media exports.</div>
+<div class="block">Fixed dropped-item pitch in degrees; random mode uses the two range endpoints instead.</div>
 </div>
 <div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#MESH_MIN_SEGMENTS" class="member-name-link">MESH_MIN_SEGMENTS</a></code></div>
+<div class="col-second odd-row-color"><code><a href="#DROPPED_ITEM_TILT_MAX" class="member-name-link">DROPPED_ITEM_TILT_MAX</a></code></div>
+<div class="col-last odd-row-color">&nbsp;</div>
+<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
+<div class="col-second even-row-color"><code><a href="#DROPPED_ITEM_TILT_MIN" class="member-name-link">DROPPED_ITEM_TILT_MIN</a></code></div>
+<div class="col-last even-row-color">
+<div class="block">Inclusive lower and upper random pitch bounds in degrees.</div>
+</div>
+<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="Config.CreativeSort.html" title="enum class in io.github.wurtzitane.avogadro">Config.CreativeSort</a>&gt;</code></div>
+<div class="col-second odd-row-color"><code><a href="#ELEMENT_SORT" class="member-name-link">ELEMENT_SORT</a></code></div>
+<div class="col-last odd-row-color">&nbsp;</div>
+<div class="col-first even-row-color"><code>static final <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
+<div class="col-second even-row-color"><code><a href="#ELEMENTS" class="member-name-link">ELEMENTS</a></code></div>
+<div class="col-last even-row-color">&nbsp;</div>
+<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
+<div class="col-second odd-row-color"><code><a href="#ENABLE_TOOLTIPS" class="member-name-link">ENABLE_TOOLTIPS</a></code></div>
+<div class="col-last odd-row-color">&nbsp;</div>
+<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="Config.ExportPerformance.html" title="enum class in io.github.wurtzitane.avogadro">Config.ExportPerformance</a>&gt;</code></div>
+<div class="col-second even-row-color"><code><a href="#EXPORT_PERFORMANCE" class="member-name-link">EXPORT_PERFORMANCE</a></code></div>
+<div class="col-last even-row-color">&nbsp;</div>
+<div class="col-first odd-row-color"><code>static final <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
+<div class="col-second odd-row-color"><code><a href="#EXPORTS" class="member-name-link">EXPORTS</a></code></div>
+<div class="col-last odd-row-color">&nbsp;</div>
+<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
+<div class="col-second even-row-color"><code><a href="#JEI_CATEGORY" class="member-name-link">JEI_CATEGORY</a></code></div>
+<div class="col-last even-row-color">&nbsp;</div>
+<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
+<div class="col-second odd-row-color"><code><a href="#MESH_MAX_SEGMENTS" class="member-name-link">MESH_MAX_SEGMENTS</a></code></div>
 <div class="col-last odd-row-color">
+<div class="block">Maximum radial detail tier used for enlarged previews and media exports.</div>
+</div>
+<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
+<div class="col-second even-row-color"><code><a href="#MESH_MIN_SEGMENTS" class="member-name-link">MESH_MIN_SEGMENTS</a></code></div>
+<div class="col-last even-row-color">
 <div class="block">Minimum radial detail tier used for small molecule previews.</div>
 </div>
-<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Double.html" title="class or interface in java.lang" class="external-link">Double</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#MESH_PIXEL_ERROR" class="member-name-link">MESH_PIXEL_ERROR</a></code></div>
-<div class="col-last even-row-color">
+<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Double.html" title="class or interface in java.lang" class="external-link">Double</a>&gt;</code></div>
+<div class="col-second odd-row-color"><code><a href="#MESH_PIXEL_ERROR" class="member-name-link">MESH_PIXEL_ERROR</a></code></div>
+<div class="col-last odd-row-color">
 <div class="block">Maximum approximate sphere silhouette error in framebuffer pixels.</div>
 </div>
+<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
+<div class="col-second even-row-color"><code><a href="#OFFSCREEN_FPS" class="member-name-link">OFFSCREEN_FPS</a></code></div>
+<div class="col-last even-row-color">&nbsp;</div>
 <div class="col-first odd-row-color"><code>static final <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
 <div class="col-second odd-row-color"><code><a href="#PERIODIC_TABLE" class="member-name-link">PERIODIC_TABLE</a></code></div>
 <div class="col-last odd-row-color">&nbsp;</div>
@@ -467,92 +478,101 @@ loadScripts(document, 'script');</script>
 <div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="Config.RotationDirection.html" title="enum class in io.github.wurtzitane.avogadro">Config.RotationDirection</a>&gt;</code></div>
 <div class="col-second odd-row-color"><code><a href="#ROTATION_DIRECTION" class="member-name-link">ROTATION_DIRECTION</a></code></div>
 <div class="col-last odd-row-color">&nbsp;</div>
-<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Double.html" title="class or interface in java.lang" class="external-link">Double</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#SPIN_SECONDS" class="member-name-link">SPIN_SECONDS</a></code></div>
+<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
+<div class="col-second even-row-color"><code><a href="#SHOW_ATOM_HOVER_LABEL" class="member-name-link">SHOW_ATOM_HOVER_LABEL</a></code></div>
 <div class="col-last even-row-color">&nbsp;</div>
 <div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#SPLIT_CREATIVE_TABS" class="member-name-link">SPLIT_CREATIVE_TABS</a></code></div>
+<div class="col-second odd-row-color"><code><a href="#SHOW_TOOLTIP_MASS" class="member-name-link">SHOW_TOOLTIP_MASS</a></code></div>
 <div class="col-last odd-row-color">&nbsp;</div>
 <div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#SPLIT_CRYSTAL_TAB" class="member-name-link">SPLIT_CRYSTAL_TAB</a></code></div>
+<div class="col-second even-row-color"><code><a href="#SOLID_ATOMS_ON_ZOOM" class="member-name-link">SOLID_ATOMS_ON_ZOOM</a></code></div>
 <div class="col-last even-row-color">&nbsp;</div>
-<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#SPLIT_POLYMER_TAB" class="member-name-link">SPLIT_POLYMER_TAB</a></code></div>
-<div class="col-last odd-row-color">&nbsp;</div>
-<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Double.html" title="class or interface in java.lang" class="external-link">Double</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#TEXT_SCALE" class="member-name-link">TEXT_SCALE</a></code></div>
-<div class="col-last even-row-color">&nbsp;</div>
-<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="Config.HudMode.html" title="enum class in io.github.wurtzitane.avogadro">Config.HudMode</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#TOOLTIP_ATOM_MODE" class="member-name-link">TOOLTIP_ATOM_MODE</a></code></div>
-<div class="col-last odd-row-color">
-<div class="block">Whether the atomic-tooltip key is held down or toggles the preview until the menu closes.</div>
-</div>
-<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#TOOLTIP_SIZE" class="member-name-link">TOOLTIP_SIZE</a></code></div>
-<div class="col-last even-row-color">&nbsp;</div>
-<div class="col-first odd-row-color"><code>static final <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
-<div class="col-second odd-row-color"><code><a href="#TOOLTIPS" class="member-name-link">TOOLTIPS</a></code></div>
+<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Double.html" title="class or interface in java.lang" class="external-link">Double</a>&gt;</code></div>
+<div class="col-second odd-row-color"><code><a href="#SPIN_SECONDS" class="member-name-link">SPIN_SECONDS</a></code></div>
 <div class="col-last odd-row-color">&nbsp;</div>
 <div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#TOPCE_CENTER_HEADERS" class="member-name-link">TOPCE_CENTER_HEADERS</a></code></div>
-<div class="col-last even-row-color">
-<div class="block">Allows fluid and underlying block HUDs to be shown together instead of one native panel.</div>
-</div>
-<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#UI_CACHE_CLEAR_GAME_CLOSE" class="member-name-link">UI_CACHE_CLEAR_GAME_CLOSE</a></code></div>
-<div class="col-last odd-row-color">&nbsp;</div>
-<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#UI_CACHE_CLEAR_GAME_OPEN" class="member-name-link">UI_CACHE_CLEAR_GAME_OPEN</a></code></div>
+<div class="col-second even-row-color"><code><a href="#SPLIT_CREATIVE_TABS" class="member-name-link">SPLIT_CREATIVE_TABS</a></code></div>
 <div class="col-last even-row-color">&nbsp;</div>
 <div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#UI_CACHE_CLEAR_WORLD_LEAVE" class="member-name-link">UI_CACHE_CLEAR_WORLD_LEAVE</a></code></div>
+<div class="col-second odd-row-color"><code><a href="#SPLIT_CRYSTAL_TAB" class="member-name-link">SPLIT_CRYSTAL_TAB</a></code></div>
 <div class="col-last odd-row-color">&nbsp;</div>
 <div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#UI_CACHE_CLEAR_WORLD_LOAD" class="member-name-link">UI_CACHE_CLEAR_WORLD_LOAD</a></code></div>
+<div class="col-second even-row-color"><code><a href="#SPLIT_POLYMER_TAB" class="member-name-link">SPLIT_POLYMER_TAB</a></code></div>
 <div class="col-last even-row-color">&nbsp;</div>
-<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#UI_CACHE_DISK_MIB" class="member-name-link">UI_CACHE_DISK_MIB</a></code></div>
-<div class="col-last odd-row-color">&nbsp;</div>
-<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#UI_CACHE_ENABLED" class="member-name-link">UI_CACHE_ENABLED</a></code></div>
-<div class="col-last even-row-color">
-<div class="block">Retain completed UI preparation results so reopening a model can reuse them.</div>
-</div>
-<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#UI_CACHE_ENTRIES" class="member-name-link">UI_CACHE_ENTRIES</a></code></div>
-<div class="col-last odd-row-color">
-<div class="block">Maximum number of completed preview results retained in memory or on disk.</div>
-</div>
-<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#UI_CACHE_MEMORY_MIB" class="member-name-link">UI_CACHE_MEMORY_MIB</a></code></div>
-<div class="col-last even-row-color">
-<div class="block">Shared CPU preview cache budget; GPU storage keeps its separate renderer safety limits.</div>
-</div>
-<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#UI_CACHE_PERSIST" class="member-name-link">UI_CACHE_PERSIST</a></code></div>
-<div class="col-last odd-row-color">
-<div class="block">Cache prepared geometry on disk between game sessions.</div>
-</div>
-<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#UI_THEME" class="member-name-link">UI_THEME</a></code></div>
-<div class="col-last even-row-color">
-<div class="block">Filename of the selected UI theme, without its JSON extension.</div>
-</div>
-<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#VIEWER_FPS" class="member-name-link">VIEWER_FPS</a></code></div>
-<div class="col-last odd-row-color">&nbsp;</div>
-<div class="col-first even-row-color"><code>static final <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
-<div class="col-second even-row-color"><code><a href="#WORLD_HUD" class="member-name-link">WORLD_HUD</a></code></div>
-<div class="col-last even-row-color">&nbsp;</div>
-<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#WORLD_HUD_ENABLED" class="member-name-link">WORLD_HUD_ENABLED</a></code></div>
+<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Double.html" title="class or interface in java.lang" class="external-link">Double</a>&gt;</code></div>
+<div class="col-second odd-row-color"><code><a href="#TEXT_SCALE" class="member-name-link">TEXT_SCALE</a></code></div>
 <div class="col-last odd-row-color">&nbsp;</div>
 <div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="Config.HudMode.html" title="enum class in io.github.wurtzitane.avogadro">Config.HudMode</a>&gt;</code></div>
-<div class="col-second even-row-color"><code><a href="#WORLD_HUD_MODE" class="member-name-link">WORLD_HUD_MODE</a></code></div>
-<div class="col-last even-row-color">&nbsp;</div>
-<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="Config.HudProvider.html" title="enum class in io.github.wurtzitane.avogadro">Config.HudProvider</a>&gt;</code></div>
-<div class="col-second odd-row-color"><code><a href="#WORLD_HUD_PROVIDER" class="member-name-link">WORLD_HUD_PROVIDER</a></code></div>
+<div class="col-second even-row-color"><code><a href="#TOOLTIP_ATOM_MODE" class="member-name-link">TOOLTIP_ATOM_MODE</a></code></div>
+<div class="col-last even-row-color">
+<div class="block">Whether the atomic-tooltip key is held down or toggles the preview until the menu closes.</div>
+</div>
+<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
+<div class="col-second odd-row-color"><code><a href="#TOOLTIP_SIZE" class="member-name-link">TOOLTIP_SIZE</a></code></div>
 <div class="col-last odd-row-color">&nbsp;</div>
+<div class="col-first even-row-color"><code>static final <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
+<div class="col-second even-row-color"><code><a href="#TOOLTIPS" class="member-name-link">TOOLTIPS</a></code></div>
+<div class="col-last even-row-color">&nbsp;</div>
+<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
+<div class="col-second odd-row-color"><code><a href="#TOPCE_CENTER_HEADERS" class="member-name-link">TOPCE_CENTER_HEADERS</a></code></div>
+<div class="col-last odd-row-color">
+<div class="block">Allows fluid and underlying block HUDs to be shown together instead of one native panel.</div>
+</div>
+<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
+<div class="col-second even-row-color"><code><a href="#UI_CACHE_CLEAR_GAME_CLOSE" class="member-name-link">UI_CACHE_CLEAR_GAME_CLOSE</a></code></div>
+<div class="col-last even-row-color">&nbsp;</div>
+<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
+<div class="col-second odd-row-color"><code><a href="#UI_CACHE_CLEAR_GAME_OPEN" class="member-name-link">UI_CACHE_CLEAR_GAME_OPEN</a></code></div>
+<div class="col-last odd-row-color">&nbsp;</div>
+<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
+<div class="col-second even-row-color"><code><a href="#UI_CACHE_CLEAR_WORLD_LEAVE" class="member-name-link">UI_CACHE_CLEAR_WORLD_LEAVE</a></code></div>
+<div class="col-last even-row-color">&nbsp;</div>
+<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
+<div class="col-second odd-row-color"><code><a href="#UI_CACHE_CLEAR_WORLD_LOAD" class="member-name-link">UI_CACHE_CLEAR_WORLD_LOAD</a></code></div>
+<div class="col-last odd-row-color">&nbsp;</div>
+<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
+<div class="col-second even-row-color"><code><a href="#UI_CACHE_DISK_MIB" class="member-name-link">UI_CACHE_DISK_MIB</a></code></div>
+<div class="col-last even-row-color">&nbsp;</div>
+<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
+<div class="col-second odd-row-color"><code><a href="#UI_CACHE_ENABLED" class="member-name-link">UI_CACHE_ENABLED</a></code></div>
+<div class="col-last odd-row-color">
+<div class="block">Retain completed UI preparation results so reopening a model can reuse them.</div>
+</div>
+<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
+<div class="col-second even-row-color"><code><a href="#UI_CACHE_ENTRIES" class="member-name-link">UI_CACHE_ENTRIES</a></code></div>
+<div class="col-last even-row-color">
+<div class="block">Maximum number of completed preview results retained in memory or on disk.</div>
+</div>
+<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
+<div class="col-second odd-row-color"><code><a href="#UI_CACHE_MEMORY_MIB" class="member-name-link">UI_CACHE_MEMORY_MIB</a></code></div>
+<div class="col-last odd-row-color">
+<div class="block">Shared CPU preview cache budget; GPU storage keeps its separate renderer safety limits.</div>
+</div>
+<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
+<div class="col-second even-row-color"><code><a href="#UI_CACHE_PERSIST" class="member-name-link">UI_CACHE_PERSIST</a></code></div>
+<div class="col-last even-row-color">
+<div class="block">Cache prepared geometry on disk between game sessions.</div>
+</div>
+<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&gt;</code></div>
+<div class="col-second odd-row-color"><code><a href="#UI_THEME" class="member-name-link">UI_THEME</a></code></div>
+<div class="col-last odd-row-color">
+<div class="block">Filename of the selected UI theme, without its JSON extension.</div>
+</div>
+<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</code></div>
+<div class="col-second even-row-color"><code><a href="#VIEWER_FPS" class="member-name-link">VIEWER_FPS</a></code></div>
+<div class="col-last even-row-color">&nbsp;</div>
+<div class="col-first odd-row-color"><code>static final <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
+<div class="col-second odd-row-color"><code><a href="#WORLD_HUD" class="member-name-link">WORLD_HUD</a></code></div>
+<div class="col-last odd-row-color">&nbsp;</div>
+<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
+<div class="col-second even-row-color"><code><a href="#WORLD_HUD_ENABLED" class="member-name-link">WORLD_HUD_ENABLED</a></code></div>
+<div class="col-last even-row-color">&nbsp;</div>
+<div class="col-first odd-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="Config.HudMode.html" title="enum class in io.github.wurtzitane.avogadro">Config.HudMode</a>&gt;</code></div>
+<div class="col-second odd-row-color"><code><a href="#WORLD_HUD_MODE" class="member-name-link">WORLD_HUD_MODE</a></code></div>
+<div class="col-last odd-row-color">&nbsp;</div>
+<div class="col-first even-row-color"><code>static final <a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a><wbr>&lt;<a href="Config.HudProvider.html" title="enum class in io.github.wurtzitane.avogadro">Config.HudProvider</a>&gt;</code></div>
+<div class="col-second even-row-color"><code><a href="#WORLD_HUD_PROVIDER" class="member-name-link">WORLD_HUD_PROVIDER</a></code></div>
+<div class="col-last even-row-color">&nbsp;</div>
 </div>
 </section>
 </li>
@@ -1117,6 +1137,38 @@ system overrides.</div>
 </section>
 </li>
 <li>
+<section class="detail" id="OFFSCREEN_FPS">
+<h3>OFFSCREEN_FPS</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public static final</span>&nbsp;<span class="return-type"><a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&gt;</span>&nbsp;<span class="element-name">OFFSCREEN_FPS</span></div>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="SOLID_ATOMS_ON_ZOOM">
+<h3>SOLID_ATOMS_ON_ZOOM</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public static final</span>&nbsp;<span class="return-type"><a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</span>&nbsp;<span class="element-name">SOLID_ATOMS_ON_ZOOM</span></div>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="SHOW_ATOM_HOVER_LABEL">
+<h3>SHOW_ATOM_HOVER_LABEL</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public static final</span>&nbsp;<span class="return-type"><a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</span>&nbsp;<span class="element-name">SHOW_ATOM_HOVER_LABEL</span></div>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="CONFIRM_LARGE_CRYSTALS">
+<h3>CONFIRM_LARGE_CRYSTALS</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public static final</span>&nbsp;<span class="return-type"><a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</span>&nbsp;<span class="element-name">CONFIRM_LARGE_CRYSTALS</span></div>
+</div>
+</section>
+</li>
+<li>
 <section class="detail" id="ATOM_TEXT_SCALE">
 <h3>ATOM_TEXT_SCALE</h3>
 <div class="horizontal-scroll">
@@ -1129,6 +1181,14 @@ system overrides.</div>
 <h3>ENABLE_TOOLTIPS</h3>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public static final</span>&nbsp;<span class="return-type"><a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</span>&nbsp;<span class="element-name">ENABLE_TOOLTIPS</span></div>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="SHOW_TOOLTIP_MASS">
+<h3>SHOW_TOOLTIP_MASS</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public static final</span>&nbsp;<span class="return-type"><a href="Config.Value.html" title="class in io.github.wurtzitane.avogadro">Config.Value</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</span>&nbsp;<span class="element-name">SHOW_TOOLTIP_MASS</span></div>
 </div>
 </section>
 </li>

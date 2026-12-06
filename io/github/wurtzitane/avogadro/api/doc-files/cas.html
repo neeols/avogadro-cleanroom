@@ -194,6 +194,15 @@ loadScripts(document, 'script');</script>
 /avogadro cas cancel
 /avogadro cas cache open
 /avogadro cas cache clear --yes</code></pre>
+      <p>
+        Help is split into short pages: <code>/avogadro cas help</code>,
+        <code>/avogadro cas help options</code>, <code>/avogadro cas help files</code>,
+        <code>/avogadro cas help items</code>, <code>/avogadro cas help presentation</code>, and
+        <code>/avogadro cas help tools</code>.
+        Click the links below in-game help to switch pages, or click a command to prepare it
+        in chat without running it. Tab completion suggests only options for the current operation;
+        setup and completed commands do not suggest import flags. Help remains available while an import runs.
+      </p>
       <h2 id="cas-console">Console commands</h2>
       <p>
         Type these commands inside the interactive console. The <code>cas</code> prefix is optional
@@ -266,10 +275,9 @@ exit</code></pre>
         </tbody>
       </table>
       <p>
-        Existing files are preserved unless you supply <code>--overwrite</code>.
-        <code>--name</code>, <code>--synonym</code>, <code>--filename</code>, <code>--id</code> and
-        <code>--offline</code> apply to single imports. Batch imports use each substance's primary
-        name.
+        Existing files are preserved unless you supply <code>--overwrite</code>. Add
+        <code>--generate-item</code> to put a sample in Avogadro’s creative tab after reload.
+        Use <code>--no-generate-item</code> to turn sample generation off.
       </p>
       <h2 id="cas-names">Choose a name</h2>
       <p>
@@ -281,41 +289,61 @@ exit</code></pre>
 import 50-78-2 --name Aspirin --dry-run
 import 50-78-2 --name Aspirin</code></pre>
       <p>
-        Imports use Avogadro's Java molecule builder and validation. A CAS record must contain a
-        structure that Avogadro supports before it can be saved as a molecule definition.
+        A CAS record needs a supported structure before it can be imported. The viewer uses
+        Avogadro’s neutral reference atoms for nuclear and electron-shell details, with explicit
+        isotope labels from the structure where available.
       </p>
       <h2 id="cas-batches">Import a list</h2>
       <p>
         <code>import-list</code> accepts a text file, a JSON array file, or an array typed directly
-        into the command. Batches support up to 1,000 entries. Duplicates are removed while
+        into the command. Batches support up to 1,000 entries. Identical entries are removed while
         preserving order, and every CAS number is checked before requests begin. Each returned
         structure is validated before its definition is saved.
       </p>
       <p>
+        Add <code>--generate-item</code> after the list to generate samples for the batch. For
+        individual settings, mix CAS number strings with objects containing
+        <code>rn</code> and <code>options</code>. Entry options override batch defaults.
+      </p>
+      <pre data-wiki-readable="true" data-wiki-recipe="code-3"><code class="language-json">[
+  {"rn": "50-78-2", "options": ["--name", "Aspirin", "--no-generate-item"]},
+  {"rn": "64-17-5", "options": ["--fluid", "ethanol"]},
+  "71-43-2"
+]</code></pre>
+      <p>
+        Repeat <code>--item</code>, <code>--fluid</code>, <code>--item-tag</code>,
+        <code>--fluid-tag</code>, or <code>--material</code> to add bindings to a single import or
+        batch entry. Use <code>--hei-item-slot true|false</code> to set the HEI card’s item slot
+        and <code>--match-containers true|false</code> to set whether filled containers match.
+        Use <code>--offline</code> with a single import.
+      </p>
+      <p>
         Text files contain one CAS number per line and allow comments starting with <code>#</code>:
       </p>
-      <pre data-wiki-readable="true" data-wiki-recipe="code-3"><code class="language-text"># Substances to import
+      <pre data-wiki-readable="true" data-wiki-recipe="code-4"><code class="language-text"># Substances to import
 50-78-2
 71-43-2
 64-17-5</code></pre>
       <p>A JSON file contains an array of strings:</p>
-      <pre data-wiki-readable="true" data-wiki-recipe="code-4"><code class="language-json">["50-78-2", "71-43-2", "64-17-5"]</code></pre>
+      <pre data-wiki-readable="true" data-wiki-recipe="code-5"><code class="language-json">["50-78-2", "71-43-2", "64-17-5"]</code></pre>
       <p>In Minecraft:</p>
-      <pre data-wiki-readable="true" data-wiki-recipe="code-5"><code class="language-command">/avogadro cas import-list chemicals.txt
+      <pre data-wiki-readable="true" data-wiki-recipe="code-6"><code class="language-command">/avogadro cas import-list chemicals.txt
 /avogadro cas import-list chemicals.json
 /avogadro cas import-list ["50-78-2","71-43-2","64-17-5"]</code></pre>
       <p>In the console, quote the array to keep it together:</p>
-      <pre data-wiki-readable="true" data-wiki-recipe="code-6"><code class="language-command">import-list '["50-78-2","71-43-2","64-17-5"]'</code></pre>
+      <pre data-wiki-readable="true" data-wiki-recipe="code-7"><code class="language-command">import-list '["50-78-2","71-43-2","64-17-5"]'</code></pre>
       <h2 id="cas-files">Find saved files</h2>
       <p>By default, definitions are saved using the selected substance name:</p>
-      <pre data-wiki-readable="true" data-wiki-recipe="code-7"><code class="language-text">config/avogadro/server/data/imported/molecules/&lt;name&gt;.json</code></pre>
+      <pre data-wiki-readable="true" data-wiki-recipe="code-8"><code class="language-text">config/avogadro/server/data/imported/molecules/&lt;name&gt;.json</code></pre>
       <p>Original CAS detail responses are kept separately, with provenance metadata:</p>
-      <pre data-wiki-readable="true" data-wiki-recipe="code-8"><code class="language-text">data/avogadro/cas/&lt;CAS RN&gt;.json</code></pre>
+      <pre data-wiki-readable="true" data-wiki-recipe="code-9"><code class="language-text">data/avogadro/cas/&lt;CAS RN&gt;.json</code></pre>
       <p>
-        <code>cache open</code> prints the cache directory. <code>cache clear --yes</code> removes
-        cached responses and their metadata while keeping imported molecule definitions. After
-        importing, <a href="packs.html">reload the server's molecule resources</a> to make the
-        definitions available.
+        In Minecraft, click a folder link in the import output or after <code>cache open</code> to
+        open it in your file explorer. The console prints the path. <code>cache clear --yes</code> removes
+        cached responses and their metadata while keeping imported molecule definitions. Run
+        <code>/avogadro reload</code> or reopen your local world to register imports. If you used a
+        custom output folder, put the definition in a <a href="packs.html">loaded molecule pack</a>
+        first.
       </p>
       <h2 id="cas-jobs">Check or cancel an operation</h2>
       <p>

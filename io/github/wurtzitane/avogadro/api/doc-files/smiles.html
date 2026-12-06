@@ -64,7 +64,7 @@ loadScripts(document, 'script');</script>
         group to fill in later. For a particular display shape, add bond-length and dihedral-angle
         constraints. These tools build a display model; they do not simulate a reaction.
       </p>
-      
+
       <p>
         Java examples run in your host mod’s common initialization with
         <code>import io.<wbr/>github.<wbr/>wurtzitane.<wbr/>avogadro.<wbr/>api.*;</code>. Groovy
@@ -299,6 +299,7 @@ mods.avogadro.molecules.register(
 int group = part.addRGroup("R1", 0, 0, 0);
 int carbon = part.addAtom("C", 1.5, 0, 0);
 part.bond(group, carbon)
+
     .attachment("side_chain", group);
 StructureFragment fragment = part.build();</code></pre>
       <p>

@@ -519,6 +519,19 @@ function nativeRegistration(id, definition, language, fragmentName = 'fragment')
   const scala = language === 'scala';
   const semicolon = language === 'java' || zen ? ';' : '';
   const lines = [];
+  const builderDeclarations = [];
+  const section = () => {
+    if (lines.length && lines.at(-1) !== '') lines.push('');
+  };
+  const laidOutLines = () => {
+    const declarations = builderDeclarations
+      .slice()
+      .sort((a, b) => a.assembly - b.assembly)
+      .map((entry) => entry.line);
+    const body = lines.slice();
+    const provider = groovy && id !== null ? [body.shift(), ''] : [];
+    return [...provider, ...declarations, ...(declarations.length ? [''] : []), ...body];
+  };
 
   const quote = (value) => {
     const literal = JSON.stringify(value);
@@ -531,7 +544,17 @@ function nativeRegistration(id, definition, language, fragmentName = 'fragment')
     emit(target + '.' + method + '(' + args(values) + ')');
   const letValue = (name, expression) => {
     const keyword = zen || kotlin || scala ? 'val' : groovy ? 'def' : 'var';
-    emit(keyword + ' ' + name + ' = ' + expression);
+    const line = keyword + ' ' + name + ' = ' + expression;
+    if (
+      /^(?:new StructureBuilder\(\)|StructureBuilder\(\)|StructureAssembly\.builder\(\)|Molecules\.(?:fragment|assembly)\(\)|molecules\.(?:structureBuilder|assemblyBuilder)\(\)|mods\.avogadro\.molecules\.structureBuilder\(\))$/.test(
+        expression,
+      )
+    ) {
+      builderDeclarations.push({
+        line: line + semicolon,
+        assembly: /assembly/i.test(expression) ? 1 : 0,
+      });
+    } else emit(line);
     return name;
   };
   const construct = (type, ...values) => (kotlin ? '' : 'new ') + type + '(' + args(values) + ')';
@@ -593,10 +616,12 @@ function nativeRegistration(id, definition, language, fragmentName = 'fragment')
           ? (id === null ? 'mods.avogadro.molecules' : 'molecules') + '.structureBuilder()'
           : construct('StructureBuilder'),
     );
+    section();
     shape.atoms.forEach((atom, index) => {
       call(draft, 'atom', quote(atom.e), ...[atom.x, atom.y, atom.z].map(decimal));
       if (atom.nuclear) nuclear(draft, index, atom.nuclear, true);
     });
+    section();
     for (const [from, to, type] of shape.bonds ?? [])
       call(draft, 'bond', from, to, zen ? order(type) : bondType(type));
     for (const [name, index] of Object.entries(shape.attachments ?? {}))
@@ -614,6 +639,7 @@ function nativeRegistration(id, definition, language, fragmentName = 'fragment')
         ]) +
         ')';
     }
+    section();
     if (returnResult) emit('return ' + expression);
     else return letValue(name, expression);
   };
@@ -679,6 +705,7 @@ function nativeRegistration(id, definition, language, fragmentName = 'fragment')
       }
       transform(draft, node.transform);
     }
+    section();
     for (const link of shape.links ?? [])
       call(
         draft,
@@ -694,6 +721,8 @@ function nativeRegistration(id, definition, language, fragmentName = 'fragment')
   if (id === null) {
     const name = camelCase(fragmentName);
     fragment(definition, name, !zen && !groovy);
+    lines.splice(0, lines.length, ...laidOutLines());
+    builderDeclarations.length = 0;
     const className = capitalize(name) + 'Fragment';
     const method = 'build' + capitalize(name);
     if (zen) return 'import mods.avogadro.Molecules;\n\n' + lines.join('\n');
@@ -758,13 +787,18 @@ function nativeRegistration(id, definition, language, fragmentName = 'fragment')
       for (const value of definition[field]) call(model, zen ? zenMethod : method, quote(value));
     else call(model, method, ...definition[field].map(quote));
   }
-  if (definition.atoms)
-    call(model, zen ? 'geometry' : 'structure', fragment(definition, 'coordinates'));
+  if (definition.atoms) {
+    const geometry = fragment(definition, 'coordinates');
+    section();
+    call(model, zen ? 'geometry' : 'structure', geometry);
+  }
   if (definition.structure) {
     const structure = definition.structure;
-    if (structure.assembly)
-      call(model, zen ? 'assembly' : 'structure', assembly(structure.assembly, 'moleculeAssembly'));
-    else call(model, zen ? 'geometry' : 'structure', fragment(structure, 'moleculeGeometry'));
+    const geometry = structure.assembly
+      ? assembly(structure.assembly, 'moleculeAssembly')
+      : fragment(structure, 'moleculeGeometry');
+    section();
+    call(model, structure.assembly && zen ? 'assembly' : zen ? 'geometry' : 'structure', geometry);
   }
   for (const [symbol, value] of Object.entries(definition.elements ?? {}))
     call(
@@ -936,9 +970,11 @@ function nativeRegistration(id, definition, language, fragmentName = 'fragment')
     '\n' +
     'import io.github.wurtzitane.avogadro.molecule.BondType' +
     semicolon;
-  if (zen) return 'import mods.avogadro.Molecules;\n\n' + lines.join('\n');
-  if (groovy) return api + '\n\n' + lines.join('\n');
-  const indent = (size) => lines.map((line) => ' '.repeat(size) + line).join('\n');
+  const readableLines = laidOutLines();
+  if (zen) return 'import mods.avogadro.Molecules;\n\n' + readableLines.join('\n');
+  if (groovy) return api + '\n\n' + readableLines.join('\n');
+  const indent = (size) =>
+    readableLines.map((line) => (line ? ' '.repeat(size) + line : '')).join('\n');
   if (kotlin) return api + '\n\nfun registerMolecule() {\n' + indent(4) + '\n}';
   if (scala)
     return (

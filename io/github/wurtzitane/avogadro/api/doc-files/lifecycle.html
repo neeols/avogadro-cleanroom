@@ -64,7 +64,7 @@ loadScripts(document, 'script');</script>
         names. The first example groups definitions and tags into one checked update. Later examples
         read the current data and prepare a large model in the background for a screen.
       </p>
-      
+
       <p>
         A registered molecule cannot be edited in place: build a replacement and apply it when
         ready. The examples keep a <code>RegistrationJob</code> so your mod can check success, read
@@ -99,7 +99,9 @@ final class MoleculeTransactionRecipe {
             .smiles("[H]O[H]")
             .itemTags("example:water_items")
             .fluidTags("example:water_fluids")
+
             .build();
+
         var job = AvogadroApi.owner("example_recipes")
             .submit(true, batch -&gt; batch
                 .register(water)
@@ -171,7 +173,9 @@ def install = {
         .smiles('[H]O[H]')
         .itemTags('example:water_items')
         .fluidTags('example:water_fluids')
+
         .build()
+
     def job = AvogadroApi.owner('example_recipes')
         .submit(true, {
             batch -&gt;
@@ -281,15 +285,23 @@ final class TypedNetworkRecipe {
     // Common CPU authoring: this is an explicit coordinate/link example, not a geometry optimizer.
     static PolymerNetworkDefinition recipe() {
         var fragment = new StructureBuilder()
+
             .atom("C", 0, 0, 0)
+
             .attachment("head", 0)
             .attachment("tail", 0)
+
             .build();
+
         var unit = StructureAssembly.builder()
+
             .part("unit", fragment)
+
             .build();
+
         var assembly = StructureAssembly.builder()
             .repeat("chain", unit, "length", StructureAssembly.translation(1.5, 0, 0))
+
             .neighbor("unit/tail", "unit/head", 1, BondType.SINGLE)
             .build();
         return new PolymerNetworkDefinition(List.of(
@@ -341,15 +353,23 @@ import io.github.wurtzitane.avogadro.molecule.BondType
 // Common CPU authoring. Named attachments keep links readable after parts are nested or repeated.
 def recipe = {
     def fragment = new StructureBuilder()
+
         .atom('C', 0, 0, 0)
+
         .attachment('head', 0)
         .attachment('tail', 0)
+
         .build()
+
     def unit = StructureAssembly.builder()
+
         .part('unit', fragment)
+
         .build()
+
     def assembly = StructureAssembly.builder()
         .repeat('chain', unit, 'length', StructureAssembly.translation(1.5, 0, 0))
+
         .neighbor('unit/tail', 'unit/head', 1, BondType.SINGLE)
         .build()
     new PolymerNetworkDefinition([PolymerNetworkDefinition.Parameter.count('length',
@@ -372,7 +392,9 @@ object TypedNetworkRecipeS:
   // Common CPU authoring; native Scala uses the same validated Java fragment and assembly models.
   def recipe(): PolymerNetworkDefinition =
     val fragment = Avogadro.fragment { builder =&gt;
+
       builder.atom("C", 0, 0, 0)
+
           .attachment("head", 0)
           .attachment("tail", 0)
     }
@@ -393,21 +415,31 @@ object TypedNetworkRecipeS:
 
 // Common CPU authoring. The wrapper calls the same StructureAssembly and network validators as Java.
 val fragment = Molecules.fragment()
+
     .atom("C", 0.0, 0.0, 0.0)
+
     .attachment("head", 0)
     .attachment("tail", 0)
+
     .build();
+
 val unit = Molecules.assembly()
+
     .part("unit", fragment)
+
     .build();
+
 val step = [[1.0, 0.0, 0.0, 1.5], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]] as double[][];
 val assembly = Molecules.assembly()
     .repeatParameter("chain", unit, "length", step)
+
     .neighbor("unit/tail", "unit/head", 1, 1)
     .build();
+
 val network = Molecules.network(assembly)
     .count("length", 1, 8, 3)
     .seed(42 as long)
+
     .build();
 // Realization requests are single-use; each new request starts with the network defaults.
 val model = network.request()

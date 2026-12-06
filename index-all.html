@@ -1796,6 +1796,8 @@ attachment paths, and remapped local metadata.</div>
 <dd>
 <div class="block">Returns the map of atom indices to custom atomic configurations.</div>
 </dd>
+<dt><a href="io/github/wurtzitane/avogadro/Config.html#CONFIRM_LARGE_CRYSTALS" class="member-name-link">CONFIRM_LARGE_CRYSTALS</a> - Static variable in class io.github.wurtzitane.avogadro.<a href="io/github/wurtzitane/avogadro/Config.html" title="class in io.github.wurtzitane.avogadro">Config</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/github/wurtzitane/avogadro/api/StructureEditor.html#connect(java.lang.String,java.lang.String)" class="member-name-link">connect(String, String)</a> - Method in class io.github.wurtzitane.avogadro.api.<a href="io/github/wurtzitane/avogadro/api/StructureEditor.html" title="class in io.github.wurtzitane.avogadro.api">StructureEditor</a></dt>
 <dd>
 <div class="block">Adds a single bond link between two named attachment points.</div>
@@ -2900,6 +2902,10 @@ positive unit cell volume.</div>
 <dt><a href="io/github/wurtzitane/avogadro/cas/CasService.html#execute(java.lang.String%5B%5D,java.util.function.Consumer)" class="member-name-link">execute(String[], Consumer)</a> - Method in class io.github.wurtzitane.avogadro.cas.<a href="io/github/wurtzitane/avogadro/cas/CasService.html" title="class in io.github.wurtzitane.avogadro.cas">CasService</a></dt>
 <dd>
 <div class="block">Processes the same argument vector in both hosts.</div>
+</dd>
+<dt><a href="io/github/wurtzitane/avogadro/cas/CasService.html#execute(java.lang.String%5B%5D,java.util.function.Consumer,java.util.function.BiConsumer)" class="member-name-link">execute(String[], Consumer, BiConsumer)</a> - Method in class io.github.wurtzitane.avogadro.cas.<a href="io/github/wurtzitane/avogadro/cas/CasService.html" title="class in io.github.wurtzitane.avogadro.cas">CasService</a></dt>
+<dd>
+<div class="block">Reports directory destinations separately so a host can add a local link.</div>
 </dd>
 <dt><a href="io/github/wurtzitane/avogadro/client/export/ExportCommand.html#execute(net.minecraft.server.MinecraftServer,net.minecraft.command.ICommandSender,java.lang.String%5B%5D)" class="member-name-link">execute(MinecraftServer, ICommandSender, String[])</a> - Method in class io.github.wurtzitane.avogadro.client.export.<a href="io/github/wurtzitane/avogadro/client/export/ExportCommand.html" title="class in io.github.wurtzitane.avogadro.client.export">ExportCommand</a></dt>
 <dt><a href="io/github/wurtzitane/avogadro/molecule/MoleculeServerEvents.ReloadCommand.html#execute(net.minecraft.server.MinecraftServer,net.minecraft.command.ICommandSender,java.lang.String%5B%5D)" class="member-name-link">execute(MinecraftServer, ICommandSender, String[])</a> - Method in class io.github.wurtzitane.avogadro.molecule.<a href="io/github/wurtzitane/avogadro/molecule/MoleculeServerEvents.ReloadCommand.html" title="class in io.github.wurtzitane.avogadro.molecule">MoleculeServerEvents.ReloadCommand</a></dt>
@@ -4292,6 +4298,10 @@ sizing for rich text and items.</div>
 </dd>
 <dt><a href="io/github/wurtzitane/avogadro/molecule/AtomElement.html#HELIUM" class="member-name-link">HELIUM</a> - Static variable in record class io.github.wurtzitane.avogadro.molecule.<a href="io/github/wurtzitane/avogadro/molecule/AtomElement.html" title="class in io.github.wurtzitane.avogadro.molecule">AtomElement</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/github/wurtzitane/avogadro/cas/CasService.html#help(java.lang.String)" class="member-name-link">help(String)</a> - Static method in class io.github.wurtzitane.avogadro.cas.<a href="io/github/wurtzitane/avogadro/cas/CasService.html" title="class in io.github.wurtzitane.avogadro.cas">CasService</a></dt>
+<dd>
+<div class="block">Short plain-text help pages shared with the standalone tool; the client adds colors and navigation links.</div>
+</dd>
 <dt><a href="io/github/wurtzitane/avogadro/client/MoleculeCardLayout.html#helpLeft()" class="member-name-link">helpLeft()</a> - Method in record class io.github.wurtzitane.avogadro.client.<a href="io/github/wurtzitane/avogadro/client/MoleculeCardLayout.html" title="class in io.github.wurtzitane.avogadro.client">MoleculeCardLayout</a></dt>
 <dd>
 <div class="block">Help icon remains in the upper-right corner regardless of card width.</div>
@@ -6077,7 +6087,7 @@ snapshot.</div>
 </dd>
 <dt><a href="io/github/wurtzitane/avogadro/cas/CasService.html#names(com.google.gson.JsonObject)" class="member-name-link">names(JsonObject)</a> - Static method in class io.github.wurtzitane.avogadro.cas.<a href="io/github/wurtzitane/avogadro/cas/CasService.html" title="class in io.github.wurtzitane.avogadro.cas">CasService</a></dt>
 <dd>
-<div class="block">Returns primary name at index zero followed by distinct CAS synonyms, preserving source spelling.</div>
+<div class="block">Returns the primary name at index zero, followed by distinct CAS synonyms, in plain text.</div>
 </dd>
 <dt><a href="io/github/wurtzitane/avogadro/client/MoleculeCardLayout.html#nameScale()" class="member-name-link">nameScale()</a> - Method in record class io.github.wurtzitane.avogadro.client.<a href="io/github/wurtzitane/avogadro/client/MoleculeCardLayout.html" title="class in io.github.wurtzitane.avogadro.client">MoleculeCardLayout</a></dt>
 <dd>
@@ -6211,6 +6221,8 @@ maps and validates that all probability values are finite and lie between 0.0 an
 <dd>
 <div class="block">Returns and caches the polymer network definition from a molecule definition's metadata if present.</div>
 </dd>
+<dt><a href="io/github/wurtzitane/avogadro/Config.html#OFFSCREEN_FPS" class="member-name-link">OFFSCREEN_FPS</a> - Static variable in class io.github.wurtzitane.avogadro.<a href="io/github/wurtzitane/avogadro/Config.html" title="class in io.github.wurtzitane.avogadro">Config</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/github/wurtzitane/avogadro/api/StructureFragment.CellLink.html#offset()" class="member-name-link">offset()</a> - Method in record class io.github.wurtzitane.avogadro.api.<a href="io/github/wurtzitane/avogadro/api/StructureFragment.CellLink.html" title="class in io.github.wurtzitane.avogadro.api">StructureFragment.CellLink</a></dt>
 <dd>
 <div class="block">Returns the value of the <a href="./io/github/wurtzitane/avogadro/api/StructureFragment.CellLink.html#param-offset"><code>offset</code></a> record component.</div>
@@ -6385,6 +6397,10 @@ mass number.</div>
 <dt><a href="io/github/wurtzitane/avogadro/api/client/MediaExportRequest.Builder.html#options(io.github.wurtzitane.avogadro.client.export.ExportOptions)" class="member-name-link">options(ExportOptions)</a> - Method in class io.github.wurtzitane.avogadro.api.client.<a href="io/github/wurtzitane/avogadro/api/client/MediaExportRequest.Builder.html" title="class in io.github.wurtzitane.avogadro.api.client">MediaExportRequest.Builder</a></dt>
 <dd>
 <div class="block">Sets the export options for this request.</div>
+</dd>
+<dt><a href="io/github/wurtzitane/avogadro/cas/CasService.html#options(java.lang.String)" class="member-name-link">options(String)</a> - Static method in class io.github.wurtzitane.avogadro.cas.<a href="io/github/wurtzitane/avogadro/cas/CasService.html" title="class in io.github.wurtzitane.avogadro.cas">CasService</a></dt>
+<dd>
+<div class="block">Options that have an effect for each operation, in display order.</div>
 </dd>
 <dt><a href="io/github/wurtzitane/avogadro/client/ElementCard.html#orbitalLabel(java.lang.String)" class="member-name-link">orbitalLabel(String)</a> - Static method in class io.github.wurtzitane.avogadro.client.<a href="io/github/wurtzitane/avogadro/client/ElementCard.html" title="class in io.github.wurtzitane.avogadro.client">ElementCard</a></dt>
 <dd>
@@ -7822,6 +7838,10 @@ internal bonds.</div>
 <dd>
 <div class="block">Adds a repeated assembly with a fixed count and step transform.</div>
 </dd>
+<dt><a href="io/github/wurtzitane/avogadro/cas/CasService.html#repeatable(java.lang.String)" class="member-name-link">repeatable(String)</a> - Static method in class io.github.wurtzitane.avogadro.cas.<a href="io/github/wurtzitane/avogadro/cas/CasService.html" title="class in io.github.wurtzitane.avogadro.cas">CasService</a></dt>
+<dd>
+<div class="block">Whether an option accepts multiple selectors in a single command.</div>
+</dd>
 <dt><a href="io/github/wurtzitane/avogadro/api/doc-files/languages.html#languages-recipe-finite-fragments" class="search-tag-link">Repeat a connected row of carbon atoms</a> - Section in package io.github.wurtzitane.avogadro.api</dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/github/wurtzitane/avogadro/api/doc-files/structures.html#structures-recipe-finite-fragments" class="search-tag-link">Repeat a connected row of carbon atoms</a> - Section in package io.github.wurtzitane.avogadro.api</dt>
@@ -8446,6 +8466,10 @@ internal bonds.</div>
 <dd>
 <div class="block">Determines whether a specific mixin should be applied based on target namespaces and mod loading status.</div>
 </dd>
+<dt><a href="io/github/wurtzitane/avogadro/Config.html#SHOW_ATOM_HOVER_LABEL" class="member-name-link">SHOW_ATOM_HOVER_LABEL</a> - Static variable in class io.github.wurtzitane.avogadro.<a href="io/github/wurtzitane/avogadro/Config.html" title="class in io.github.wurtzitane.avogadro">Config</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/github/wurtzitane/avogadro/Config.html#SHOW_TOOLTIP_MASS" class="member-name-link">SHOW_TOOLTIP_MASS</a> - Static variable in class io.github.wurtzitane.avogadro.<a href="io/github/wurtzitane/avogadro/Config.html" title="class in io.github.wurtzitane.avogadro">Config</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/github/wurtzitane/avogadro/api/doc-files/matching.html#matching-materials" class="search-tag-link">Show a molecule for a GregTech material</a> - Section in package io.github.wurtzitane.avogadro.api</dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/github/wurtzitane/avogadro/client/export/ExportOptions.html#showFormula()" class="member-name-link">showFormula()</a> - Method in record class io.github.wurtzitane.avogadro.client.export.<a href="io/github/wurtzitane/avogadro/client/export/ExportOptions.html" title="class in io.github.wurtzitane.avogadro.client.export">ExportOptions</a></dt>
@@ -8554,6 +8578,8 @@ source has one.</div>
 <div class="block">Defensively copies the supplied map so callers cannot mutate a published palette.</div>
 </dd>
 <dt><a href="io/github/wurtzitane/avogadro/molecule/AtomElement.html#SODIUM" class="member-name-link">SODIUM</a> - Static variable in record class io.github.wurtzitane.avogadro.molecule.<a href="io/github/wurtzitane/avogadro/molecule/AtomElement.html" title="class in io.github.wurtzitane.avogadro.molecule">AtomElement</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/github/wurtzitane/avogadro/Config.html#SOLID_ATOMS_ON_ZOOM" class="member-name-link">SOLID_ATOMS_ON_ZOOM</a> - Static variable in class io.github.wurtzitane.avogadro.<a href="io/github/wurtzitane/avogadro/Config.html" title="class in io.github.wurtzitane.avogadro">Config</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/github/wurtzitane/avogadro/api/MoleculeView.html#sortedDefinitions()" class="member-name-link">sortedDefinitions()</a> - Method in class io.github.wurtzitane.avogadro.api.<a href="io/github/wurtzitane/avogadro/api/MoleculeView.html" title="class in io.github.wurtzitane.avogadro.api">MoleculeView</a></dt>
 <dd>
@@ -8894,6 +8920,10 @@ starve.</div>
 <dt><a href="io/github/wurtzitane/avogadro/api/PolymerDefinition.html#tailCap()" class="member-name-link">tailCap()</a> - Method in record class io.github.wurtzitane.avogadro.api.<a href="io/github/wurtzitane/avogadro/api/PolymerDefinition.html" title="class in io.github.wurtzitane.avogadro.api">PolymerDefinition</a></dt>
 <dd>
 <div class="block">Returns the value of the <a href="./io/github/wurtzitane/avogadro/api/PolymerDefinition.html#param-tailCap"><code>tailCap</code></a> record component.</div>
+</dd>
+<dt><a href="io/github/wurtzitane/avogadro/cas/CasService.html#takesValue(java.lang.String)" class="member-name-link">takesValue(String)</a> - Static method in class io.github.wurtzitane.avogadro.cas.<a href="io/github/wurtzitane/avogadro/cas/CasService.html" title="class in io.github.wurtzitane.avogadro.cas">CasService</a></dt>
+<dd>
+<div class="block">Whether an option uses the following argument.</div>
 </dd>
 <dt><a href="io/github/wurtzitane/avogadro/client/WorldHudController.html#targetWithFluid(net.minecraft.world.World,net.minecraft.util.math.Vec3d,net.minecraft.util.math.Vec3d,net.minecraft.util.math.RayTraceResult,io.github.wurtzitane.avogadro.Config.HudProvider)" class="member-name-link">targetWithFluid(World, Vec3d, Vec3d, RayTraceResult, Config.HudProvider)</a> - Static method in class io.github.wurtzitane.avogadro.client.<a href="io/github/wurtzitane/avogadro/client/WorldHudController.html" title="class in io.github.wurtzitane.avogadro.client">WorldHudController</a></dt>
 <dd>
