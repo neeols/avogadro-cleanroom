@@ -258,13 +258,14 @@
         const resolve = (name) => {
           if (shadows.has(name)) return null;
           if (imports.has(name) && api.types[imports.get(name)]) return imports.get(name);
-          const possibilities = (api.simple[name] || []).filter((qualified) =>
+          const candidates = Array.isArray(api.simple[name]) ? api.simple[name] : [];
+          const possibilities = candidates.filter((qualified) =>
             wildcards.some((prefix) => qualified.startsWith(prefix + '.')),
           );
           return possibilities.length === 1
             ? possibilities[0]
-            : api.simple[name]?.length === 1 && !imports.has(name)
-              ? api.simple[name][0]
+            : candidates.length === 1 && !imports.has(name)
+              ? candidates[0]
               : null;
         };
         const pre = code.closest('pre'),
