@@ -208,6 +208,32 @@ button:focus-visible {
   max-height: 360px;
   object-fit: contain;
 }
+.av-guide figure.av-preview-full img {
+  max-height: none;
+}
+.av-guide figure.av-preview-full:has(.av-network-export-image) {
+  width: auto;
+  max-width: 780px;
+}
+.av-network-export-image .wiki-preview {
+  width: 100%;
+}
+.av-network-export-image:has(> img),
+.av-network-export-image .wiki-preview-viewport {
+  position: relative;
+  aspect-ratio: 12 / 5;
+  max-height: none;
+  overflow: hidden;
+}
+.av-guide figure.av-preview-full .av-network-export-image > img,
+.av-network-export-image .wiki-preview-viewport canvas {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+  transform: scale(1.25);
+}
 .av-guide figcaption {
   padding: 0.8rem 1rem;
   background: var(--av-paper);
