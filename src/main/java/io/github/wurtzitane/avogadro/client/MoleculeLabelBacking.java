@@ -9,8 +9,8 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 /**
- * Fades individual recipe-label backings when projected atoms or bonds pass behind them.
- * Uses the live renderer's transform, without GPU readbacks or a second geometry cache.
+ * Fades individual recipe-label backings when projected atoms or bonds pass behind them. Uses the live renderer's
+ * transform, without GPU readbacks or a second geometry cache.
  */
 public final class MoleculeLabelBacking {
     private final MoleculeStructure molecule;
@@ -29,6 +29,7 @@ public final class MoleculeLabelBacking {
 
     /**
      * Tracks overlap for one recipe card without changing its source geometry.
+     *
      * @param molecule immutable structure displayed by this card
      */
     public MoleculeLabelBacking(MoleculeStructure molecule) {
@@ -37,14 +38,15 @@ public final class MoleculeLabelBacking {
         y = new float[x.length];
         radius = new float[x.length];
         float largest = 0;
-        for (var atom : molecule.atoms()) largest = Math.max(largest, atom.element().radius());
+        for (var atom : molecule.atoms())
+            largest = Math.max(largest, atom.element().radius());
         modelBound = molecule.radius() + largest * .56f + .54f;
     }
 
     /**
-     * Prepares the frame's projection; individual atoms are projected only if a label is near the model.
-     * Coordinates and camera values must match the rendered viewport.
-     * A hidden card starts with clear labels when it returns, rather than retaining an old backing.
+     * Prepares the frame's projection; individual atoms are projected only if a label is near the model. Coordinates
+     * and camera values must match the rendered viewport. A hidden card starts with clear labels when it returns,
+     * rather than retaining an old backing.
      *
      * @param left initial viewport left
      * @param top initial viewport top
@@ -59,8 +61,8 @@ public final class MoleculeLabelBacking {
      * @param cubes whether atoms are cubes
      * @param now monotonic frame time in nanoseconds
      */
-    public void prepare(int left, int top, int width, int height, int size, float yaw, float pitch,
-            float panX, float panY, float zoom, boolean cubes, long now) {
+    public void prepare(int left, int top, int width, int height, int size, float yaw, float pitch, float panX,
+            float panY, float zoom, boolean cubes, long now) {
         long delta = previous == Long.MIN_VALUE ? 0 : Math.max(0, now - previous);
         if (delta > 500_000_000L) {
             Arrays.fill(opacity, 0);
@@ -70,10 +72,9 @@ public final class MoleculeLabelBacking {
         elapsed = Math.min(delta, 100_000_000L) / 1_000_000_000f;
         cubic = cubes;
         float centerX = left + width / 2f, centerY = top + height / 2f;
-        transform.translation(centerX + panX, centerY + panY, 0).scale(zoom, zoom, 1)
-                .translate(-centerX, -centerY, 0)
-                .mul(MoleculeRenderer.transform(model, molecule, left + (width - size) / 2,
-                        top + (height - size) / 2, size, yaw, pitch));
+        transform.translation(centerX + panX, centerY + panY, 0).scale(zoom, zoom, 1).translate(-centerX, -centerY, 0)
+                .mul(MoleculeRenderer.transform(model, molecule, left + (width - size) / 2, top + (height - size) / 2,
+                        size, yaw, pitch));
         scale = size * .45f * zoom / (molecule.radius() > .001f ? molecule.radius() : 1f);
         transform.transformPosition(point.set(molecule.centerX(), molecule.centerY(), molecule.centerZ()));
         boundX = point.x;
@@ -84,7 +85,8 @@ public final class MoleculeLabelBacking {
 
     /** Most default views cannot touch the labels; only project individual atoms when needed. */
     private void projectAtoms() {
-        if (projected) return;
+        if (projected)
+            return;
         projected = true;
         for (int i = 0; i < x.length; i++) {
             var atom = molecule.atoms().get(i);
@@ -96,8 +98,8 @@ public final class MoleculeLabelBacking {
     }
 
     /**
-     * Returns a fade from zero to one for one label. Call once per label per prepared frame.
-     * Each label responds independently, including a formula whose name remains unobscured.
+     * Returns a fade from zero to one for one label. Call once per label per prepared frame. Each label responds
+     * independently, including a formula whose name remains unobscured.
      *
      * @param label stable zero-based label number
      * @param left text bounds left
@@ -110,7 +112,8 @@ public final class MoleculeLabelBacking {
         if (label >= opacity.length)
             opacity = Arrays.copyOf(opacity, label + 1);
         boolean overlap = overlaps(left, top, right, bottom);
-        opacity[label] = overlap ? Math.min(1, opacity[label] + elapsed / .16f)
+        opacity[label] = overlap
+                ? Math.min(1, opacity[label] + elapsed / .16f)
                 : Math.max(0, opacity[label] - elapsed / .24f);
         return opacity[label];
     }

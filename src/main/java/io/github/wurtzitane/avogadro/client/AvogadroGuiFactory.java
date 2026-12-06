@@ -62,7 +62,8 @@ public final class AvogadroGuiFactory implements IModGuiFactory {
         var themes = UiThemes.available();
         Config.configuration.getCategory(Config.APPEARANCE).get("theme")
                 .setValidValues(themes.keySet().toArray(String[]::new))
-                .setValidValuesDisplay(themes.values().stream().map(entry -> entry.definition().name()).toArray(String[]::new))
+                .setValidValuesDisplay(
+                        themes.values().stream().map(entry -> entry.definition().name()).toArray(String[]::new))
                 .setConfigEntryClass(ThemeEntry.class);
         List<IConfigElement> categories = new ArrayList<>();
         for (String name : Config.CATEGORIES) {
@@ -78,9 +79,11 @@ public final class AvogadroGuiFactory implements IModGuiFactory {
                     String key = "worldHudKey";
                     options.add(new DummyCategoryElement(key, "avogadro.configuration." + key, KeyBindingEntry.class));
                 } else if (name.equals(Config.TOOLTIPS)) {
-                    options.add(new DummyCategoryElement("tooltipAtomKey", "avogadro.configuration.tooltipAtomKey", KeyBindingEntry.class));
+                    options.add(new DummyCategoryElement("tooltipAtomKey", "avogadro.configuration.tooltipAtomKey",
+                            KeyBindingEntry.class));
                 } else {
-                    options.add(new DummyCategoryElement("themeCreator", "avogadro.configuration.themeCreator", CreatorEntry.class));
+                    options.add(new DummyCategoryElement("themeCreator", "avogadro.configuration.themeCreator",
+                            CreatorEntry.class));
                 }
                 categories.add(
                         new DummyCategoryElement(name, category.getLanguageKey(), options, PaperCategoryEntry.class));
@@ -148,8 +151,7 @@ public final class AvogadroGuiFactory implements IModGuiFactory {
         @Override
         public void drawDefaultBackground() {
             Gui.drawRect(0, 0, width, height, StructureStyle.PANEL());
-            Gui.drawRect(4, 4, width - 4, height - 4, StructureStyle.BORDER());
-            Gui.drawRect(5, 5, width - 5, height - 5, StructureStyle.PANEL());
+            // Header and footer overlays use the same full-width bounds as this panel.
         }
 
         /** Gives configuration rows the same scoped theme addresses as viewer widgets. */
@@ -177,6 +179,8 @@ public final class AvogadroGuiFactory implements IModGuiFactory {
         private static final Field TEXT_FIELD = ReflectionHelper.findField(StringEntry.class, "textFieldValue");
         private static final Field VALID = ReflectionHelper.findField(ListEntryBase.class, "isValidValue");
         private static final Field VALUE_BUTTON = ReflectionHelper.findField(ButtonEntry.class, "btnValue");
+        private static final Field BUTTON_HOVERED = ReflectionHelper.findField(GuiButton.class, "hovered",
+                "field_146123_n");
         private static final Field UNDO_BUTTON = ReflectionHelper.findField(ListEntryBase.class, "btnUndoChanges");
         private static final Field RESET_BUTTON = ReflectionHelper.findField(ListEntryBase.class, "btnDefault");
         private static final Field FIELD_FONT = ReflectionHelper.findField(GuiTextField.class, "fontRenderer",
@@ -192,7 +196,7 @@ public final class AvogadroGuiFactory implements IModGuiFactory {
          */
         @Override
         protected void drawContainerBackground(Tessellator tessellator) {
-            Gui.drawRect(6, top, width - 6, bottom, StructureStyle.PAPER());
+            Gui.drawRect(0, top, width, bottom, StructureStyle.PAPER());
         }
 
         /**
@@ -200,17 +204,9 @@ public final class AvogadroGuiFactory implements IModGuiFactory {
          */
         @Override
         protected void overlayBackground(int startY, int endY, int startAlpha, int endAlpha) {
-            Gui.drawRect(6, startY, width - 6, endY, StructureStyle.PANEL());
+            Gui.drawRect(0, startY, width, endY, StructureStyle.PANEL());
             int boundary = startY == 0 ? endY : startY;
-            Gui.drawRect(6, boundary, width - 6, boundary + 1, StructureStyle.RULE());
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        protected boolean drawTopBottomShadow(Tessellator tessellator) {
-            return false;
+            Gui.drawRect(0, boundary, width, boundary + 1, StructureStyle.RULE());
         }
 
         /**
@@ -218,17 +214,41 @@ public final class AvogadroGuiFactory implements IModGuiFactory {
          */
         @Override
         public void drawScreen(int mouseX, int mouseY, float partial) {
-            super.drawScreen(mouseX, mouseY, partial);
-            // The native list draws its dark edge fades after overlayBackground.
-            Gui.drawRect(left, top, right, top + 4, StructureStyle.PAPER());
-            Gui.drawRect(left, bottom - 4, right, bottom, StructureStyle.PAPER());
+            if (!visible)
+                return;
+            this.mouseX = mouseX;
+            this.mouseY = mouseY;
+            drawBackground();
+            bindAmountScrolled();
+            net.minecraft.client.renderer.GlStateManager.disableLighting();
+            net.minecraft.client.renderer.GlStateManager.disableFog();
+            var tessellator = Tessellator.getInstance();
+            drawContainerBackground(tessellator);
+            int insideLeft = left + width / 2 - getListWidth() / 2 + 2;
+            int insideTop = top + 4 - (int) amountScrolled;
+            // Keep Forge's rows, selection and input handling, but omit its hard-coded black fades.
+            try (var clip = GuiClip.save()) {
+                GuiClip.intersect(left, top, right, bottom);
+                if (hasListHeader)
+                    drawListHeader(insideLeft, insideTop, tessellator);
+                drawSelectionBox(insideLeft, insideTop, mouseX, mouseY, partial);
+            }
+            net.minecraft.client.renderer.GlStateManager.disableDepth();
+            overlayBackground(0, top, 255, 255);
+            overlayBackground(bottom, height, 255, 255);
+            renderDecorations(mouseX, mouseY);
+            net.minecraft.client.renderer.GlStateManager.enableTexture2D();
+            net.minecraft.client.renderer.GlStateManager.shadeModel(org.lwjgl.opengl.GL11.GL_FLAT);
+            net.minecraft.client.renderer.GlStateManager.enableAlpha();
+            net.minecraft.client.renderer.GlStateManager.disableBlend();
             int scroll = getMaxScroll();
             if (scroll > 0) {
                 int x = getScrollBarX(), view = bottom - top;
                 int thumb = Math.max(32, Math.min(view - 8, view * view / getContentHeight()));
                 int position = Math.max(top, top + (int) amountScrolled * (view - thumb) / scroll);
                 Gui.drawRect(x, top, x + 6, bottom, UiThemes.color("scrollbar.track", StructureStyle.SURFACE));
-                Gui.drawRect(x, position, x + 6, position + thumb, UiThemes.color("scrollbar.thumb", StructureStyle.BORDER));
+                Gui.drawRect(x, position, x + 6, position + thumb,
+                        UiThemes.color("scrollbar.thumb", StructureStyle.BORDER));
             }
         }
 
@@ -238,32 +258,73 @@ public final class AvogadroGuiFactory implements IModGuiFactory {
         @Override
         protected void drawSlot(int index, int x, int y, int height, int mouseX, int mouseY, float partial) {
             var entry = getListEntry(index);
-            try (var ignored = UiThemes.element("entry/" + entry.getConfigElement().getName())) {
-            super.drawSlot(index, x, y, height, mouseX, mouseY, partial);
-            if (entry.getConfigElement().isProperty()) {
-                Gui.drawRect(labelX - 1, y, controlX - 4, y + height, StructureStyle.PAPER());
-                String key = entry.getConfigElement().getLanguageKey();
-                String translated = I18n.format(key);
-                String label = (entry.isChanged() ? TextFormatting.ITALIC.toString() : "")
-                        + (translated.equals(key) ? entry.getName() : translated);
-                label = PixelFont.renderer().trimStringToWidth(label, Math.max(1, controlX - labelX - 8));
-                PixelFont.renderer().drawString(label, labelX, y + height / 2 - PixelFont.renderer().FONT_HEIGHT / 2,
-                        !(boolean) read(VALID, entry)
-                                ? UiThemes.color("text.error", 0xFFA94436)
-                                : entry.enabled() ? StructureStyle.INK() : StructureStyle.MUTED());
+            try (var clip = clipRows(); var ignored = UiThemes.element("entry/" + entry.getConfigElement().getName())) {
+                java.util.List<GuiButton> nativeButtons = new java.util.ArrayList<>();
+                nativeButtons.add((GuiButton) read(UNDO_BUTTON, entry));
+                nativeButtons.add((GuiButton) read(RESET_BUTTON, entry));
+                if (entry instanceof ButtonEntry && !(entry instanceof NumberSliderEntry))
+                    nativeButtons.add((GuiButton) read(VALUE_BUTTON, entry));
+                boolean[] visible = new boolean[nativeButtons.size()];
+                for (int i = 0; i < visible.length; i++) {
+                    visible[i] = nativeButtons.get(i).visible;
+                    nativeButtons.get(i).visible = false;
+                }
+                GuiTextField nativeField = entry instanceof StringEntry ? (GuiTextField) read(TEXT_FIELD, entry) : null;
+                boolean fieldVisible = nativeField != null && nativeField.getVisible();
+                if (nativeField != null)
+                    nativeField.setVisible(false);
+                try (var nativeClip = GuiClip.save()) {
+                    if (entry.getConfigElement().isProperty())
+                        GuiClip.intersect(controlX - 2, y, width, y + height);
+                    super.drawSlot(index, x, y, height, mouseX, mouseY, partial);
+                } finally {
+                    if (nativeField != null)
+                        nativeField.setVisible(fieldVisible);
+                    for (int i = 0; i < visible.length; i++) {
+                        GuiButton button = nativeButtons.get(i);
+                        button.visible = visible[i];
+                        try {
+                            BUTTON_HOVERED.setBoolean(button,
+                                    button.visible && mouseX >= button.x && mouseX < button.x + button.width
+                                            && mouseY >= button.y && mouseY < button.y + button.height);
+                        } catch (IllegalAccessException failure) {
+                            throw new IllegalStateException(failure);
+                        }
+                    }
+                }
+                if (entry.getConfigElement().isProperty()) {
+                    String key = entry.getConfigElement().getLanguageKey();
+                    String translated = I18n.format(key);
+                    String label = (entry.isChanged() ? "* " : "")
+                            + (translated.equals(key) ? entry.getName() : translated);
+                    label = PixelFont.renderer().trimStringToWidth(label, Math.max(1, controlX - labelX - 8));
+                    PixelFont.renderer().drawString(label, labelX,
+                            y + height / 2 - PixelFont.renderer().FONT_HEIGHT / 2,
+                            !(boolean) read(VALID, entry)
+                                    ? UiThemes.color("text.error", 0xFFA94436)
+                                    : entry.enabled() ? StructureStyle.INK() : StructureStyle.MUTED());
+                }
+                drawPaperButton((GuiButton) read(UNDO_BUTTON, entry), mouseX, mouseY);
+                drawPaperButton((GuiButton) read(RESET_BUTTON, entry), mouseX, mouseY);
+                if (entry instanceof StringEntry) {
+                    drawPaperField((GuiTextField) read(TEXT_FIELD, entry), (boolean) read(VALID, entry));
+                } else if (entry instanceof ButtonEntry && !(entry instanceof NumberSliderEntry)) {
+                    var button = (GuiButton) read(VALUE_BUTTON, entry);
+                    String label = entry instanceof BooleanEntry value
+                            ? I18n.format(value.getCurrentValue() ? "options.on" : "options.off")
+                            : button.displayString;
+                    label = optionLabel(entry.getConfigElement().getName(), label);
+                    drawPaperButton(button.x, button.y, button.width, button.height, label, button.enabled, mouseX,
+                            mouseY);
+                }
             }
-            drawPaperButton((GuiButton) read(UNDO_BUTTON, entry), mouseX, mouseY);
-            drawPaperButton((GuiButton) read(RESET_BUTTON, entry), mouseX, mouseY);
-            if (entry instanceof StringEntry) {
-                drawPaperField((GuiTextField) read(TEXT_FIELD, entry), (boolean) read(VALID, entry));
-            } else if (entry instanceof ButtonEntry && !(entry instanceof NumberSliderEntry)) {
-                var button = (GuiButton) read(VALUE_BUTTON, entry);
-                String label = entry instanceof BooleanEntry value
-                        ? I18n.format(value.getCurrentValue() ? "options.on" : "options.off")
-                        : button.displayString;
-                drawPaperButton(button.x, button.y, button.width, button.height, label, button.enabled, mouseX, mouseY);
-            }
-    }
+        }
+
+        /** Clips list rows before translucent headers and footers are painted over the world. */
+        private UiThemes.Scope clipRows() {
+            var saved = GuiClip.save();
+            GuiClip.intersect(0, top, width, bottom);
+            return saved;
         }
 
         /** Helper to read private fields via reflection. */
@@ -287,8 +348,10 @@ public final class AvogadroGuiFactory implements IModGuiFactory {
             }
             int x = field.x, y = field.y, width = field.width;
             boolean background = field.getEnableBackgroundDrawing();
-            Gui.drawRect(x - 1, y - 1, x + width + 1, y + field.height + 1,
-                    UiThemes.color(!valid ? "input.error.border" : field.isFocused() ? "input.focus.border" : "input.border", 0xFFBEC9B9));
+            StructureStyle.drawBorder(x - 1, y - 1, x + width + 1, y + field.height + 1,
+                    UiThemes.color(
+                            !valid ? "input.error.border" : field.isFocused() ? "input.focus.border" : "input.border",
+                            0xFFBEC9B9));
             Gui.drawRect(x, y, x + width, y + field.height, UiThemes.color("input.background", StructureStyle.PAPER));
             try {
                 // Keep the real field's cursor, selection, scrolling, validation and input handling.
@@ -298,7 +361,9 @@ public final class AvogadroGuiFactory implements IModGuiFactory {
                     field.y += (field.height - 8) / 2;
                 }
                 field.setEnableBackgroundDrawing(false);
-                field.setTextColor(valid ? UiThemes.color("input.text", StructureStyle.INK) : UiThemes.color("text.error", 0xFFA94436));
+                field.setTextColor(valid
+                        ? UiThemes.color("input.text", StructureStyle.INK)
+                        : UiThemes.color("text.error", 0xFFA94436));
                 field.setDisabledTextColour(StructureStyle.MUTED());
                 field.drawTextBox();
             } finally {
@@ -333,8 +398,8 @@ public final class AvogadroGuiFactory implements IModGuiFactory {
                     owningScreen.allRequireWorldRestart || configElement.requiresWorldRestart(),
                     owningScreen.allRequireMcRestart || configElement.requiresMcRestart(), owningScreen.title,
                     (owningScreen.titleLine2 == null ? "" : owningScreen.titleLine2) + " > " + name);
-            child.themePage = (owningScreen instanceof PaperConfig paper ? paper.themePage : "options")
-                    + "/" + configElement.getName();
+            child.themePage = (owningScreen instanceof PaperConfig paper ? paper.themePage : "options") + "/"
+                    + configElement.getName();
             return child;
         }
 
@@ -344,7 +409,13 @@ public final class AvogadroGuiFactory implements IModGuiFactory {
         @Override
         public void drawEntry(int slotIndex, int x, int y, int width, int height, int mouseX, int mouseY,
                 boolean selected, float partial) {
-            super.drawEntry(slotIndex, x, y, width, height, mouseX, mouseY, selected, partial);
+            boolean visible = btnSelectCategory.visible;
+            btnSelectCategory.visible = false;
+            try {
+                super.drawEntry(slotIndex, x, y, width, height, mouseX, mouseY, selected, partial);
+            } finally {
+                btnSelectCategory.visible = visible;
+            }
             drawPaperButton(btnSelectCategory, mouseX, mouseY);
         }
     }
@@ -394,7 +465,8 @@ public final class AvogadroGuiFactory implements IModGuiFactory {
             }
             hovered = enabled && mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
             int ink = enabled ? StructureStyle.INK() : StructureStyle.MUTED();
-            Gui.drawRect(x, y, x + 11, y + 11, UiThemes.color(hovered ? "button.hover.border" : "button.border", 0xFFBEC9B9));
+            StructureStyle.drawBorder(x, y, x + 11, y + 11,
+                    UiThemes.color(hovered ? "button.hover.border" : "button.border", 0xFFBEC9B9));
             Gui.drawRect(x + 1, y + 1, x + 10, y + 10, UiThemes.color("input.background", StructureStyle.PAPER));
             if (isChecked()) {
                 int tick = 0xFF000000 | ink;
@@ -404,6 +476,29 @@ public final class AvogadroGuiFactory implements IModGuiFactory {
             }
             PixelFont.renderer().drawString(displayString, x + 13, y + 2, ink);
         }
+    }
+
+    /** Returns a readable option label while preserving the stored configuration value. */
+    static String optionLabel(String setting, String value) {
+        if (value == null || value.isEmpty())
+            return value;
+        if (setting.toLowerCase(java.util.Locale.ROOT).contains("theme")) {
+            var theme = UiThemes.available().get(value);
+            return theme == null ? value : theme.definition().name();
+        }
+        if (!value.matches("[A-Z][A-Z0-9_]*"))
+            return value;
+        StringBuilder result = new StringBuilder();
+        for (String word : value.toLowerCase(java.util.Locale.ROOT).split("_")) {
+            if (word.isEmpty())
+                continue;
+            if (!result.isEmpty())
+                result.append(' ');
+            result.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+        }
+        if (setting.toLowerCase(java.util.Locale.ROOT).contains("sort"))
+            return "By " + result.toString().toLowerCase(java.util.Locale.ROOT);
+        return result.toString();
     }
 
     /** Helper method to draw a styled paper button from a {@link GuiButton}. */
@@ -418,9 +513,11 @@ public final class AvogadroGuiFactory implements IModGuiFactory {
     /** Helper method to draw a styled paper button given explicit bounds and label. */
     static void drawPaperButton(int x, int y, int width, int height, String label, boolean enabled, int mouseX,
             int mouseY) {
-        boolean hover = UiThemes.hovered(enabled && mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height);
+        boolean hover = UiThemes
+                .hovered(enabled && mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height);
         String state = !enabled ? "disabled." : hover ? "hover." : "";
-        Gui.drawRect(x, y, x + width, y + height, UiThemes.color("button." + state + "border", 0xFFBEC9B9));
+        StructureStyle.drawBorder(x, y, x + width, y + height,
+                UiThemes.color("button." + state + "border", 0xFFBEC9B9));
         Gui.drawRect(x + 1, y + 1, x + width - 1, y + height - 1,
                 UiThemes.color("button." + state + "background", StructureStyle.SURFACE));
         var font = PixelFont.renderer();
@@ -453,21 +550,53 @@ public final class AvogadroGuiFactory implements IModGuiFactory {
             super(screen, entries, element);
             updateValueButtonText();
         }
-        @Override public void updateValueButtonText() { btnValue.displayString = I18n.format("avogadro.configuration.themeCreator"); }
-        @Override public void valueButtonPressed(int slot) {
-            try { ThemeCreatorLauncher.open(); }
-            catch (java.io.IOException failure) {
+
+        @Override
+        public void updateValueButtonText() {
+            btnValue.displayString = I18n.format("avogadro.configuration.themeCreator");
+        }
+
+        @Override
+        public void valueButtonPressed(int slot) {
+            try {
+                ThemeCreatorLauncher.open();
+            } catch (java.io.IOException failure) {
                 io.github.wurtzitane.avogadro.Avogadro.LOGGER.error("Cannot open Theme Creator", failure);
-                if (mc.player != null) mc.player.sendMessage(new net.minecraft.util.text.TextComponentString(failure.getMessage()));
+                if (mc.player != null)
+                    mc.player.sendMessage(new net.minecraft.util.text.TextComponentString(failure.getMessage()));
             }
         }
-        @Override public boolean isDefault() { return true; }
-        @Override public void setToDefault() {}
-        @Override public boolean isChanged() { return false; }
-        @Override public void undoChanges() {}
-        @Override public boolean saveConfigElement() { return false; }
-        @Override public Object getCurrentValue() { return null; }
-        @Override public Object[] getCurrentValues() { return new Object[0]; }
+
+        @Override
+        public boolean isDefault() {
+            return true;
+        }
+
+        @Override
+        public void setToDefault() {}
+
+        @Override
+        public boolean isChanged() {
+            return false;
+        }
+
+        @Override
+        public void undoChanges() {}
+
+        @Override
+        public boolean saveConfigElement() {
+            return false;
+        }
+
+        @Override
+        public Object getCurrentValue() {
+            return null;
+        }
+
+        @Override
+        public Object[] getCurrentValues() {
+            return new Object[0];
+        }
     }
 
     /**

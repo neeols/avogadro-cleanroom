@@ -79,6 +79,7 @@ public final class StructureBuilder {
 
     /**
      * Adds a labeled external group without pretending it is an element or a known mass.
+     *
      * @param label visible R-group label, such as R1 or Ar
      * @param x horizontal coordinate
      * @param y vertical coordinate
@@ -94,6 +95,7 @@ public final class StructureBuilder {
 
     /**
      * Records an explicit unpaired-electron count on a real atom. Does not change charge or bonds.
+     *
      * @param index zero-based atom index
      * @param electrons unpaired electrons, from zero through four
      * @return this builder
@@ -104,6 +106,7 @@ public final class StructureBuilder {
 
     /**
      * Replaces atom-local authoring metadata, preserving its position and connectivity.
+     *
      * @param index zero-based atom index
      * @param annotation external-group or radical annotation
      * @return this builder

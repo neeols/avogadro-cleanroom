@@ -13,10 +13,11 @@ public final class PeriodicTableTarget {
      * Generates a display label string for the element currently targeted by ray tracing on the table entity.
      *
      * @param table periodic table entity
-     * @return element label string, or {@code null} if no element is targeted
+     * @return element or category label, or {@code null} over blank artwork
      */
     public static String label(PeriodicTableEntity table) {
-        return label(element(table, Minecraft.getMinecraft().getRenderPartialTicks()));
+        var point = point(table, Minecraft.getMinecraft().getRenderPartialTicks(), false);
+        return point == null ? null : label(PeriodicTableArtwork.layout(), point.x(), point.y());
     }
 
     /**
@@ -40,19 +41,50 @@ public final class PeriodicTableTarget {
      * @return atomic number of the targeted element, or {@code -1} if none
      */
     static int element(PeriodicTableEntity table, float partialTicks) {
+        var point = point(table, partialTicks, true);
+        var layout = PeriodicTableArtwork.layout();
+        return point == null || layout == null ? -1 : layout.hit(point.x(), point.y());
+    }
+
+    /** Returns the category aimed at on the front of the board, or null outside its legend. */
+    static String category(PeriodicTableEntity table, float partialTicks) {
+        var point = point(table, partialTicks, true);
+        var layout = PeriodicTableArtwork.layout();
+        return point == null || layout == null ? null : layout.categoryAt(point.x(), point.y());
+    }
+
+    /** Artwork coordinates obtained from the viewer ray; category rows never become element selections. */
+    private record Point(float x, float y) {
+    }
+
+    /** Resolves a shared element/category label without changing hover state or initializing graphics. */
+    static String label(PeriodicTableLayout.Layout layout, float x, float y) {
+        if (layout == null)
+            return null;
+        String element = label(layout.hit(x, y));
+        if (element != null)
+            return element;
+        String category = layout.categoryAt(x, y);
+        return category == null
+                ? null
+                : net.minecraft.client.resources.I18n.format("avogadro.periodic_table.category." + category);
+    }
+
+    /** Resolves the board plane using either the vanilla target or a HUD-supplied entity. */
+    private static Point point(PeriodicTableEntity table, float partialTicks, boolean requireVanillaTarget) {
         var client = Minecraft.getMinecraft();
         if (client.currentScreen != null || client.getRenderViewEntity() == null)
-            return -1;
+            return null;
 
         var target = client.objectMouseOver;
-        if (target == null || target.entityHit != table)
-            return -1;
+        if (requireVanillaTarget && (target == null || target.entityHit != table))
+            return null;
 
         // Ensure artwork and layout are initialized
         PeriodicTableArtwork.texture();
         var layout = PeriodicTableArtwork.layout();
         if (layout == null)
-            return -1;
+            return null;
 
         var viewer = client.getRenderViewEntity();
         var facing = table.getHorizontalFacing();
@@ -62,12 +94,12 @@ public final class PeriodicTableTarget {
         double normalX = facing.getXOffset(), normalZ = facing.getZOffset();
         double approach = direction.x * normalX + direction.z * normalZ;
         if (approach >= -1e-7)
-            return -1; // No selection through the back of the board.
-        double planeX = table.posX + normalX * .033;
-        double planeZ = table.posZ + normalZ * .033;
+            return null; // No selection through the back of the board.
+        double planeX = table.posX + normalX * PeriodicTableArtwork.WALL_OFFSET;
+        double planeZ = table.posZ + normalZ * PeriodicTableArtwork.WALL_OFFSET;
         double distance = ((planeX - eye.x) * normalX + (planeZ - eye.z) * normalZ) / approach;
         if (distance < 0 || distance > client.playerController.getBlockReachDistance())
-            return -1;
+            return null;
 
         double dx = eye.x + direction.x * distance - table.posX;
         double dy = eye.y + direction.y * distance - table.posY;
@@ -77,6 +109,6 @@ public final class PeriodicTableTarget {
         float u = (float) (.5 + (dx * right.getXOffset() + dz * right.getZOffset()) / width);
         float v = (float) (.5 - dy / height);
 
-        return layout.hit(u * layout.width(), v * layout.height());
+        return new Point(u * layout.width(), v * layout.height());
     }
 }

@@ -51,7 +51,8 @@ public final class MoleculeView {
      *
      * @param definitions map of molecule definitions
      * @param itemTags map of item tags
-     * @param fluidTags map of fluid tags 5 * @param revision the revision tracking number
+     * @param fluidTags map of fluid tags
+     * @param revision the revision tracking number
      */
     public MoleculeView(Map<ResourceLocation, MoleculeDef> definitions, Map<ResourceLocation, List<String>> itemTags,
             Map<ResourceLocation, List<String>> fluidTags, long revision) {

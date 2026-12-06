@@ -57,7 +57,7 @@ public final class GroovyMolecules extends VirtualizedRegistry<MoleculeSpec> {
      * Calculates the molecular weight result for a formula string.
      *
      * @param formula chemical formula string
-     * @return weight result instance
+     * @return weight result
      */
     public io.github.wurtzitane.avogadro.api.MoleculeWeight.Result weight(String formula) {
         return io.github.wurtzitane.avogadro.api.MoleculeWeight.calculate(formula);
@@ -67,7 +67,7 @@ public final class GroovyMolecules extends VirtualizedRegistry<MoleculeSpec> {
      * Calculates the molecular weight result for a molecule definition.
      *
      * @param molecule molecule definition
-     * @return weight result instance
+     * @return weight result
      */
     public io.github.wurtzitane.avogadro.api.MoleculeWeight.Result weight(MoleculeDef molecule) {
         return io.github.wurtzitane.avogadro.api.MoleculeWeight.calculate(molecule);
@@ -77,7 +77,7 @@ public final class GroovyMolecules extends VirtualizedRegistry<MoleculeSpec> {
      * Returns an item stack for a given molecule identifier.
      *
      * @param id molecule identifier
-     * @return item stack instance
+     * @return item stack
      */
     public net.minecraft.item.ItemStack item(String id) {
         return io.github.wurtzitane.avogadro.item.MoleculeItems.stack(get(id));
@@ -116,7 +116,7 @@ public final class GroovyMolecules extends VirtualizedRegistry<MoleculeSpec> {
     /**
      * Creates a new structure builder.
      *
-     * @return constructed structure builder instance
+     * @return empty builder for authoring atoms and bonds
      */
     public StructureBuilder structureBuilder() {
         return new StructureBuilder();
@@ -132,6 +132,19 @@ public final class GroovyMolecules extends VirtualizedRegistry<MoleculeSpec> {
         StructureBuilder builder = structureBuilder();
         call(definition, builder);
         return builder.build();
+    }
+
+    /**
+     * Edits a private copy with the complete shared topology editor.
+     *
+     * @param source immutable finite fragment
+     * @param definition delegated current-index editing operations
+     * @return immutable result and original-to-final index map; source stays unchanged
+     */
+    public io.github.wurtzitane.avogadro.api.StructureEditResult edit(StructureFragment source, Closure<?> definition) {
+        var editor = source.edit();
+        call(definition, editor);
+        return editor.build();
     }
 
     /**
@@ -171,7 +184,7 @@ public final class GroovyMolecules extends VirtualizedRegistry<MoleculeSpec> {
     /**
      * Registers a molecule from an identifier and property map.
      *
-     * 0 * @param id molecule identifier
+     * @param id molecule identifier
      *
      * @param fields field properties map
      * @return registered molecule spec
@@ -290,7 +303,7 @@ public final class GroovyMolecules extends VirtualizedRegistry<MoleculeSpec> {
     /**
      * Returns the current molecule view snapshot.
      *
-     * @return molecule view instance
+     * @return molecule view
      */
     public MoleculeView view() {
         return MoleculeRegistrations.preview(OWNER, true, pending.data());

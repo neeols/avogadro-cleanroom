@@ -44,19 +44,15 @@ public final class MoleculeTasks {
     }
 
     /**
-     * Submits a callable task with foreground priority, offering it to the front of the execution queue.
+     * Submits a callable task with foreground priority, using the bounded FIFO queue so older background work cannot
+     * starve.
      *
      * @param action callable task action to execute
      * @param <T> result value type
      * @return future task instance, or {@code null} if queue is full
      */
     public static <T> Future<T> submitForeground(Callable<T> action) {
-        WORKERS.purge();
-        FutureTask<T> task = new FutureTask<>(action);
-        if (!QUEUE.offerFirst(task))
-            return null;
-        WORKERS.prestartAllCoreThreads();
-        return task;
+        return submit(action);
     }
 
     /**

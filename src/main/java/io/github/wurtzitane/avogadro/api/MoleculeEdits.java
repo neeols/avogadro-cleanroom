@@ -52,6 +52,8 @@ public final class MoleculeEdits {
             metadata.remove(PolymerNetworkDefinition.METADATA_KEY);
             metadata.remove(CrystalCell.METADATA_KEY);
             metadata.remove(MoleculeClassification.METADATA_KEY);
+            metadata.remove("geometry_constraints");
+            metadata.remove("geometry_annotations");
         }
 
         putAuthoringMetadata(metadata, result);
@@ -63,7 +65,7 @@ public final class MoleculeEdits {
 
         return new MoleculeDef(id, structure, formula, source.items(), source.itemTags(), source.fluids(),
                 source.fluidTags(), source.materials(), source.matchContainers(), source.name(), source.generateItem(),
-                inspection);
+                inspection, source.presentation());
     }
 
     /**
@@ -92,6 +94,46 @@ public final class MoleculeEdits {
             }
         }
 
+        if (network != null || polymer != null) {
+            JsonObject annotations;
+            String retained = inspection.metadata().get("geometry_annotations");
+            if (retained != null) {
+                annotations = JsonParser.parseString(retained).getAsJsonObject();
+            } else {
+                annotations = new JsonObject();
+                MoleculeStructure baseline = network != null
+                        ? PolymerNetworkDefinition.of(source).preview(PolymerNetworkDefinition.of(source).defaults())
+                                .structure()
+                        : PolymerGeometry.chain(PolymerDefinition.of(source),
+                                PolymerDefinition.of(source).previewUnits());
+                for (int i = 0; i < source.structure().atoms().size(); i++) {
+                    var annotation = source.structure().atoms().get(i).annotation();
+                    if (!annotation.equals(baseline.atoms().get(i).annotation())) {
+                        JsonObject atom = new JsonObject();
+                        annotation.write(atom);
+                        annotations.add(Integer.toString(i), atom);
+                    }
+                }
+            }
+            if (!annotations.entrySet().isEmpty())
+                result.add("atom_annotations", annotations);
+            String constraints = inspection.metadata().get("geometry_constraints");
+            if (constraints != null)
+                result.add("constraints", JsonParser.parseString(constraints));
+        }
+        if (!source.structure().isotopeMasses().isEmpty()) {
+            JsonObject masses = new JsonObject();
+            source.structure().isotopeMasses().forEach((index, value) -> masses.addProperty(index.toString(), value));
+            result.add("atom_isotopes", masses);
+        }
+        if (!source.structure().stereochemistry().isEmpty()) {
+            JsonObject stereo = new JsonObject();
+            source.structure().stereochemistry()
+                    .forEach((index, value) -> stereo.addProperty(index.toString(), value.name()));
+            result.add("stereochemistry", stereo);
+        }
+        result.add("presentation", source.presentation().values());
+        strings(result, "molecule_tags", source.presentation().tags().stream().sorted().toList());
         result.addProperty("formula", source.formula());
         if (source.name() != null) {
             result.addProperty("name", source.name());
@@ -128,6 +170,34 @@ public final class MoleculeEdits {
         }
 
         return result;
+    }
+
+    /**
+     * Reapplies definition-level geometry targets and annotation overrides to an adjustable template realization.
+     * Indices address the chosen finite expansion; invalid indices or incompatible topology reject that request.
+     *
+     * @param source definition carrying retained postprocessing metadata
+     * @param geometry complete newly expanded geometry
+     * @return adjusted geometry with complete fragment annotations
+     */
+    public static MoleculeStructure preparePreview(MoleculeDef source, MoleculeStructure geometry) {
+        var metadata = source.inspection().metadata();
+        String annotations = metadata.get("geometry_annotations");
+        if (annotations != null) {
+            var values = new LinkedHashMap<Integer, io.github.wurtzitane.avogadro.molecule.AtomAnnotation>();
+            for (var entry : JsonParser.parseString(annotations).getAsJsonObject().entrySet()) {
+                int index = Integer.parseInt(entry.getKey());
+                if (index >= geometry.atoms().size())
+                    throw new IllegalArgumentException("Template annotation index outside selected preview");
+                values.put(index, io.github.wurtzitane.avogadro.molecule.AtomAnnotation
+                        .fromJson(entry.getValue().getAsJsonObject(), geometry.atoms().get(index).element().symbol()));
+            }
+            geometry = geometry.withAtomAnnotations(values);
+        }
+        String constraints = metadata.get("geometry_constraints");
+        return constraints == null
+                ? geometry
+                : StructureConstraints.fromJson(JsonParser.parseString(constraints).getAsJsonArray()).apply(geometry);
     }
 
     /**

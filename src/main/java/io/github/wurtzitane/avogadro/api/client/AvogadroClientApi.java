@@ -20,7 +20,19 @@ public final class AvogadroClientApi {
     private AvogadroClientApi() {}
 
     /**
+     * Reads the molecules this client displays, including any local visual overrides. The result retains those values
+     * across later reloads. Use the server snapshot for server decisions.
+     *
+     * @return explicitly labelled immutable query snapshot
+     */
+    public static io.github.wurtzitane.avogadro.api.MoleculeSnapshot snapshot() {
+        return new io.github.wurtzitane.avogadro.api.MoleculeSnapshot(
+                io.github.wurtzitane.avogadro.api.MoleculeSnapshot.Boundary.CLIENT_PRESENTATION, view());
+    }
+
+    /**
      * Returns the current molecule view.
+     *
      *
      * @return the current {@link MoleculeView}
      */
@@ -30,6 +42,7 @@ public final class AvogadroClientApi {
 
     /**
      * Renders a molecule structure at the specified screen coordinates with a fixed size and angle.
+     *
      *
      * @param structure the molecule structure to render
      * @param x the x-coordinate on the screen
@@ -44,6 +57,7 @@ public final class AvogadroClientApi {
     /**
      * Gets the current rotation angle used for animations or rendering.
      *
+     *
      * @return the current rotation angle
      */
     public static float rotationAngle() {
@@ -56,6 +70,7 @@ public final class AvogadroClientApi {
      * <p>
      * Call this from the render thread. Pass the number of seconds since your animation started; using the same time
      * value draws the same rotation.
+     *
      *
      * @param structure the molecule structure to render
      * @param x the x-coordinate on the screen
@@ -73,6 +88,7 @@ public final class AvogadroClientApi {
     /**
      * Returns the media export API instance.
      *
+     *
      * @return the {@link MediaExportApi}
      */
     public static MediaExportApi exports() {
@@ -82,6 +98,7 @@ public final class AvogadroClientApi {
     /**
      * Executes drawing logic within a fluid tooltip context.
      *
+     *
      * @param fluid the fluid stack to display details for
      * @param draw the runnable containing the drawing logic
      */
@@ -90,9 +107,10 @@ public final class AvogadroClientApi {
     }
 
     /**
-     * Returns effective opaque ARGB sphere/cube colors after pack, programmatic, and local overrides.
-     * Use the common {@link io.github.wurtzitane.avogadro.api.ElementColors} API to register RGB layers.
-     * Retain this immutable snapshot for an operation that must not change color halfway through.
+     * Returns effective opaque ARGB sphere/cube colors after pack, programmatic, and local overrides. Use the common
+     * {@link io.github.wurtzitane.avogadro.api.ElementColors} API to register RGB layers. Retain this immutable
+     * snapshot for an operation that must not change color halfway through.
+     *
      * @return the current client palette; unchanged reads allocate nothing
      */
     public static io.github.wurtzitane.avogadro.client.ElementPalette.Snapshot elementColors() {
@@ -100,21 +118,29 @@ public final class AvogadroClientApi {
     }
 
     /**
-     * Reloads only element-color resources and the local partial JSON, without a full F3+T reload.
-     * Work is scheduled on the Minecraft client thread; callers may invoke this method from any thread
-     * in the client process. Never block that thread waiting for the returned future. Failed parsing
-     * completes exceptionally and leaves the last valid palette active. Programmatic owner layers
-     * remain installed, local user choices keep precedence, and existing exports remain unchanged.
+     * Reloads only element-color resources and the local partial JSON, without a full F3+T reload. Work is scheduled on
+     * the Minecraft client thread; callers may invoke this method from any thread in the client process. Never block
+     * that thread waiting for the returned future. Failed parsing completes exceptionally and leaves the last valid
+     * palette active. Programmatic owner layers remain installed, local user choices keep precedence, and existing
+     * exports remain unchanged.
+     *
      * @return future containing the resulting immutable effective palette, or the reload exception
      */
     public static java.util.concurrent.CompletableFuture<io.github.wurtzitane.avogadro.client.ElementPalette.Snapshot> reloadElementColors() {
         var future = new java.util.concurrent.CompletableFuture<io.github.wurtzitane.avogadro.client.ElementPalette.Snapshot>();
         var minecraft = net.minecraft.client.Minecraft.getMinecraft();
         Runnable reload = () -> {
-            try { future.complete(io.github.wurtzitane.avogadro.client.ElementPalette.INSTANCE.reload(minecraft.getResourceManager())); }
-            catch (Exception failure) { future.completeExceptionally(failure); }
+            try {
+                future.complete(io.github.wurtzitane.avogadro.client.ElementPalette.INSTANCE
+                        .reload(minecraft.getResourceManager()));
+            } catch (Exception failure) {
+                future.completeExceptionally(failure);
+            }
         };
-        if (minecraft.isCallingFromMinecraftThread()) reload.run(); else minecraft.addScheduledTask(reload);
+        if (minecraft.isCallingFromMinecraftThread())
+            reload.run();
+        else
+            minecraft.addScheduledTask(reload);
         return future;
     }
 }

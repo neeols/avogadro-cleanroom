@@ -53,9 +53,9 @@ public final class AvogadroMixinPlugin implements IMixinConfigPlugin {
      * Executed before a mixin is applied to a target class node.
      *
      * @param target target class name
-     * @param node class node instance
+     * @param node class node
      * @param mixin mixin class name
-     * @param info mixin info instance
+     * @param info mixin info
      */
     @Override
     public void preApply(String target, ClassNode node, String mixin, IMixinInfo info) {}
@@ -64,9 +64,9 @@ public final class AvogadroMixinPlugin implements IMixinConfigPlugin {
      * Executed after a mixin has been applied to a target class node.
      *
      * @param target target class name
-     * @param node class node instance
+     * @param node class node
      * @param mixin mixin class name
-     * @param info mixin info instance
+     * @param info mixin info
      */
     @Override
     public void postApply(String target, ClassNode node, String mixin, IMixinInfo info) {}
@@ -81,12 +81,20 @@ public final class AvogadroMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String target, String mixin) {
         CleanroomModDiscoverer mods = CleanroomModDiscoverer.instance();
+        if (target.startsWith("net.coderbot.iris."))
+            return mods.isModPresent("demonica");
         if (target.startsWith("mezz.jei."))
             return mods.isModPresent("jei");
         if (target.startsWith("codechicken.lib."))
             return mods.isModPresent("codechickenlib");
-        if (target.startsWith("mcjty.theoneprobe."))
+        if (target.startsWith("mcjty.theoneprobe.")) {
+            if (mixin.endsWith("ProbeMoleculeMixin"))
+                return mods.isModPresent("theoneprobe") && getClass().getClassLoader()
+                        .getResource("mcjty/theoneprobe/rendering/ProbeInfoColumnLayout.class") != null;
             return mods.isModPresent("theoneprobe");
+        }
+        if (target.startsWith("mcp.mobius.waila."))
+            return mods.isModPresent("waila");
         return true;
     }
 }

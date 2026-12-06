@@ -24,7 +24,18 @@ final class GpuMoleculeCache {
     private static final long MAX_BYTES = 128L * 1024 * 1024;
 
     /** Array of resident cache entries. */
-    private static final Entry[] entries = new Entry[MAX_ENTRIES];
+    private static Entry[] entries = new Entry[MAX_ENTRIES];
+    private static long memoryLimit = MAX_BYTES;
+    private static long generation;
+    private static boolean preloading;
+    private record Variant(boolean cubic, long palette, MoleculeStyle style) {
+    }
+    private static final java.util.IdentityHashMap<MoleculeStructure, java.util.Map<Variant, Entry>> lookup = new java.util.IdentityHashMap<>();
+
+    private static java.util.Collection<Entry> variants(MoleculeStructure molecule) {
+        var found = lookup.get(molecule);
+        return found == null ? java.util.List.of() : found.values();
+    }
 
     /** Reusable float buffer for matrix transformations. */
     private static final FloatBuffer matrix = BufferUtils.createFloatBuffer(16);
@@ -36,10 +47,11 @@ final class GpuMoleculeCache {
     private static long clock, bytes;
 
     /** Shader program and shape geometry buffer identifiers. */
-    private static int program, atomShape, cubeShape, roundShape, squareShape, kindUniform;
+    private static int program, kindUniform;
 
     /** Shape element indices and element counts arrays. */
-    private static final int[] shapeIndices = new int[4], shapeCounts = new int[4];
+    private static final int[] shapes = new int[MeshQuality.TIERS.length * 4], shapeIndices = new int[shapes.length],
+            shapeCounts = new int[shapes.length];
 
     /** Flag tracking whether shader initialization has been attempted. */
     private static boolean shaderAttempted;
@@ -70,12 +82,24 @@ final class GpuMoleculeCache {
     static boolean draw(MoleculeStructure molecule, Matrix4f transform, boolean cubic, ElementPalette.Snapshot palette,
             boolean immediate, MoleculeStyle style) {
         checkContext();
+        style = style.withDetail(MeshQuality.select(molecule, transform, style));
         Entry entry = find(molecule, cubic, palette, style);
         if (entry == null) {
             entry = prepareEntry(molecule, cubic, palette, immediate, style);
         }
         if (entry == null) {
-            return false;
+            // Keep the complete resident model visible while another detail tier is prepared.
+            // Radii, palette and cubic mode must match; only surface smoothness may differ.
+            for (Entry candidate : variants(molecule)) {
+                if (candidate.ready && candidate.molecule == molecule && candidate.cubic == cubic
+                        && candidate.palette == palette.revision() && candidate.style.atoms() == style.atoms()
+                        && candidate.style.bonds() == style.bonds()
+                        && (entry == null || candidate.style.detail() > entry.style.detail()))
+                    entry = candidate;
+            }
+            if (entry == null)
+                return false;
+            entry.used = ++clock;
         }
 
         // Resident VAOs already contain their vertex/buffer bindings. Most item draws
@@ -104,13 +128,13 @@ final class GpuMoleculeCache {
             if (entry.vao != 0) {
                 GL20.glUniform1i(kindUniform, 0);
                 GL30.glBindVertexArray(entry.vao);
-                GL31.glDrawElementsInstanced(GL11.GL_TRIANGLES, shapeCounts[cubic ? 1 : 0], GL11.GL_UNSIGNED_INT, 0L,
-                        entry.atomCount);
+                GL31.glDrawElementsInstanced(GL11.GL_TRIANGLES, shapeCounts[shapeSlot(entry, false)],
+                        GL11.GL_UNSIGNED_INT, 0L, entry.atomCount);
                 if (entry.bondCount != 0) {
                     GL20.glUniform1i(kindUniform, 1);
                     GL30.glBindVertexArray(entry.bondVao);
-                    GL31.glDrawElementsInstanced(GL11.GL_TRIANGLES, shapeCounts[cubic ? 3 : 2], GL11.GL_UNSIGNED_INT,
-                            0L, entry.bondCount);
+                    GL31.glDrawElementsInstanced(GL11.GL_TRIANGLES, shapeCounts[shapeSlot(entry, true)],
+                            GL11.GL_UNSIGNED_INT, 0L, entry.bondCount);
                 }
             } else {
                 if (entry.fixedVao != 0) {
@@ -155,6 +179,59 @@ final class GpuMoleculeCache {
                 || prepareEntry(molecule, cubic, palette, false, MoleculeStyle.DEFAULT) != null;
     }
 
+    /** Warms the exact mesh tier used by a fixed-camera animation before its frame budget starts. */
+    static boolean prepare(MoleculeStructure molecule, boolean cubic, ElementPalette.Snapshot palette, int detail) {
+        checkContext();
+        MoleculeStyle style = MoleculeStyle.DEFAULT.withDetail(detail);
+        return find(molecule, cubic, palette, style) != null
+                || prepareEntry(molecule, cubic, palette, false, style) != null;
+    }
+
+    /** The render-context generation changes when retained handles cease to be usable. */
+    static long generation() {
+        checkContext();
+        return generation;
+    }
+
+    /** Reserves bounded catalog slots; existing export pins remain owned by their cursors. */
+    static void beginPreload(int count, int memoryMiB) {
+        releasePreload();
+        if (count < 0 || count > 65536)
+            throw new IllegalArgumentException("Model preloading supports at most 65,536 catalog entries");
+        memoryLimit = Math.max(1L, (long) memoryMiB * 1024 * 1024);
+        int capacity = Math.max(MAX_ENTRIES, Math.addExact(count, MAX_ENTRIES));
+        entries = java.util.Arrays.copyOf(entries, Math.max(entries.length, capacity));
+    }
+
+    /** Releases only catalog ownership; ordinary LRU and export ownership continue normally. */
+    static void releasePreload() {
+        for (int i = 0; i < entries.length; i++) {
+            Entry entry = entries[i];
+            if (entry != null && entry.preloaded) {
+                entry.preloaded = false;
+                if (entry.pins == 0)
+                    evict(i);
+            }
+        }
+        memoryLimit = MAX_BYTES;
+    }
+
+    /** Prepares and retains one complete detail tier until the catalog changes. */
+    static boolean preload(MoleculeStructure molecule, boolean cubic, ElementPalette.Snapshot palette, int detail) {
+        preloading = true;
+        try {
+            if (!prepare(molecule, cubic, palette, detail))
+                return false;
+            Entry entry = find(molecule, cubic, palette, MoleculeStyle.DEFAULT.withDetail(detail));
+            if (entry == null)
+                return false;
+            entry.preloaded = true;
+            return true;
+        } finally {
+            preloading = false;
+        }
+    }
+
     /** Prepares and allocates an entry in the GPU cache. */
     private static Entry prepareEntry(MoleculeStructure molecule, boolean cubic, ElementPalette.Snapshot palette,
             boolean immediate, MoleculeStyle style) {
@@ -179,7 +256,7 @@ final class GpuMoleculeCache {
         if (resident != null) {
             return resident;
         }
-        for (Entry uploading : entries) {
+        for (Entry uploading : variants(molecule)) {
             if (uploading != null && uploading.molecule == molecule && uploading.cubic == cubic
                     && uploading.palette == palette.revision() && uploading.style.equals(style)) {
                 uploading.used = ++clock;
@@ -203,9 +280,11 @@ final class GpuMoleculeCache {
         }
         InstanceData shared = null;
         if (instanced) {
-            for (Entry other : entries) {
+            ensureShapes(style.detail());
+            for (Entry other : variants(molecule)) {
                 if (other != null && other.ready && other.molecule == molecule && other.palette == palette.revision()
-                        && other.style.equals(style) && other.instances != null) {
+                        && other.style.atoms() == style.atoms() && other.style.bonds() == style.bonds()
+                        && other.instances != null) {
                     shared = other.instances;
                     break;
                 }
@@ -220,7 +299,10 @@ final class GpuMoleculeCache {
             }
             return null;
         }
-        PreparedMoleculeGeometry.Data data = job == null ? null : immediate ? job.await() : job.ready();
+        PreparedMoleculeGeometry.Data data = null;
+        if (job != null) {
+            data = immediate ? job.await() : job.ready();
+        }
         if (shared == null && data == null) {
             return null;
         }
@@ -231,7 +313,7 @@ final class GpuMoleculeCache {
         int slot = -1;
         for (int i = 0; i < entries.length; i++) {
             Entry candidate = entries[i];
-            if (candidate != null && candidate.pins != 0) {
+            if (candidate != null && (candidate.pins != 0 || candidate.preloaded)) {
                 continue;
             }
             if (slot < 0 || entries[slot] != null && (candidate == null || candidate.used < entries[slot].used)) {
@@ -244,24 +326,27 @@ final class GpuMoleculeCache {
         Entry entry = new Entry(molecule, cubic, palette.revision(), style);
         try {
             entry.bytes = shared == null ? data.bytes() : 0;
-            if (entry.bytes > MAX_BYTES) {
-                throw new IllegalArgumentException("Molecule geometry exceeds the 128 MiB GPU cache limit");
+            if (entry.bytes > memoryLimit) {
+                throw new IllegalArgumentException("Molecule geometry exceeds the configured GPU cache limit");
             }
             if (shared != null) {
                 entry.instances = shared;
                 shared.references++;
             }
             evict(slot);
-            while (bytes + entry.bytes > MAX_BYTES) {
+            while (bytes + entry.bytes > memoryLimit) {
                 int oldest = -1;
                 for (int i = 0; i < entries.length; i++) {
-                    if (entries[i] != null && entries[i].pins == 0
+                    if (entries[i] != null && entries[i].pins == 0 && !entries[i].preloaded
                             && (oldest < 0 || entries[i].used < entries[oldest].used)) {
                         oldest = i;
                     }
                 }
                 if (oldest < 0) {
                     entry.delete();
+                    if (preloading)
+                        throw new IllegalStateException(
+                                "The retained models exceed the GPU memory budget. Increase Preload memory or turn off model preloading.");
                     return null;
                 }
                 evict(oldest);
@@ -289,8 +374,10 @@ final class GpuMoleculeCache {
             entry.preparation = job;
             entry.used = ++clock;
             entries[slot] = entry;
+            lookup.computeIfAbsent(molecule, ignored -> new java.util.HashMap<>())
+                    .put(new Variant(cubic, palette.revision(), style), entry);
             bytes += entry.bytes;
-        } catch (RuntimeException failure) {
+        } catch (RuntimeException | Error failure) {
             entry.delete();
             throw failure;
         } finally {
@@ -301,14 +388,9 @@ final class GpuMoleculeCache {
 
     /** Finds a cached entry matching the molecule, cubic flag, and palette. */
     static Entry find(MoleculeStructure molecule, boolean cubic, ElementPalette.Snapshot palette) {
-        return find(molecule, cubic, palette, MoleculeStyle.DEFAULT);
-    }
-
-    /** Finds a cached entry matching the molecule, cubic flag, palette, and style. */
-    static Entry find(MoleculeStructure molecule, boolean cubic, ElementPalette.Snapshot palette, MoleculeStyle style) {
-        for (Entry entry : entries) {
-            if (entry != null && entry.ready && entry.molecule == molecule && entry.cubic == cubic
-                    && entry.palette == palette.revision() && entry.style.equals(style)) {
+        for (Entry entry : variants(molecule)) {
+            if (entry.ready && entry.cubic == cubic && entry.palette == palette.revision() && entry.style.atoms() == 1
+                    && entry.style.bonds() == 1) {
                 entry.used = ++clock;
                 return entry;
             }
@@ -316,11 +398,22 @@ final class GpuMoleculeCache {
         return null;
     }
 
+    /** Finds a cached entry matching the molecule, cubic flag, palette, and style. */
+    static Entry find(MoleculeStructure molecule, boolean cubic, ElementPalette.Snapshot palette, MoleculeStyle style) {
+        var models = lookup.get(molecule);
+        Entry entry = models == null ? null : models.get(new Variant(cubic, palette.revision(), style));
+        if (entry != null && entry.ready) {
+            entry.used = ++clock;
+            return entry;
+        }
+        return null;
+    }
+
     /** Checks whether a molecule geometry is ready in the GPU cache. */
     static boolean isReady(MoleculeStructure molecule, boolean cubic, ElementPalette.Snapshot palette) {
-        for (Entry entry : entries) {
-            if (entry != null && entry.ready && entry.molecule == molecule && entry.cubic == cubic
-                    && entry.palette == palette.revision() && entry.style.equals(MoleculeStyle.DEFAULT)) {
+        for (Entry entry : variants(molecule)) {
+            if (entry.ready && entry.cubic == cubic && entry.palette == palette.revision() && entry.style.atoms() == 1
+                    && entry.style.bonds() == 1) {
                 return true;
             }
         }
@@ -330,10 +423,18 @@ final class GpuMoleculeCache {
     /** Allocates static storage for a GPU buffer. */
     private static int allocate(int byteCount) {
         int buffer = GL15.glGenBuffers();
-        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, buffer);
-        // Storage allocation is one driver operation; payload transfer is spread over frames.
-        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, (long) byteCount, GL15.GL_STATIC_DRAW);
-        return buffer;
+        try {
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, buffer);
+            // Storage allocation is one driver operation; payload transfer is spread over frames.
+            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, (long) byteCount, GL15.GL_STATIC_DRAW);
+            if (GL15.glGetBufferParameteri(GL15.GL_ARRAY_BUFFER, GL15.GL_BUFFER_SIZE) != byteCount)
+                throw new IllegalStateException(
+                        "The graphics driver could not allocate molecule storage. Reduce the model preload budget or mesh detail.");
+            return buffer;
+        } catch (RuntimeException | Error failure) {
+            GL15.glDeleteBuffers(buffer);
+            throw failure;
+        }
     }
 
     /** Advances pending GPU data uploads and creates vertex array objects. */
@@ -366,9 +467,9 @@ final class GpuMoleculeCache {
         long started = System.nanoTime();
         try {
             if (entry.instances != null) {
-                entry.vao = instanceVao(entry.cubic ? cubeShape : atomShape, shapeIndices[entry.cubic ? 1 : 0],
+                entry.vao = instanceVao(shapes[shapeSlot(entry, false)], shapeIndices[shapeSlot(entry, false)],
                         entry.buffer, false);
-                entry.bondVao = instanceVao(entry.cubic ? squareShape : roundShape, shapeIndices[entry.cubic ? 3 : 2],
+                entry.bondVao = instanceVao(shapes[shapeSlot(entry, true)], shapeIndices[shapeSlot(entry, true)],
                         entry.bondBuffer, true);
             } else {
                 if (context.OpenGL30) {
@@ -439,6 +540,7 @@ final class GpuMoleculeCache {
     static ExportCursor beginExport(MoleculeStructure molecule, boolean cubic, ElementPalette.Snapshot palette,
             MoleculeStyle style) {
         checkContext();
+        style = style.withDetail(MeshQuality.maximum());
         Entry entry = find(molecule, cubic, palette, style);
         if (entry == null) {
             entry = prepareEntry(molecule, cubic, palette, false, style);
@@ -496,15 +598,14 @@ final class GpuMoleculeCache {
                 GL11.glMultMatrixf(matrix);
                 if (entry.vao != 0) {
                     boolean bond = kind != 0;
-                    int shape = bond ? (entry.cubic ? 3 : 2) : (entry.cubic ? 1 : 0);
+                    int shape = shapeSlot(entry, bond);
                     int batch = Math.min(count - first, Math.min(256, Math.max(1, 65535 / shapeCounts[shape])));
                     if (privateVao == 0) {
                         privateVao = GL30.glGenVertexArrays();
                     }
                     GL30.glBindVertexArray(privateVao);
                     GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, shapeIndices[shape]);
-                    GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER,
-                            bond ? (entry.cubic ? squareShape : roundShape) : (entry.cubic ? cubeShape : atomShape));
+                    GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, shapes[shape]);
                     attribute(0, 4, 24, 0, 0);
                     attribute(1, 2, 24, 16, 0);
                     GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, bond ? entry.bondBuffer : entry.buffer);
@@ -573,9 +674,14 @@ final class GpuMoleculeCache {
     /** Uploads vertex data to a new GPU buffer. */
     private static int upload(float[] data) {
         int buffer = GL15.glGenBuffers();
-        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, buffer);
-        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, data, GL15.GL_STATIC_DRAW);
-        return buffer;
+        try {
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, buffer);
+            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, data, GL15.GL_STATIC_DRAW);
+            return buffer;
+        } catch (RuntimeException | Error failure) {
+            GL15.glDeleteBuffers(buffer);
+            throw failure;
+        }
     }
 
     /** Checks and initializes OpenGL 3.3 instancing capabilities. */
@@ -630,10 +736,7 @@ final class GpuMoleculeCache {
                 throw new IllegalStateException(GL20.glGetProgramInfoLog(program));
             }
             kindUniform = GL20.glGetUniformLocation(program, "cylinder");
-            atomShape = uploadShape(MoleculeRenderer.atomMesh(false), 0);
-            cubeShape = uploadShape(MoleculeRenderer.atomMesh(true), 1);
-            roundShape = uploadShape(MoleculeRenderer.bondMesh(false), 2);
-            squareShape = uploadShape(MoleculeRenderer.bondMesh(true), 3);
+            ensureShapes(14);
             Avogadro.LOGGER.info("Molecule rendering: persistent VBOs and OpenGL 3.3 instancing for large structures");
         } catch (RuntimeException failure) {
             deleteShared();
@@ -670,8 +773,11 @@ final class GpuMoleculeCache {
         }
         // Handles from a lost context must never be deleted in the replacement context.
         java.util.Arrays.fill(entries, null);
+        lookup.clear();
+        generation++;
         bytes = clock = 0;
-        program = atomShape = cubeShape = roundShape = squareShape = 0;
+        program = 0;
+        java.util.Arrays.fill(shapes, 0);
         shaderAttempted = false;
         java.util.Arrays.fill(shapeIndices, 0);
         java.util.Arrays.fill(shapeCounts, 0);
@@ -681,6 +787,7 @@ final class GpuMoleculeCache {
     /** Clears the molecule cache and releases prepared geometry. */
     static void clear() {
         checkContext();
+        generation++;
         PreparedMoleculeGeometry.clear();
         for (int i = 0; i < entries.length; i++) {
             evict(i);
@@ -699,7 +806,14 @@ final class GpuMoleculeCache {
         if (index < 0 || entries[index] == null) {
             return;
         }
-        bytes -= entries[index].delete();
+        Entry entry = entries[index];
+        var models = lookup.get(entry.molecule);
+        if (models != null) {
+            models.remove(new Variant(entry.cubic, entry.palette, entry.style));
+            if (models.isEmpty())
+                lookup.remove(entry.molecule);
+        }
+        bytes -= entry.delete();
         entries[index] = null;
     }
 
@@ -708,7 +822,7 @@ final class GpuMoleculeCache {
         if (program != 0) {
             GL20.glDeleteProgram(program);
         }
-        for (int id : new int[]{atomShape, cubeShape, roundShape, squareShape}) {
+        for (int id : shapes) {
             if (id != 0) {
                 GL15.glDeleteBuffers(id);
             }
@@ -720,7 +834,8 @@ final class GpuMoleculeCache {
         }
         java.util.Arrays.fill(shapeIndices, 0);
         java.util.Arrays.fill(shapeCounts, 0);
-        program = atomShape = cubeShape = roundShape = squareShape = 0;
+        program = 0;
+        java.util.Arrays.fill(shapes, 0);
     }
 
     /**
@@ -736,6 +851,7 @@ final class GpuMoleculeCache {
         long uploaded;
         boolean ready;
         int pins;
+        boolean preloaded;
         PreparedMoleculeGeometry.Data upload;
         PreparedMoleculeGeometry.Job preparation;
         InstanceData instances;
@@ -786,6 +902,27 @@ final class GpuMoleculeCache {
                 GL30.glDeleteVertexArrays(fixedVao);
             }
             return freed;
+        }
+    }
+
+    /** Selects the primitive owned by the entry's frozen detail tier. */
+    private static int shapeSlot(Entry entry, boolean bond) {
+        int detailBaseSlot = MeshQuality.slot(entry.style.detail()) * 4;
+        int geometryOffset = bond ? 2 : 0;
+        int cubicOffset = entry.cubic ? 1 : 0;
+        return detailBaseSlot + geometryOffset + cubicOffset;
+    }
+
+    /** Uploads each shared tier once per graphics context; entries retain their own VAOs. */
+    private static void ensureShapes(int detail) {
+        int slot = MeshQuality.slot(detail) * 4;
+        for (int kind = 0; kind < 4; kind++) {
+            if (shapes[slot + kind] == 0) {
+                float[] mesh = kind < 2
+                        ? MoleculeRenderer.atomMesh(kind == 1, detail)
+                        : MoleculeRenderer.bondMesh(kind == 3, detail);
+                shapes[slot + kind] = uploadShape(mesh, slot + kind);
+            }
         }
     }
 

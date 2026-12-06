@@ -35,11 +35,12 @@ public final class PeriodicTableClient {
      * Initializes client-side entity rendering handlers, event bus listeners, and resource reload listeners.
      */
     public static void init() {
-        if (initialized)
+        if (initialized || !io.github.wurtzitane.avogadro.Config.AUTO_LOAD_ELEMENTS.get())
             return;
         initialized = true;
         RenderingRegistry.registerEntityRenderingHandler(PeriodicTableEntity.class, PeriodicTableEntityRenderer::new);
         MinecraftForge.EVENT_BUS.register(PeriodicTableClient.class);
+        MinecraftForge.EVENT_BUS.register(PeriodicTableWorldArtwork.class);
         ((IReloadableResourceManager) Minecraft.getMinecraft().getResourceManager())
                 .registerReloadListener(manager -> PeriodicTableArtwork.clear());
     }

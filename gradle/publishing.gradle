@@ -1,0 +1,80 @@
+description = 'Molecule visualization, structure authoring, and atomic inspection for Minecraft 1.12.2 on Cleanroom.'
+
+// Publish both the game JAR and the mapped JAR used by host mods
+// Minecraft dependencies come from the host project; chemistry is already bundled
+publishing {
+    publications {
+        avogadro(MavenPublication) {
+            groupId = 'io.github.neeols'
+            artifactId = 'avogadro-1.12.2'
+            version = project.version.toString()
+            artifact(tasks.named('reobfJar').flatMap { it.output }) {
+                builtBy tasks.named('reobfJar')
+            }
+            artifact(tasks.named('jar')) {
+                classifier = 'mcp'
+            }
+            artifact(tasks.named('sourcesJar'))
+            artifact(tasks.named('javadocJar'))
+            pom {
+                name = 'Avogadro for Cleanroom'
+                description = project.description
+                url = 'https://github.com/neeols/avogadro-cleanroom'
+                licenses {
+                    license {
+                        name = 'MIT License'
+                        url = 'https://github.com/neeols/avogadro-cleanroom/blob/main/LICENSE'
+                        distribution = 'repo'
+                    }
+                }
+                developers {
+                    developer {
+                        id = 'neeols'
+                        name = 'wurtzitane'
+                        url = 'https://github.com/neeols'
+                    }
+                    developer {
+                        id = 'trifectumsoftware'
+                        name = 'Trifectum Software'
+                        roles = ['Original author']
+                    }
+                }
+                scm {
+                    connection = 'scm:git:https://github.com/neeols/avogadro-cleanroom.git'
+                    developerConnection = 'scm:git:ssh://git@github.com/neeols/avogadro-cleanroom.git'
+                    url = 'https://github.com/neeols/avogadro-cleanroom'
+                }
+                properties = ['minecraft.version': '1.12.2', 'java.version': '25']
+            }
+        }
+    }
+    // Stage files locally
+    repositories {
+        maven {
+            name = 'CentralStaging'
+            url = layout.buildDirectory.dir('central/repository')
+        }
+    }
+}
+
+// Use GnuPG so signatures include the full key fingerprint expected by Central.
+// Configure the key, executable and keyring with signing.gnupg properties.
+signing {
+    def passwordFile = providers.gradleProperty('centralSigningPasswordFile')
+    if (passwordFile.isPresent()) {
+        project.ext.set('signing.gnupg.passphrase', file(passwordFile.get()).getText('UTF-8').trim())
+    }
+    useGpgCmd()
+    sign publishing.publications.avogadro
+}
+
+tasks.register('centralBundle', Zip) {
+    description = 'Creates a signed ZIP ready for upload to the Central Portal.'
+    group = 'publishing'
+    dependsOn 'publishAvogadroPublicationToCentralStagingRepository'
+    from(layout.buildDirectory.dir("central/repository/io/github/neeols/avogadro-1.12.2/${project.version}")) {
+        into "io/github/neeols/avogadro-1.12.2/${project.version}"
+    }
+    archiveFileName = "avogadro-central-${project.version}.zip"
+    destinationDirectory = layout.buildDirectory.dir('central')
+}

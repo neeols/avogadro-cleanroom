@@ -24,7 +24,7 @@ public final class PeriodicTableItemRenderer extends TileEntityItemStackRenderer
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(true);
             GL11.glTranslatef(.5f, .5f, .5f);
-            PeriodicTableArtwork.drawBoard(.96f, .7f, false);
+            PeriodicTableArtwork.drawItemBoard(.96f, .7f);
         }
     }
 }

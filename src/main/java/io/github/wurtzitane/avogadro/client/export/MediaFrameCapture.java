@@ -2,6 +2,9 @@ package io.github.wurtzitane.avogadro.client.export;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Locale;
@@ -9,6 +12,7 @@ import java.util.Queue;
 import java.util.concurrent.*;
 import java.util.function.Function;
 
+import io.github.wurtzitane.avogadro.Config;
 import io.github.wurtzitane.avogadro.api.client.MoleculeRenderOptions;
 import io.github.wurtzitane.avogadro.client.*;
 import io.github.wurtzitane.avogadro.client.PixelFont;
@@ -31,6 +35,19 @@ import org.lwjgl.system.MemoryUtil;
  * Only complete, owned frames cross into encoder workers.
  */
 final class MediaFrameCapture implements AutoCloseable {
+
+    /** Native PBO-offset overload; optional GL adapters also expose separate client-memory overloads. */
+    private static final MethodHandle PBO_READ_PIXELS = pboReadPixels();
+
+    /** Resolves the buffer-offset entry point without redirecting it to a client-memory adapter. */
+    private static MethodHandle pboReadPixels() {
+        try {
+            return MethodHandles.publicLookup().findStatic(GL11C.class, "glReadPixels", MethodType.methodType(
+                    void.class, int.class, int.class, int.class, int.class, int.class, int.class, long.class));
+        } catch (ReflectiveOperationException failure) {
+            throw new ExceptionInInitializerError(failure);
+        }
+    }
 
     /** Size limit for buffer slices in bytes (1 MB). */
     private static final int SLICE_BYTES = 1024 * 1024;
@@ -83,6 +100,12 @@ final class MediaFrameCapture implements AutoCloseable {
 
     /** OpenGL object IDs for framebuffers, textures, and buffers. */
     private int framebuffer, colorTexture, depthBuffer, staticTexture;
+    /** Multisampling persists across incremental geometry ranges; readback resolves at the original size. */
+    private MultisampleTarget antialias;
+    /** Shape and sample settings are captured once, independent of later configuration edits. */
+    private final int frozenMeshDetail = Integer.highestOneBit(Math.clamp(Config.MESH_MAX_SEGMENTS.get(), 8, 128));
+    private final boolean frozenAntialiasing = Config.PREVIEW_ANTIALIASING.get();
+    private final int frozenSamples = Config.PREVIEW_SAMPLES.get();
 
     /** Direct byte buffer for pixel transfers. */
     private ByteBuffer pixels;
@@ -139,7 +162,7 @@ final class MediaFrameCapture implements AutoCloseable {
     /** Flag indicating whether asynchronous GPU readback is supported. */
     private boolean asynchronous;
 
-    /** Record representing pre-rendered static UI bytes and colors. */
+    /** Captured pixels and colors for UI content that stays unchanged between export frames. */
     private record StaticUi(byte[] rgba, int[] colors) {
     }
 
@@ -260,7 +283,7 @@ final class MediaFrameCapture implements AutoCloseable {
         if (closed) {
             throw new IllegalStateException("Capture closed");
         }
-        try (GraphicsScope ignored = new GraphicsScope()) {
+        try (GraphicsScope ignored = new GraphicsScope(frozenMeshDetail)) {
             for (int work = 0; work < 4096 && FrameWorkBudget.canExport(); work++) {
                 if (phase < 10) {
                     boolean readStage = phase == 7;
@@ -283,7 +306,12 @@ final class MediaFrameCapture implements AutoCloseable {
                     }
                     continue;
                 }
-                MediaPixels complete = asynchronous ? pollReadback() : syncReading ? readSynchronous() : null;
+                MediaPixels complete = null;
+                if (asynchronous) {
+                    complete = pollReadback();
+                } else if (syncReading) {
+                    complete = readSynchronous();
+                }
                 if (complete != null) {
                     return complete;
                 }
@@ -427,6 +455,7 @@ final class MediaFrameCapture implements AutoCloseable {
                         OpenGlHelper.GL_FRAMEBUFFER) != OpenGlHelper.GL_FRAMEBUFFER_COMPLETE) {
                     throw new IllegalStateException("Could not allocate export framebuffer");
                 }
+                antialias = new MultisampleTarget(options.width(), options.height());
                 pixels = MemoryUtil.memAlloc(Math.min(totalBytes, sliceRows * rowBytes));
                 phase = 1;
             }
@@ -531,8 +560,8 @@ final class MediaFrameCapture implements AutoCloseable {
                     MediaPixels raw = staticPixels;
                     int[] colors = item != null
                             ? protectedArtworkColors()
-                            : new int[]{options.background() | 0xFF000000, 0xFF243B3A, 0xFF62716D, ElementCard.paperColor(),
-                                    0xFF24618A, 0xFFE1E3DA, ElementCard.color(
+                            : new int[]{options.background() | 0xFF000000, 0xFF243B3A, 0xFF62716D,
+                                    ElementCard.paperColor(), 0xFF24618A, 0xFFE1E3DA, ElementCard.color(
                                             atom.definition().structure().atoms().get(atom.atom()).element().symbol())};
                     processingPixels = raw;
                     processingClaim = new java.util.concurrent.atomic.AtomicBoolean();
@@ -633,6 +662,7 @@ final class MediaFrameCapture implements AutoCloseable {
 
     /** Copies the current framebuffer content into the static texture. */
     private void copyStatic() {
+        prepareReadback();
         if (staticTexture == 0) {
             newStaticTexture();
         } else {
@@ -781,7 +811,16 @@ final class MediaFrameCapture implements AutoCloseable {
         }
         prepareReadback();
         GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, readBuffers[tail]);
-        GL11.glReadPixels(0, 0, options.width(), options.height(), GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, 0L);
+        try {
+            PBO_READ_PIXELS.invokeExact(0, 0, options.width(), options.height(), GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE,
+                    0L);
+        } catch (Throwable failure) {
+            if (failure instanceof Error error)
+                throw error;
+            if (failure instanceof RuntimeException exception)
+                throw exception;
+            throw new IllegalStateException("Cannot read the export pixel buffer", failure);
+        }
         fences[tail] = fence();
         fenceTimes[tail] = System.nanoTime();
         if (fences[tail] == 0) {
@@ -892,6 +931,10 @@ final class MediaFrameCapture implements AutoCloseable {
 
     /** Configures pixel packing states for frame readback. */
     private void prepareReadback() {
+        if (antialias != null && antialias.framebuffer() != 0) {
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            antialias.resolve(framebuffer);
+        }
         OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, framebuffer);
         GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
         GL11.glPixelStorei(GL11.GL_PACK_ROW_LENGTH, 0);
@@ -902,7 +945,10 @@ final class MediaFrameCapture implements AutoCloseable {
 
     /** Prepares the OpenGL target states for offscreen rendering. */
     private void prepareTarget() {
-        OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, framebuffer);
+        OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER,
+                antialias != null && antialias.framebuffer() != 0 ? antialias.framebuffer() : framebuffer);
+        if (antialias != null && antialias.framebuffer() != 0)
+            GL11.glEnable(GL13.GL_MULTISAMPLE);
         GL11.glViewport(0, 0, options.width(), options.height());
         GL20.glUseProgram(0);
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
@@ -934,15 +980,17 @@ final class MediaFrameCapture implements AutoCloseable {
         GL11.glDepthRange(0, 1);
         GL11.glColorMask(true, true, true, true);
         GL11.glDepthMask(true);
-        GL11.glPixelTransferi(GL11.GL_MAP_COLOR, GL11.GL_FALSE);
-        GL11.glPixelTransferf(GL11.GL_RED_SCALE, 1);
-        GL11.glPixelTransferf(GL11.GL_RED_BIAS, 0);
-        GL11.glPixelTransferf(GL11.GL_GREEN_SCALE, 1);
-        GL11.glPixelTransferf(GL11.GL_GREEN_BIAS, 0);
-        GL11.glPixelTransferf(GL11.GL_BLUE_SCALE, 1);
-        GL11.glPixelTransferf(GL11.GL_BLUE_BIAS, 0);
-        GL11.glPixelTransferf(GL11.GL_ALPHA_SCALE, 1);
-        GL11.glPixelTransferf(GL11.GL_ALPHA_BIAS, 0);
+        if (io.github.wurtzitane.avogadro.client.compat.DemonicaRenderScope.supportsLegacyPixelTransfer()) {
+            GL11.glPixelTransferi(GL11.GL_MAP_COLOR, GL11.GL_FALSE);
+            GL11.glPixelTransferf(GL11.GL_RED_SCALE, 1);
+            GL11.glPixelTransferf(GL11.GL_RED_BIAS, 0);
+            GL11.glPixelTransferf(GL11.GL_GREEN_SCALE, 1);
+            GL11.glPixelTransferf(GL11.GL_GREEN_BIAS, 0);
+            GL11.glPixelTransferf(GL11.GL_BLUE_SCALE, 1);
+            GL11.glPixelTransferf(GL11.GL_BLUE_BIAS, 0);
+            GL11.glPixelTransferf(GL11.GL_ALPHA_SCALE, 1);
+            GL11.glPixelTransferf(GL11.GL_ALPHA_BIAS, 0);
+        }
         GL11.glMatrixMode(GL11.GL_PROJECTION);
         GL11.glLoadIdentity();
         GL11.glOrtho(0, options.width(), options.height(), 0, -2000, 2000);
@@ -1071,6 +1119,10 @@ final class MediaFrameCapture implements AutoCloseable {
         }
         recycled.clear();
         pixelPool.close();
+        if (antialias != null) {
+            antialias.close();
+            antialias = null;
+        }
         if (framebuffer != 0) {
             OpenGlHelper.glDeleteFramebuffers(framebuffer);
         }
@@ -1125,6 +1177,15 @@ final class MediaFrameCapture implements AutoCloseable {
         private final int renderbuffer = GL11.glGetInteger(GL30.GL_RENDERBUFFER_BINDING);
         private final int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         private final int packBuffer = GL11.glGetInteger(GL21.GL_PIXEL_PACK_BUFFER_BINDING);
+        /** Managed client-attribute stacks do not necessarily retain native pixel-pack settings. */
+        private final int packAlignment = io.github.wurtzitane.avogadro.client.compat.DemonicaRenderScope
+                .driverInteger(GL11.GL_PACK_ALIGNMENT);
+        private final int packRowLength = io.github.wurtzitane.avogadro.client.compat.DemonicaRenderScope
+                .driverInteger(GL11.GL_PACK_ROW_LENGTH);
+        private final int packSkipPixels = io.github.wurtzitane.avogadro.client.compat.DemonicaRenderScope
+                .driverInteger(GL11.GL_PACK_SKIP_PIXELS);
+        private final int packSkipRows = io.github.wurtzitane.avogadro.client.compat.DemonicaRenderScope
+                .driverInteger(GL11.GL_PACK_SKIP_ROWS);
         private final int unpackBuffer = GL11.glGetInteger(GL21.GL_PIXEL_UNPACK_BUFFER_BINDING);
         private final int arrayBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
         private final int activeTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
@@ -1135,12 +1196,13 @@ final class MediaFrameCapture implements AutoCloseable {
         private final MoleculeRenderer.StateScope renderScope;
 
         /** Creates a {@link GraphicsScope} capturing current OpenGL states. */
-        GraphicsScope() {
+        GraphicsScope(int meshDetail) {
             GL11.glGetFloatv(GL11.GL_CURRENT_COLOR, color);
             GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
             texture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
             textureEnabled = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
-            renderScope = MoleculeRenderer.exportScope();
+            io.github.wurtzitane.avogadro.client.compat.DemonicaRenderScope.synchronizeDrawBuffer();
+            renderScope = MoleculeRenderer.exportScope(meshDetail);
             GL11.glPushClientAttrib(GL11.GL_CLIENT_ALL_ATTRIB_BITS);
             GL11.glMatrixMode(GL11.GL_PROJECTION);
             GL11.glPushMatrix();
@@ -1190,6 +1252,10 @@ final class MediaFrameCapture implements AutoCloseable {
             GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, packBuffer);
             GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
             GL15.glBindBuffer(GL21.GL_ARRAY_BUFFER, arrayBuffer);
+            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, packAlignment);
+            GL11.glPixelStorei(GL11.GL_PACK_ROW_LENGTH, packRowLength);
+            GL11.glPixelStorei(GL11.GL_PACK_SKIP_PIXELS, packSkipPixels);
+            GL11.glPixelStorei(GL11.GL_PACK_SKIP_ROWS, packSkipRows);
             GlStateManager.setActiveTexture(activeTexture);
         }
     }

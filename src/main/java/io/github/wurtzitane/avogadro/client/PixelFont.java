@@ -36,7 +36,7 @@ public final class PixelFont {
      * Custom item fonts retain their own renderer; a null font selects the game font.
      *
      * @param font font renderer to wrap
-     * @return wrapped font renderer instance
+     * @return wrapped font renderer
      */
     public static FontRenderer wrap(FontRenderer font) {
         FontRenderer vanilla = Minecraft.getMinecraft().fontRenderer;
@@ -85,6 +85,31 @@ public final class PixelFont {
         return screen != null && UI_OWNERS.contains(screen.getOwner()) ? wrap(font) : font;
     }
 
+    /** Measures rendered ink, keeping chemical numerals on their actual baseline. */
+    static java.awt.geom.Rectangle2D.Float inkBounds(FontRenderer font, String text, float physical) {
+        font = wrap(font);
+        FontRenderer source = font instanceof Adapter value ? value.original : font;
+        if (font instanceof Adapter && ScriptText.contains(text)) {
+            java.awt.geom.Rectangle2D.Float result = null;
+            for (var run : ScriptText.layout(text, source::getStringWidth).runs()) {
+                var bounds = run.script() ? ScriptText.inkBounds(run.text()) : inkBounds(font, run.text(), physical);
+                if (bounds.isEmpty())
+                    continue;
+                bounds.x += run.left();
+                bounds.y += run.top();
+                if (result == null)
+                    result = bounds;
+                else
+                    java.awt.geom.Rectangle2D.union(result, bounds, result);
+            }
+            return result == null ? new java.awt.geom.Rectangle2D.Float() : result;
+        }
+        var bounds = font instanceof Adapter ? PixelGlyphFont.inkBounds(source, text, physical) : null;
+        return bounds == null
+                ? new java.awt.geom.Rectangle2D.Float(0, 0, font.getStringWidth(text), font.FONT_HEIGHT)
+                : bounds;
+    }
+
     /** Releases pixel font backend resources. */
     public static void release() {
         PixelFontBackend.release();
@@ -112,7 +137,7 @@ public final class PixelFont {
         /**
          * Refreshes font height metrics and returns this adapter instance.
          *
-         * @return refreshed adapter instance
+         * @return refreshed adapter
          */
         private Adapter refresh() {
             FONT_HEIGHT = original.FONT_HEIGHT;
@@ -306,7 +331,7 @@ public final class PixelFont {
          * Returns the color code integer for a formatting character.
          *
          * @param code format code character
-         * @return color integer value
+         * @return RGB color for the formatting code
          */
         @Override
         public int getColorCode(char code) {

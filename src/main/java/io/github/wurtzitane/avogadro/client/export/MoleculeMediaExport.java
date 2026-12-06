@@ -221,7 +221,8 @@ public final class MoleculeMediaExport {
                     job.capture.close();
                 }
             } catch (Throwable failure) {
-                job.failure = "Could not release export capture: " + explanation(failure);
+                job.failure = (job.failure == null ? "" : job.failure + "; ") + "Could not release export capture: "
+                        + explanation(failure);
             }
             active = null;
             MediaExportJob.State terminal;
@@ -250,10 +251,8 @@ public final class MoleculeMediaExport {
                 }
                 Avogadro.LOGGER.info(status);
             }
-            job.handle.complete(
-                    new MediaExportJob.Result(terminal, terminal == MediaExportJob.State.SUCCEEDED ? job.output : null,
-                            terminal == MediaExportJob.State.SUCCEEDED ? job.reproductionPath : null, job.failure),
-                    job.captured, job.encoded);
+            job.handle.complete(new MediaExportJob.Result(terminal, job.published ? job.output : null,
+                    job.published ? job.reproductionPath : null, job.failure), job.captured, job.encoded);
             return;
         }
         job.handle.update(
@@ -307,6 +306,7 @@ public final class MoleculeMediaExport {
     private static void encode(Job job) {
         Path temporary = null, reproductionTemporary = null;
         boolean sidecarPublished = false;
+        Frame first = null;
         try {
             String executable = job.options.format() == ExportOptions.Format.MP4
                     ? FfmpegMediaEncoder.resolveExecutable(job.options.encoder())
@@ -317,13 +317,13 @@ public final class MoleculeMediaExport {
             temporary = Files.createTempFile(job.output.getParent(), ".avogadro-",
                     "." + job.options.format().extension());
             if (job.item != null) {
-                try (var ignored = io.github.wurtzitane.avogadro.client.UiThemes.scope(job.theme, "item_card", "root")) {
+                try (var ignored = io.github.wurtzitane.avogadro.client.UiThemes.scope(job.theme, "item_card",
+                        "root")) {
                     job.artwork = TooltipCardArtwork.create(job.options.width(), job.options.height(), job.item.scale(),
                             job.options.background());
                 }
             }
             job.ready = true;
-            Frame first = null;
             while (!job.cancelled && first == null) {
                 first = job.frames.poll(250, TimeUnit.MILLISECONDS);
             }
@@ -349,6 +349,8 @@ public final class MoleculeMediaExport {
                                 continue;
                             }
                             MediaPixels pixels = frame.pixels();
+                            if (frame == first)
+                                first = null;
                             pipeline.write(pixels, frame.index(), () -> job.capture.recycle(pixels));
                             submitted++;
                             job.encoded = pipeline.written();
@@ -374,6 +376,8 @@ public final class MoleculeMediaExport {
                             mp4.write(frame.pixels(), frame.index());
                         } finally {
                             job.capture.recycle(frame.pixels());
+                            if (frame == first)
+                                first = null;
                         }
                         job.encoded++;
                         frame = null;
@@ -410,11 +414,14 @@ public final class MoleculeMediaExport {
                 Avogadro.LOGGER.error("Cannot encode molecule media", failure);
             }
         } finally {
+            if (first != null && job.capture != null)
+                job.capture.recycle(first.pixels());
             if (temporary != null) {
                 try {
                     Files.deleteIfExists(temporary);
                 } catch (IOException failure) {
-                    job.failure = "Could not remove temporary export " + temporary + ": " + explanation(failure);
+                    job.failure = (job.failure == null ? "" : job.failure + "; cleanup: ")
+                            + "Could not remove temporary export " + temporary + ": " + explanation(failure);
                     Avogadro.LOGGER.warn(job.failure, failure);
                 }
             }
@@ -422,14 +429,16 @@ public final class MoleculeMediaExport {
                 try {
                     Files.deleteIfExists(reproductionTemporary);
                 } catch (IOException failure) {
-                    job.failure = "Could not remove temporary reproduction: " + explanation(failure);
+                    job.failure = (job.failure == null ? "" : job.failure + "; cleanup: ")
+                            + "Could not remove temporary reproduction: " + explanation(failure);
                 }
             }
             if (sidecarPublished && !job.published) {
                 try {
                     Files.deleteIfExists(job.reproductionPath);
                 } catch (IOException failure) {
-                    job.failure = "Could not remove incomplete reproduction: " + explanation(failure);
+                    job.failure = (job.failure == null ? "" : job.failure + "; cleanup: ")
+                            + "Could not remove incomplete reproduction: " + explanation(failure);
                 }
             }
             synchronized (job) {
@@ -455,13 +464,14 @@ public final class MoleculeMediaExport {
                 new TextComponentString("Avogadro: " + message), PROGRESS_MESSAGE);
     }
 
-    /** Record representing an enqueued frame package. */
+    /** A captured frame waiting for the encoder. */
     private record Frame(int index, MediaPixels pixels, int[] protectedColors) {
     }
 
     /** Internal job state container tracking an export operation. */
     private static final class Job {
-        final io.github.wurtzitane.avogadro.client.UiThemes.Snapshot theme = io.github.wurtzitane.avogadro.client.UiThemes.snapshot();
+        final io.github.wurtzitane.avogadro.client.UiThemes.Snapshot theme = io.github.wurtzitane.avogadro.client.UiThemes
+                .snapshot();
         final ExportOptions options;
         final List<MoleculeDef> definitions;
         final Path output;

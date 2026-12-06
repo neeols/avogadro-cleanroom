@@ -55,7 +55,7 @@ final class ElementReferences {
      * Builds and adds an individual element or isotope molecule definition to the resource map.
      *
      * @param definitions target resource location to JSON string definitions map
-     * @param element catalog element instance
+     * @param element catalog element
      * @param massNumber mass number integer
      * @param isotope {@code true} if an isotope variant, {@code false} otherwise
      */

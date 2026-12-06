@@ -2,8 +2,11 @@ package io.github.wurtzitane.avogadro.client;
 
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.function.Supplier;
+import java.util.function.ToLongFunction;
 
 import io.github.wurtzitane.avogadro.Avogadro;
 
@@ -29,6 +32,23 @@ final class PreviewPreparation<T> implements AutoCloseable {
         failed = false;
         requested = action;
         future = GeometryPreparation.submitForeground(action);
+    }
+
+    /** Uses completed immutable preparation immediately; a miss follows the usual cancellable worker path. */
+    void requestCached(UiPreviewCache.Key key, Supplier<T> action, ToLongFunction<T> weight) {
+        T cached = UiPreviewCache.find(key);
+        if (cached != null) {
+            complete(cached);
+        } else {
+            request(() -> UiPreviewCache.get(key, action, weight));
+        }
+    }
+
+    /** Publishes a memory-only result through the same latest-request ownership rules as worker completion. */
+    void complete(T value) {
+        close();
+        requested = () -> value;
+        future = CompletableFuture.completedFuture(value);
     }
 
     /**

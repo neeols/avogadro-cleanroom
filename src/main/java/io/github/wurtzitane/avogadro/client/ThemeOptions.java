@@ -17,18 +17,20 @@ import net.minecraftforge.fml.client.config.IConfigElement;
 final class ThemeOptions {
     private ThemeOptions() {}
 
-    static boolean isOpen() { return Minecraft.getMinecraft().currentScreen instanceof Selection; }
+    static boolean isOpen() {
+        return Minecraft.getMinecraft().currentScreen instanceof Selection;
+    }
 
-    static void open(GuiConfig parent, IConfigElement element, int slot, Map<Object, String> choices,
-            Object current, boolean enabled) {
+    static void open(GuiConfig parent, IConfigElement element, int slot, Map<Object, String> choices, Object current,
+            boolean enabled) {
         Minecraft.getMinecraft().displayGuiScreen(new Selection(parent, element, slot, choices, current, enabled));
     }
 
     private static final class Selection extends GuiSelectString {
         private io.github.wurtzitane.avogadro.theme.ThemeStore.Order sortOrder = io.github.wurtzitane.avogadro.theme.ThemeStore.Order.RAINBOW;
         private boolean pinDefaults = true;
-        Selection(GuiConfig parent, IConfigElement element, int slot, Map<Object, String> choices,
-                Object current, boolean enabled) {
+        Selection(GuiConfig parent, IConfigElement element, int slot, Map<Object, String> choices, Object current,
+                boolean enabled) {
             super(parent, element, slot, new java.util.LinkedHashMap<>(choices), current, enabled);
         }
 
@@ -37,11 +39,13 @@ final class ThemeOptions {
             super.initGui();
             reorder();
             entryList = new Entries(this, configElement, selectableValues);
-            buttonList.add(new net.minecraftforge.fml.client.config.GuiButtonExt(601, width / 2 - 100, 52, 200, 18, sortLabel()));
+            buttonList.add(new net.minecraftforge.fml.client.config.GuiButtonExt(601, width / 2 - 100, 52, 200, 18,
+                    sortLabel()));
         }
 
         /** Native reset/undo rebuilds the list; keep its presentation after either action. */
-        @Override protected void actionPerformed(net.minecraft.client.gui.GuiButton button) {
+        @Override
+        protected void actionPerformed(net.minecraft.client.gui.GuiButton button) {
             if (button.id == 601) {
                 var orders = io.github.wurtzitane.avogadro.theme.ThemeStore.Order.values();
                 sortOrder = orders[(sortOrder.ordinal() + 1) % orders.length];
@@ -58,13 +62,14 @@ final class ThemeOptions {
         }
 
         private String sortLabel() {
-            return net.minecraft.client.resources.I18n.format("avogadro.theme.sort",
-                    net.minecraft.client.resources.I18n.format("avogadro.theme.order." + sortOrder.name().toLowerCase(java.util.Locale.ROOT)));
+            return net.minecraft.client.resources.I18n.format("avogadro.theme.sort", net.minecraft.client.resources.I18n
+                    .format("avogadro.theme.order." + sortOrder.name().toLowerCase(java.util.Locale.ROOT)));
         }
 
         private void reorder() {
             selectableValues.clear();
-            UiThemes.available(sortOrder, pinDefaults).forEach((id, entry) -> selectableValues.put(id, entry.definition().name()));
+            UiThemes.available(sortOrder, pinDefaults)
+                    .forEach((id, entry) -> selectableValues.put(id, entry.definition().name()));
         }
 
         /** Save only this selection so previews and the parent option agree immediately. */
@@ -123,8 +128,9 @@ final class ThemeOptions {
             // Forge fixes selector rows at 11 pixels. Change this instance before it is displayed;
             // native scrolling, hit testing, selection and save handling then share the same row size.
             try {
-                net.minecraftforge.fml.relauncher.ReflectionHelper.findField(net.minecraft.client.gui.GuiSlot.class,
-                        "slotHeight", "field_148149_f").setInt(this, 50);
+                net.minecraftforge.fml.relauncher.ReflectionHelper
+                        .findField(net.minecraft.client.gui.GuiSlot.class, "slotHeight", "field_148149_f")
+                        .setInt(this, 50);
             } catch (IllegalAccessException failure) {
                 throw new IllegalStateException("Cannot size the native theme list", failure);
             }
@@ -135,7 +141,10 @@ final class ThemeOptions {
             choices.entrySet().forEach(entry -> listEntries.add(new Row(this, entry)));
         }
 
-        @Override public int getListWidth() { return Math.max(120, Math.min(500, width - 40)); }
+        @Override
+        public int getListWidth() {
+            return Math.max(120, Math.min(500, width - 40));
+        }
 
         @Override
         protected void elementClicked(int index, boolean doubleClick, int mouseX, int mouseY) {
@@ -143,16 +152,42 @@ final class ThemeOptions {
             selection.applySelectedTheme();
         }
 
-        @Override public void drawScreen(int x, int y, float partial) {
-            super.drawScreen(x, y, partial);
-            Gui.drawRect(left, top, right, top + 4, StructureStyle.PAPER());
-            Gui.drawRect(left, bottom - 4, right, bottom, StructureStyle.PAPER());
+        @Override
+        public void drawScreen(int mouseX, int mouseY, float partial) {
+            if (!visible)
+                return;
+            this.mouseX = mouseX;
+            this.mouseY = mouseY;
+            drawBackground();
+            bindAmountScrolled();
+            net.minecraft.client.renderer.GlStateManager.disableLighting();
+            net.minecraft.client.renderer.GlStateManager.disableFog();
+            var tessellator = Tessellator.getInstance();
+            drawContainerBackground(tessellator);
+            int insideLeft = left + width / 2 - getListWidth() / 2 + 2;
+            int insideTop = top + 4 - (int) amountScrolled;
+            // Keep Forge's rows, selection and input handling, but omit its hard-coded black fades.
+            try (var clip = GuiClip.save()) {
+                GuiClip.intersect(left, top, right, bottom);
+                if (hasListHeader)
+                    drawListHeader(insideLeft, insideTop, tessellator);
+                drawSelectionBox(insideLeft, insideTop, mouseX, mouseY, partial);
+            }
+            net.minecraft.client.renderer.GlStateManager.disableDepth();
+            overlayBackground(0, top, 255, 255);
+            overlayBackground(bottom, height, 255, 255);
+            renderDecorations(mouseX, mouseY);
+            net.minecraft.client.renderer.GlStateManager.enableTexture2D();
+            net.minecraft.client.renderer.GlStateManager.shadeModel(org.lwjgl.opengl.GL11.GL_FLAT);
+            net.minecraft.client.renderer.GlStateManager.enableAlpha();
+            net.minecraft.client.renderer.GlStateManager.disableBlend();
             if (getMaxScroll() > 0) {
                 int bar = getScrollBarX(), view = bottom - top;
                 int thumb = Math.max(18, view * view / getContentHeight());
                 int position = top + getAmountScrolled() * (view - thumb) / getMaxScroll();
                 Gui.drawRect(bar, top, bar + 6, bottom, UiThemes.color("scrollbar.track", StructureStyle.SURFACE));
-                Gui.drawRect(bar, position, bar + 6, position + thumb, UiThemes.color("scrollbar.thumb", StructureStyle.BORDER));
+                Gui.drawRect(bar, position, bar + 6, position + thumb,
+                        UiThemes.color("scrollbar.thumb", StructureStyle.BORDER));
             }
         }
 
@@ -166,20 +201,25 @@ final class ThemeOptions {
             Gui.drawRect(0, start, width, end, StructureStyle.PANEL());
         }
 
-        @Override
-        protected boolean drawTopBottomShadow(Tessellator tessellator) { return false; }
     }
 
     private static final class Row extends GuiSelectStringEntries.ListEntry {
-        Row(Entries list, Map.Entry<Object, String> value) { super(list, value); }
+        Row(Entries list, Map.Entry<Object, String> value) {
+            super(list, value);
+        }
 
         @Override
-        public void drawEntry(int index, int x, int y, int width, int height, int mouseX, int mouseY,
-                boolean selected, float partial) {
+        public void drawEntry(int index, int x, int y, int width, int height, int mouseX, int mouseY, boolean selected,
+                float partial) {
             try (var ignored = UiThemes.scope("theme_selector", "root/theme-" + value.getKey())) {
                 boolean current = value.getKey().equals(owningList.owningScreen.currentValue);
-                String state = current ? "selected." : UiThemes.hovered(mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height) ? "hover." : "";
-                Gui.drawRect(x, y, x + width, y + height, UiThemes.color("button." + state + "border", StructureStyle.BORDER));
+                String state = current
+                        ? "selected."
+                        : UiThemes.hovered(mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height)
+                                ? "hover."
+                                : "";
+                StructureStyle.drawBorder(x, y, x + width, y + height,
+                        UiThemes.color("button." + state + "border", StructureStyle.BORDER));
                 Gui.drawRect(x + 1, y + 1, x + width - 1, y + height - 1,
                         UiThemes.color("button." + state + "background", StructureStyle.SURFACE));
                 var font = PixelFont.renderer();
@@ -190,7 +230,8 @@ final class ThemeOptions {
                 if (entry != null) {
                     String description = entry.definition().description();
                     if (font.getStringWidth(description) > textWidth)
-                        description = font.trimStringToWidth(description, Math.max(1, textWidth - font.getStringWidth("..."))) + "...";
+                        description = font.trimStringToWidth(description,
+                                Math.max(1, textWidth - font.getStringWidth("..."))) + "...";
                     font.drawString(description, x + 8, y + 25, StructureStyle.MUTED());
                     ThemeSwatch.draw(entry.compiled(), x + width - sampleWidth - 6, y + 4, sampleWidth, height - 8);
                 }

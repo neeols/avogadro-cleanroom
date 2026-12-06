@@ -5,8 +5,8 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
-import java.util.function.ToIntFunction;
 import java.util.function.Supplier;
+import java.util.function.ToIntFunction;
 
 import com.cleanroommc.modularui.api.widget.IWidget;
 
@@ -21,8 +21,8 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.Side;
 
 /**
- * Client theme selection and scoped color lookup. A widget's menu and path travel with its draw call,
- * including detached windows. Drawing one menu cannot leave its overrides active in another menu.
+ * Client theme selection and scoped color lookup. A widget's menu and path travel with its draw call, including
+ * detached windows. Drawing one menu cannot leave its overrides active in another menu.
  */
 @Mod.EventBusSubscriber(modid = Avogadro.MODID, value = Side.CLIENT)
 public final class UiThemes {
@@ -36,17 +36,20 @@ public final class UiThemes {
     private static ToIntFunction<Sample> probe;
     private static boolean probeHover;
     private static long probeRevision;
-    private static final ThreadLocal<Map<Integer,Integer>> ORIGINALS = ThreadLocal.withInitial(HashMap::new);
+    private static final ThreadLocal<Map<Integer, Integer>> ORIGINALS = ThreadLocal.withInitial(HashMap::new);
 
     /** A semantic draw address, used by native preview capture and the standalone editor. */
-    public record Sample(String screen, String element, String role, int argb) {}
+    public record Sample(String screen, String element, String role, int argb) {
+    }
 
     /** Immutable theme selection retained by an export, so changing menus cannot recolor a running job. */
-    public record Snapshot(ThemeDefinition.Compiled theme, long revision) {}
+    public record Snapshot(ThemeDefinition.Compiled theme, long revision) {
+    }
 
     /** Restores the previous color context. Close this in a try-with-resources block. */
     public interface Scope extends AutoCloseable {
-        @Override void close();
+        @Override
+        void close();
     }
 
     private static final class Context {
@@ -55,12 +58,19 @@ public final class UiThemes {
         final Snapshot snapshot;
         boolean recordColors = true;
         boolean tooltip;
-        final Map<Integer,String> textRoles = new HashMap<>();
+        final Map<Integer, String> textRoles = new HashMap<>();
         String lastTextRole;
         int lastTextColor;
         long revision = -1;
-        Context(String screen, String element) { this(screen, element, null); }
-        Context(String screen, String element, Snapshot snapshot) { this.screen = screen; this.element = element; this.snapshot = snapshot; }
+        Context(String screen, String element) {
+            this(screen, element, null);
+        }
+
+        Context(String screen, String element, Snapshot snapshot) {
+            this.screen = screen;
+            this.element = element;
+            this.snapshot = snapshot;
+        }
     }
 
     private UiThemes() {}
@@ -81,21 +91,25 @@ public final class UiThemes {
 
     /** Rescans the themes folder and applies the current Mod Options selection without resetting cameras. */
     public static void reload() {
-        if (store == null) return;
+        if (store == null)
+            return;
         store.reload();
         store.problems().forEach(problem -> Avogadro.LOGGER.warn("Theme: {}", problem));
         defaults = store.defaults();
         ThemeStore.Entry selected = store.entries().get(Config.UI_THEME.get());
-        if (selected == null) selected = store.entries().get("default_theme");
+        if (selected == null)
+            selected = store.entries().get("default_theme");
         active = selected.compiled();
         revision++;
-        // These contain painted colors, rather than just camera or atom positions.
+        // These caches contain colors that must be refreshed when the theme changes.
         PeriodicTableArtwork.clear();
         ElementCard.clearThemeLayouts();
     }
 
     /** Returns discovered, validated themes for the native Mod Options selector. */
-    public static Map<String, ThemeStore.Entry> available() { return available(ThemeStore.Order.RAINBOW, true); }
+    public static Map<String, ThemeStore.Entry> available() {
+        return available(ThemeStore.Order.RAINBOW, true);
+    }
 
     /** Returns the current catalog in a picker-local order without changing the selected theme. */
     public static Map<String, ThemeStore.Entry> available(ThemeStore.Order order, boolean pinDefaults) {
@@ -103,10 +117,14 @@ public final class UiThemes {
     }
 
     /** Returns the user theme folder, or null before client configuration has loaded. */
-    public static Path directory() { return store == null ? null : store.themesDirectory(); }
+    public static Path directory() {
+        return store == null ? null : store.themesDirectory();
+    }
 
     /** Returns the presentation revision used to invalidate caches containing colors. */
-    public static long revision() { return revision; }
+    public static long revision() {
+        return revision;
+    }
 
     /**
      * Resolves a semantic color at the current menu/element address.
@@ -135,7 +153,8 @@ public final class UiThemes {
                 key -> selectedTheme.color(key, context.screen, context.element, fallback));
         boolean recording = probe != null && context.recordColors;
         int painted = recording ? probe.applyAsInt(new Sample(context.screen, context.element, role, value)) : value;
-        if (recording) ORIGINALS.get().put(painted, value);
+        if (recording)
+            ORIGINALS.get().put(painted, value);
         if (role.startsWith("text.") || role.contains(".text") || role.endsWith("Text")) {
             context.textRoles.put(painted, role);
             context.lastTextRole = role;
@@ -157,6 +176,15 @@ public final class UiThemes {
         return () -> CURRENT.set(previous);
     }
 
+    /** Gives cached artwork a stable menu address while retaining an export's selected theme. */
+    static Scope artwork(String screen) {
+        Context previous = CURRENT.get();
+        Context child = new Context(screen, "root", previous.snapshot);
+        child.recordColors = previous.recordColors;
+        CURRENT.set(child);
+        return () -> CURRENT.set(previous);
+    }
+
     /** Scopes a named part of the current control, preserving the export snapshot when present. */
     public static Scope element(String name) {
         Context previous = CURRENT.get();
@@ -169,7 +197,8 @@ public final class UiThemes {
 
     /** Uses tooltip ink and chrome within the current Avogadro menu; unrelated tooltips retain their own colors. */
     public static Scope tooltip() {
-        if (!isScoped()) return () -> {};
+        if (!isScoped())
+            return () -> {};
         Context previous = CURRENT.get();
         Context child = new Context(previous.screen, previous.element + "/tooltip", previous.snapshot);
         child.recordColors = previous.recordColors;
@@ -178,12 +207,15 @@ public final class UiThemes {
         return () -> CURRENT.set(previous);
     }
 
-    static boolean isTooltip() { return CURRENT.get().tooltip; }
+    static boolean isTooltip() {
+        return CURRENT.get().tooltip;
+    }
 
     /** Applies the theme through the shared Forge event used by native and ModularUI tooltips. */
     @SubscribeEvent
     public static void tooltipColors(RenderTooltipEvent.Color event) {
-        if (!isScoped()) return;
+        if (!isScoped())
+            return;
         event.setBackground(color("tooltip.background", event.getBackground()));
         event.setBorderStart(color("tooltip.border.top", event.getBorderStart()));
         event.setBorderEnd(color("tooltip.border.bottom", event.getBorderEnd()));
@@ -192,15 +224,37 @@ public final class UiThemes {
     /** Returns the semantic role carried by a resolved text color. */
     static String textRole(int color) {
         Context context = CURRENT.get();
-        if (context.lastTextRole != null && context.lastTextColor == color) return context.lastTextRole;
+        if (context.lastTextRole != null && context.lastTextColor == color)
+            return context.lastTextRole;
         return context.textRoles.getOrDefault(color, context.tooltip ? "tooltip.text" : "text.primary");
     }
 
     /** Gives labels without an explicit semantic color the theme's main text color. */
     static int textColor(int color) {
-        if (!isScoped()) return color;
+        if (!isScoped())
+            return color;
         Context context = CURRENT.get();
-        return context.textRoles.containsKey(color) ? color : color(context.tooltip ? "tooltip.text" : "text.primary", color);
+        return context.textRoles.containsKey(color)
+                ? color
+                : color(context.tooltip ? "tooltip.text" : "text.primary", color);
+    }
+
+    /**
+     * Retains an already-resolved text color through nested font rendering. Closing the scope restores its original
+     * role, so label colors and temporary animation colors do not replace another widget's configured ink.
+     *
+     * @param color resolved ARGB text color
+     * @return scope restoring the previous text-role mapping
+     */
+    public static Scope literalText(int color) {
+        Context context = CURRENT.get();
+        String previous = context.textRoles.put(color, "text.literal");
+        return () -> {
+            if (previous == null)
+                context.textRoles.remove(color);
+            else
+                context.textRoles.put(color, previous);
+        };
     }
 
     /** Configuration labels use the same flat text as the molecule viewers. */
@@ -210,7 +264,9 @@ public final class UiThemes {
     }
 
     /** Returns an unmodified color for contrast calculation during semantic-mask capture. */
-    public static int originalColor(int color) { return probe == null ? color : ORIGINALS.get().getOrDefault(color, color); }
+    public static int originalColor(int color) {
+        return probe == null ? color : ORIGINALS.get().getOrDefault(color, color);
+    }
 
     /** Revision for painted atomic detail buffers, including native preview-capture passes. */
     public static long paintRevision() {
@@ -247,9 +303,12 @@ public final class UiThemes {
      * @return restoration scope
      */
     public static Scope widget(IWidget widget) {
-        if (!"avogadro".equals(widget.getScreen().getOwner())) return () -> {};
+        if (!"avogadro".equals(widget.getScreen().getOwner()))
+            return () -> {};
         Context previous = CURRENT.get();
-        String screen = MENUS.containsKey(widget.getScreen()) ? MENUS.get(widget.getScreen()).get() : widget.getScreen().getName();
+        String screen = MENUS.containsKey(widget.getScreen())
+                ? MENUS.get(widget.getScreen()).get()
+                : widget.getScreen().getName();
         Context context = WIDGETS.get(widget);
         if (context == null || !context.screen.equals(screen)) {
             context = new Context(screen, path(widget));
@@ -270,15 +329,18 @@ public final class UiThemes {
     }
 
     /** Returns whether the current draw belongs to an Avogadro menu. */
-    public static boolean isScoped() { return !CURRENT.get().screen.equals("shared"); }
+    public static boolean isScoped() {
+        return !CURRENT.get().screen.equals("shared");
+    }
 
     private static String path(IWidget widget) {
-        if (widget == widget.getPanel()) return "root";
+        if (widget == widget.getPanel())
+            return "root";
         String name = widget.getName();
         if (name == null || name.isBlank())
             name = (widget.getClass().getSimpleName().isEmpty() ? "widget" : widget.getClass().getSimpleName())
-                    .replaceAll("[^a-zA-Z0-9_-]", "-").toLowerCase(java.util.Locale.ROOT)
-                    + "-" + widget.getParent().getChildren().indexOf(widget);
+                    .replaceAll("[^a-zA-Z0-9_-]", "-").toLowerCase(java.util.Locale.ROOT) + "-"
+                    + widget.getParent().getChildren().indexOf(widget);
         return path(widget.getParent()) + "/" + name;
     }
 
@@ -296,5 +358,7 @@ public final class UiThemes {
     }
 
     /** Returns real hover state, or the requested hover state during preview-asset capture. */
-    public static boolean hovered(boolean actual) { return probe == null || !CURRENT.get().recordColors ? actual : probeHover; }
+    public static boolean hovered(boolean actual) {
+        return probe == null || !CURRENT.get().recordColors ? actual : probeHover;
+    }
 }

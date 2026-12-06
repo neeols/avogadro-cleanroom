@@ -44,7 +44,7 @@ public abstract class ForgeTooltipMixin {
      * @param screenWidth screen width in pixels
      * @param screenHeight screen height in pixels
      * @param maxWidth maximum allowed width
-     * @param font font renderer instance
+     * @param font font used to measure or draw the text
      * @param original original operation invocation
      */
     @WrapMethod(method = DRAW)
@@ -52,14 +52,15 @@ public abstract class ForgeTooltipMixin {
             int screenHeight, int maxWidth, FontRenderer font, Operation<Void> original) {
         try (var ignored = UiThemes.tooltip()) {
             FontRenderer themedFont = UiThemes.isScoped() ? PixelFont.wrap(font) : font;
-            MoleculeTooltips.withTooltip(() -> original.call(stack, lines, x, y, screenWidth, screenHeight, maxWidth, themedFont));
+            MoleculeTooltips.withTooltip(
+                    () -> original.call(stack, lines, x, y, screenWidth, screenHeight, maxWidth, themedFont));
         }
     }
 
     /**
      * Wraps event bus post calls to intercept render tooltip pre and post text events.
      *
-     * @param bus event bus instance
+     * @param bus event bus
      * @param event event being posted
      * @param original original operation invocation
      * @return {@code true} if event was canceled, {@code false} otherwise

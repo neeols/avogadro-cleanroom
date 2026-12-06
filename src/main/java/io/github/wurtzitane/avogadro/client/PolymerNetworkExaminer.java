@@ -57,8 +57,9 @@ public final class PolymerNetworkExaminer {
                 return;
             ViewerWindows.prepareOpen();
             ScaledResolution resolution = ViewerWindows.resolution();
-            ViewerWindows.open(createScreen(definition, Math.min(520, resolution.getScaledWidth() - 20),
-                    Math.min(340, resolution.getScaledHeight() - 20)));
+            int width = Math.min(520, resolution.getScaledWidth() - 20);
+            int height = Math.min(340, resolution.getScaledHeight() - 20);
+            ViewerWindows.open(createScreen(definition, width, height), width, height);
         });
     }
 
@@ -76,16 +77,18 @@ public final class PolymerNetworkExaminer {
         if (network == null)
             throw new IllegalArgumentException("A network recipe is required");
         int sideWidth = Math.min(190, width * 2 / 5), side = width - sideWidth - 10;
-        int viewWidth = width - sideWidth - 26, windowInset = ViewerWindows.available() ? 24 : 0;
+        int viewWidth = width - sideWidth - 26;
+        ViewerLayout grid = ViewerLayout.forViewer(width, height);
         int controlX = side + 10, controlWidth = sideWidth - 20, half = (controlWidth - 6) / 2;
-        ControlLayout layout = ControlLayout.fit(height, network.parameters().size());
+        ControlLayout layout = ControlLayout.fit(height, network.controls().size());
         NetworkViewport view = new NetworkViewport(definition, network, viewWidth, height - 100);
         view.rowsPerPage = layout.rows();
         ModularPanel panel = ModularPanel.defaultPanel("polymer_network_examiner", width, height)
-                .background(surface(StructureStyle::PANEL, StructureStyle::BORDER));
+                .disableHoverBackground().background(StructureStyle.viewerSurface());
         panel.child(new Widget<>().size(width, 38).background((context, x, y, w, h,
-                theme) -> header(MoleculeItems.displayName(definition), "", x, y, w, 60 + windowInset)));
-        panel.child(ExaminerPresentation.controls(false, StructureStyle.MUTED()).pos(width - 44 - windowInset, 9));
+                theme) -> header(MoleculeItems.displayName(definition), "", x, y, w, grid.headerInset(0, 0))));
+        panel.child(ExaminerPresentation.controls(false, StructureStyle.MUTED()).pos(grid.helpX(0, 0),
+                ViewerLayout.MARGIN));
         panel.child(view.pos(10, 40).size(viewWidth, height - 100));
         panel.child(button(() -> I18n.format(view.paused ? "avogadro.examiner.resume" : "avogadro.examiner.pause"),
                 view::pause, () -> view.paused, false).pos(10, height - 28).size((viewWidth - 12) / 3, 18));
@@ -107,25 +110,25 @@ public final class PolymerNetworkExaminer {
             panel.child(new Widget<>().pos(controlX, top).size(controlWidth, 10)
                     .background((context, x, y, w, h, theme) -> {
                         int index = view.page * view.rowsPerPage + local;
-                        if (index < network.parameters().size())
-                            text(parameterLabel(network.parameters().get(index)), x, y, w, StructureStyle.MUTED());
+                        if (index < network.controls().size())
+                            text(parameterLabel(network.controls().get(index)), x, y, w, StructureStyle.MUTED());
                     }));
             panel.child(button(() -> "−", () -> view.changeParameter(view.page * view.rowsPerPage + local, -1))
                     .pos(controlX, top + 12).size(22, 18)
-                    .setEnabledIf(widget -> view.page * view.rowsPerPage + local < network.parameters().size()));
+                    .setEnabledIf(widget -> view.page * view.rowsPerPage + local < network.controls().size()));
             panel.child(new Widget<>().pos(controlX + 27, top + 12).size(controlWidth - 54, 18)
                     .background((context, x, y, w, h, theme) -> {
                         surface(StructureStyle::PANEL, StructureStyle::RULE).draw(context, x, y, w, h, theme);
                         String value = view.parameterValue(view.page * view.rowsPerPage + local);
                         var font = PixelFont.renderer();
                         text(value, x + (w - font.getStringWidth(value)) / 2, y + 5, w, StructureStyle.INK());
-                    }).setEnabledIf(widget -> view.page * view.rowsPerPage + local < network.parameters().size()));
+                    }).setEnabledIf(widget -> view.page * view.rowsPerPage + local < network.controls().size()));
             panel.child(button(() -> "+", () -> view.changeParameter(view.page * view.rowsPerPage + local, 1))
                     .pos(controlX + controlWidth - 22, top + 12).size(22, 18)
-                    .setEnabledIf(widget -> view.page * view.rowsPerPage + local < network.parameters().size()));
+                    .setEnabledIf(widget -> view.page * view.rowsPerPage + local < network.controls().size()));
         }
-        panel.child(new Widget<>().pos(controlX, layout.seedY()).size(controlWidth, 10).background(
-                (context, x, y, w, h, theme) -> text(I18n.format("avogadro.network.seed"), x, y, w, StructureStyle.MUTED())));
+        panel.child(new Widget<>().pos(controlX, layout.seedY()).size(controlWidth, 10).background((context, x, y, w, h,
+                theme) -> text(I18n.format("avogadro.network.seed"), x, y, w, StructureStyle.MUTED())));
         TextFieldWidget seed = new TextFieldWidget().setTextColor(StructureStyle.INK())
                 .value(new StringValue.Dynamic(() -> view.seedText, value -> view.seedText = value));
         panel.child(seed.name("seed").pos(controlX, layout.seedY() + 12).size(controlWidth, 18)
@@ -136,17 +139,17 @@ public final class PolymerNetworkExaminer {
                 .pos(controlX + half + 6, layout.seedY() + 36).size(half, 18));
         panel.child(button(() -> I18n.format("avogadro.network.reset_parameters"), view::resetParameters)
                 .pos(controlX, layout.resetY()).size(controlWidth, 18));
-        panel.child(button(() -> "←", () -> view.page = Math.max(0, view.page - 1)).pos(controlX, layout.pagerY())
-                .size(28, 18).setEnabledIf(widget -> network.parameters().size() > view.rowsPerPage));
+        panel.child(button(() -> "<", () -> view.page = Math.max(0, view.page - 1)).pos(controlX, layout.pagerY())
+                .size(28, 18).setEnabledIf(widget -> network.controls().size() > view.rowsPerPage));
         panel.child(new Widget<>().pos(controlX + 34, layout.pagerY() + 5).size(controlWidth - 68, 10)
                 .background((context, x, y, w, h, theme) -> {
-                    String value = (view.page + 1) + " / " + ((network.parameters().size() - 1) / view.rowsPerPage + 1);
+                    String value = (view.page + 1) + " / " + ((network.controls().size() - 1) / view.rowsPerPage + 1);
                     text(value, x + (w - PixelFont.renderer().getStringWidth(value)) / 2, y, w, StructureStyle.MUTED());
-                }).setEnabledIf(widget -> network.parameters().size() > view.rowsPerPage));
-        panel.child(button(() -> "→",
-                () -> view.page = Math.min((network.parameters().size() - 1) / view.rowsPerPage, view.page + 1))
+                }).setEnabledIf(widget -> network.controls().size() > view.rowsPerPage));
+        panel.child(button(() -> ">",
+                () -> view.page = Math.min((network.controls().size() - 1) / view.rowsPerPage, view.page + 1))
                 .pos(controlX + controlWidth - 28, layout.pagerY()).size(28, 18)
-                .setEnabledIf(widget -> network.parameters().size() > view.rowsPerPage));
+                .setEnabledIf(widget -> network.controls().size() > view.rowsPerPage));
         ModularScreen screen = new ModularScreen("avogadro", panel) {
             @Override
             public boolean onKeyPressed(char character, int key) {
@@ -161,14 +164,16 @@ public final class PolymerNetworkExaminer {
                 }
                 return super.onKeyPressed(character, key);
             }
+
             @Override
             public void onClose() {
                 view.close();
                 super.onClose();
             }
         }.openParentOnClose(false).pausesGame(false);
-        panel.child(closeButton(() -> ViewerWindows.close(screen)).pos(width - 24, 8));
-        ViewerWindows.addButton(panel, () -> open(definition), width - 46, 9);
+        if (grid.closeButton())
+            panel.child(closeButton(() -> ViewerWindows.close(screen)).pos(grid.closeX(), ViewerLayout.MARGIN));
+        ViewerWindows.addButton(panel, () -> open(definition), grid.windowX(), ViewerLayout.MARGIN);
         return screen;
     }
 
@@ -261,7 +266,8 @@ public final class PolymerNetworkExaminer {
          * @param mass formatted standard-weight mass, or null on failure
          * @param failure validation message, or null on success
          */
-        private record Prepared(PolymerPreview preview, MoleculeStructure geometry, String mass, String failure) {
+        private record Prepared(PolymerPreview preview, MoleculeStructure geometry, String mass, String failure,
+                boolean variable) {
         }
 
         /**
@@ -291,6 +297,7 @@ public final class PolymerNetworkExaminer {
             seedText = Long.toString(seed);
             rebuild();
         }
+
         /**
          * Validates an exact signed 64-bit decimal seed, avoiding floating-point conversion.
          *
@@ -305,12 +312,14 @@ public final class PolymerNetworkExaminer {
                 message = I18n.format("avogadro.network.invalid_seed");
             }
         }
+
         /** Advances the seed with ordinary 64-bit wraparound, then requests a new realization. */
         void nextSeed() {
             seed++;
             seedText = Long.toString(seed);
             rebuild();
         }
+
         /**
          * Adjusts one declared control within its own bounds; Shift changes count steps from one to eight.
          *
@@ -318,16 +327,17 @@ public final class PolymerNetworkExaminer {
          * @param direction negative to decrease, positive to increase
          */
         void changeParameter(int index, int direction) {
-            var parameter = network.parameters().get(index);
+            var parameter = network.controls().get(index);
             if (parameter.kind().equals("count"))
                 counts.compute(parameter.name(), (key, value) -> Math.clamp(value + direction
                         * (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT) ? 8 : 1),
                         (int) parameter.min(), (int) parameter.max()));
             else
-                probabilities.compute(parameter.name(), (key, value) -> Math
-                        .clamp(Math.round((value + direction * .05) * 100) / 100d, parameter.min(), parameter.max()));
+                probabilities.compute(parameter.name(),
+                        (key, value) -> Math.clamp((value + direction * .05), parameter.min(), parameter.max()));
             rebuild();
         }
+
         /**
          * Formats a control without reading geometry from a pending request.
          *
@@ -335,30 +345,45 @@ public final class PolymerNetworkExaminer {
          * @return count or percentage; empty if no parameter occupies that row
          */
         String parameterValue(int index) {
-            if (index >= network.parameters().size())
+            if (index >= network.controls().size())
                 return "";
-            var parameter = network.parameters().get(index);
+            var parameter = network.controls().get(index);
             return parameter.kind().equals("count")
                     ? counts.get(parameter.name()).toString()
-                    : String.format(Locale.ROOT, "%.0f%%", probabilities.get(parameter.name()) * 100);
+                    : String.format(Locale.ROOT, "%.2f%%", probabilities.get(parameter.name()) * 100);
         }
+
         /** Copies controls into one request. A failed realization never replaces successful geometry. */
         private void rebuild() {
             if (definitionChanged)
                 return;
             NetworkPreviewRequest request = new NetworkPreviewRequest(counts, probabilities, seed);
+            if (network.variableComposition(request)) {
+                formula = "";
+                mass = "";
+            }
             message = "";
-            preparation.request(() -> {
+            preparation.requestCached(new UiPreviewCache.Key("network", definition, request), () -> {
                 try {
-                    PolymerPreview preview = network.preview(request);
-                    var weight = preview.weight();
+                    PolymerPreview preview = network.preview(request).withPostprocessing(definition);
+                    io.github.wurtzitane.avogadro.api.MoleculeWeight.Result weight = null;
+                    boolean variable = network.variableComposition(request);
+                    try {
+                        if (!variable)
+                            weight = preview.weight();
+                    } catch (IllegalArgumentException unavailable) {
+                        /* Keep the complete geometry when mass data is unavailable. */ }
                     return new Prepared(preview, preview.structure(),
-                            weight == null ? I18n.format("avogadro.network.no_mass") : weight.molarMassText(), null);
+                            weight == null ? I18n.format("avogadro.network.no_mass") : weight.molarMassText(), null,
+                            variable);
                 } catch (IllegalArgumentException invalid) {
-                    return new Prepared(null, null, null, invalid.getMessage());
+                    return new Prepared(null, null, null, invalid.getMessage(), true);
                 }
-            });
+            }, value -> value.geometry() == null
+                    ? Long.MAX_VALUE
+                    : 2048L + 192L * value.geometry().atoms().size() + 96L * value.geometry().bonds().size());
         }
+
         /** Applies the newest result on the client thread and detects replaced registered definitions. */
         @Override
         protected void updatePreview() {
@@ -377,24 +402,30 @@ public final class PolymerNetworkExaminer {
             }
             successful = ready.preview();
             geometry = ready.geometry();
-            formula = ChemicalFormula.display(successful.formula());
-            mass = ready.mass();
+            formula = ready.variable() ? "" : ChemicalFormula.display(successful.formula());
+            mass = ready.variable() ? "" : ready.mass();
         }
+
         /** Returns the cached successful geometry to the shared renderer. */
         @Override
         protected MoleculeStructure geometry() {
             return geometry;
         }
+
         /** Returns the current preparation or validation notice to the shared viewport. */
         @Override
         protected String status() {
-            return preparation.isPending() ? I18n.format("avogadro.preview.preparing") : message;
+            return preparation.isPending()
+                    ? I18n.format("avogadro.preview.preparing")
+                    : preparation.failed() ? I18n.format("avogadro.preview.failed") : message;
         }
+
         /** Cancels owned work when the shared viewport closes. */
         @Override
         protected void closePreview() {
             preparation.close();
         }
+
         /** Submits exactly the retained successful realization, then reports completion on the client thread. */
         void export() {
             if (successful == null)

@@ -9,9 +9,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * SMILES geometry loader. Unmarked structures retain the schematic layout; explicitly
- * tetrahedral structures use validated three-dimensional geometry and CIP assignment.
- * See the <a href="../api/doc-files/chirality.html">chirality guide</a> for supported syntax.
+ * SMILES geometry loader. Unmarked structures retain the schematic layout; explicitly tetrahedral structures use
+ * validated three-dimensional geometry and CIP assignment. See the <a href="../api/doc-files/chirality.html">chirality
+ * guide</a> for supported syntax.
  */
 public final class SmilesParser {
 
@@ -51,7 +51,7 @@ public final class SmilesParser {
     private static final ThreadLocal<LayoutWorkspace> LAYOUT = ThreadLocal.withInitial(LayoutWorkspace::new);
 
     /**
-     * Parses a SMILES string into a molecule structure, utilizing the geometry cache.
+     * Parses SMILES into a structure, reusing cached geometry when available.
      *
      * @param id structure resource identifier string
      * @param smiles SMILES chemical structure string
@@ -68,14 +68,15 @@ public final class SmilesParser {
      *
      * @param id structure resource identifier string
      * @param smiles SMILES chemical structure string
-     * @param locale locale instance
+     * @param locale locale
      * @return constructed {@link MoleculeStructure}
      */
     static MoleculeStructure parseUncached(String id, String smiles, Locale locale) {
         if (smiles.indexOf('@') >= 0)
             return StereoGeometry.parse(id, smiles);
         if (smiles.indexOf('/') >= 0 || smiles.indexOf('\\') >= 0)
-            throw new IllegalArgumentException("Directional double-bond stereochemistry (/ and \\) is not supported; use explicit coordinates");
+            throw new IllegalArgumentException(
+                    "Directional double-bond stereochemistry (/ and \\) is not supported; use explicit coordinates");
         if (smiles.indexOf('>') >= 0)
             throw new IllegalArgumentException("Reaction SMILES is not a molecule definition");
         Graph g = build(id, smiles, locale);
@@ -118,7 +119,7 @@ public final class SmilesParser {
         /**
          * Indexes graph connectivity for fast neighbor lookups.
          *
-         * @param graph graph instance
+         * @param graph molecular graph being processed
          */
         void index(Graph graph) {
             int atoms = graph.atoms.size(), entries = graph.bonds.size() * 2;
@@ -163,7 +164,7 @@ public final class SmilesParser {
     /**
      * Acquires an adjacency workspace from thread-local storage.
      *
-     * @param graph graph instance
+     * @param graph molecular graph being processed
      * @return prepared {@link AdjacencyWorkspace}
      */
     private static AdjacencyWorkspace acquire(Graph graph) {
@@ -183,7 +184,7 @@ public final class SmilesParser {
     /**
      * Releases an adjacency workspace back to thread-local storage.
      *
-     * @param graph graph instance
+     * @param graph molecular graph being processed
      */
     private static void release(Graph graph) {
         AdjacencyWorkspace workspace = graph.adjacency;
@@ -195,7 +196,7 @@ public final class SmilesParser {
     /**
      * Adds a bond to a molecular graph.
      *
-     * @param g graph instance
+     * @param g molecular graph being processed
      * @param a first atom index
      * @param b second atom index
      * @param order bond order integer
@@ -225,156 +226,173 @@ public final class SmilesParser {
      * Builds a molecular graph from a SMILES string and locale.
      *
      * @param id structure resource identifier string
-     * @param s SMILES string
-     * @param locale locale instance
+     * @param smiles SMILES string
+     * @param locale locale
      * @return constructed {@link Graph}
      */
-    private static Graph build(String id, String s, Locale locale) {
-        Graph g = new Graph();
-        g.id = id;
-        int prev = -1;
-        int pending = 0;
-        int i = 0;
-        int n = s.length();
-        ArrayDeque<Integer> branch = new ArrayDeque<>();
-        Map<Integer, int[]> rings = new HashMap<>();
+    private static Graph build(String id, String smiles, Locale locale) {
+        Graph graph = new Graph();
+        graph.id = id;
+        int previousAtomIndex = -1;
+        int pendingBondOrder = 0;
+        int cursor = 0;
+        int length = smiles.length();
+        ArrayDeque<Integer> branchStarts = new ArrayDeque<>();
+        Map<Integer, RingOpening> openRings = new HashMap<>();
         int parseSteps = 0;
 
-        while (i < n) {
+        while (cursor < length) {
             if ((parseSteps++ & 255) == 0)
                 MoleculeTasks.checkCancelled();
-            char c = s.charAt(i);
-            if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
-                i++;
+            char token = smiles.charAt(cursor);
+            if (token == ' ' || token == '\t' || token == '\n' || token == '\r') {
+                cursor++;
                 continue;
             }
-            if (c == '(') {
-                branch.push(prev);
-                i++;
+            if (token == '(') {
+                if (previousAtomIndex < 0 || pendingBondOrder != 0)
+                    throw new IllegalArgumentException("Branch requires an atom and no pending bond");
+                branchStarts.push(previousAtomIndex);
+                cursor++;
                 continue;
             }
-            if (c == ')') {
-                prev = branch.isEmpty() ? -1 : branch.pop();
-                i++;
+            if (token == ')') {
+                if (branchStarts.isEmpty() || pendingBondOrder != 0 || previousAtomIndex == branchStarts.peek())
+                    throw new IllegalArgumentException("Unmatched or unfinished SMILES branch");
+                previousAtomIndex = branchStarts.pop();
+                cursor++;
                 continue;
             }
-            if (c == '.') {
-                prev = -1;
-                i++;
+            if (token == '.') {
+                if (previousAtomIndex < 0 || pendingBondOrder != 0)
+                    throw new IllegalArgumentException("Unfinished disconnected SMILES component");
+                previousAtomIndex = -1;
+                cursor++;
                 continue;
             }
-            if (c == '@' || c == '>') {
-                i++;
-                continue;
-            }
-            if (c == '-' || c == '=' || c == '#' || c == ':' || c == '/' || c == '\\') {
-                pending = switch (c) {
+            if (token == '@' || token == '>')
+                throw new IllegalArgumentException("Unsupported SMILES token: " + token);
+            if (token == '-' || token == '=' || token == '#' || token == ':' || token == '/' || token == '\\') {
+                if (previousAtomIndex < 0 || pendingBondOrder != 0)
+                    throw new IllegalArgumentException("Bond requires a preceding atom and a following endpoint");
+                pendingBondOrder = switch (token) {
                     case '=' -> 2;
                     case '#' -> 3;
                     default -> 1;
                 };
-                i++;
+                cursor++;
                 continue;
             }
-            if (c == '%') {
-                int ring = Integer.parseInt(s.substring(i + 1, i + 3));
-                i += 3;
-                prev = closeRing(g, rings, ring, prev, pending);
-                pending = 0;
+            if (token == '%') {
+                int ring = Integer.parseInt(smiles.substring(cursor + 1, cursor + 3));
+                cursor += 3;
+                readRingLabel(graph, openRings, ring, previousAtomIndex, pendingBondOrder);
+                pendingBondOrder = 0;
                 continue;
             }
-            if (c >= '0' && c <= '9') {
-                int ring = c - '0';
-                i++;
-                prev = closeRing(g, rings, ring, prev, pending);
-                pending = 0;
+            if (token >= '0' && token <= '9') {
+                int ring = token - '0';
+                cursor++;
+                readRingLabel(graph, openRings, ring, previousAtomIndex, pendingBondOrder);
+                pendingBondOrder = 0;
                 continue;
             }
 
             Atom atom = new Atom();
-            if (c == '[') {
-                int end = s.indexOf(']', i);
+            if (token == '[') {
+                int end = smiles.indexOf(']', cursor);
                 if (end < 0)
-                    end = n - 1;
-                parseBracket(s.substring(i + 1, end), atom, locale);
-                i = end + 1;
+                    throw new IllegalArgumentException("Unclosed bracket atom");
+                parseBracket(smiles.substring(cursor + 1, end), atom, locale);
+                cursor = end + 1;
             } else {
-                if (i + 1 < n && Character.isUpperCase(c) && Character.isLowerCase(s.charAt(i + 1))
-                        && TWO_LETTER.contains(s.substring(i, i + 2))) {
-                    atom.element = s.substring(i, i + 2);
-                    i += 2;
+                if (cursor + 1 < length && Character.isUpperCase(token)
+                        && Character.isLowerCase(smiles.charAt(cursor + 1))
+                        && TWO_LETTER.contains(smiles.substring(cursor, cursor + 2))) {
+                    atom.element = smiles.substring(cursor, cursor + 2);
+                    cursor += 2;
                 } else {
-                    atom.element = String.valueOf(c);
-                    i++;
+                    atom.element = String.valueOf(token);
+                    cursor++;
                 }
-                atom.aromatic = Character.isLowerCase(c);
+                atom.aromatic = Character.isLowerCase(token);
                 if (atom.aromatic) {
                     atom.element = atom.element.toUpperCase(locale).substring(0, 1);
                 }
             }
 
-            int idx = g.atoms.size();
-            g.atoms.add(atom);
-            if (prev >= 0) {
-                boolean aromatic = g.atoms.get(prev).aromatic && atom.aromatic;
-                addBond(g, prev, idx, pending != 0 ? pending : (aromatic ? 1 : 1));
+            int atomIndex = graph.atoms.size();
+            if (atomIndex >= 4096)
+                throw new IllegalArgumentException("SMILES exceeds the 4096 atom limit");
+            graph.atoms.add(atom);
+            if (previousAtomIndex >= 0) {
+                int bondOrder = pendingBondOrder != 0 ? pendingBondOrder : 1;
+                addBond(graph, previousAtomIndex, atomIndex, bondOrder);
             }
-            prev = idx;
-            pending = 0;
+            previousAtomIndex = atomIndex;
+            pendingBondOrder = 0;
         }
 
+        if (!branchStarts.isEmpty() || !openRings.isEmpty() || pendingBondOrder != 0 || previousAtomIndex < 0)
+            throw new IllegalArgumentException("Unfinished SMILES branch, ring, bond or component");
+        if (500L * graph.atoms.size() * (graph.atoms.size() - 1) / 2 > 32_000_000L)
+            throw new IllegalArgumentException(
+                    "SMILES layout exceeds 32 million pair operations; supply explicit geometry");
         // Tiny molecules are cheaper to scan directly than to prepare an index.
-        if (g.atoms.size() >= 64)
-            g.adjacency = acquire(g);
+        if (graph.atoms.size() >= 64)
+            graph.adjacency = acquire(graph);
         try {
-            if (g.adjacency == null) {
-                for (int a = 0; a < g.atoms.size(); a++)
-                    fillImplicitHydrogens(g, a);
+            if (graph.adjacency == null) {
+                for (int atomIndex = 0; atomIndex < graph.atoms.size(); atomIndex++)
+                    fillImplicitHydrogens(graph, atomIndex);
             } else {
-                for (int a = 0; a < g.atoms.size(); a++)
-                    fillIndexedHydrogens(g, a);
+                for (int atomIndex = 0; atomIndex < graph.atoms.size(); atomIndex++)
+                    fillIndexedHydrogens(graph, atomIndex);
             }
-            return g;
+            return graph;
         } catch (RuntimeException | Error failure) {
-            release(g);
+            release(graph);
             throw failure;
         }
     }
 
-    /**
-     * Closes a ring closure bond in the molecular graph.
-     *
-     * @param g graph instance
-     * @param rings active ring map
-     * @param ring ring identifier integer
-     * @param prev previous atom index
-     * @param pending pending bond order
-     * @return previous atom index
-     */
-    private static int closeRing(Graph g, Map<Integer, int[]> rings, int ring, int prev, int pending) {
-        if (prev < 0)
-            return prev;
-        int[] open = rings.remove(ring);
-        if (open == null) {
-            rings.put(ring, new int[]{prev, pending});
-            return prev;
+    private record RingOpening(int atomIndex, int bondOrder) {
+    }
+
+    private static void readRingLabel(Graph graph, Map<Integer, RingOpening> openRings, int ringLabel, int atomIndex,
+            int pendingBondOrder) {
+        if (atomIndex < 0) {
+            throw new IllegalArgumentException("A ring requires a preceding atom");
         }
-        addBond(g, open[0], prev, pending != 0 ? pending : (open[1] != 0 ? open[1] : 1));
-        return prev;
+
+        RingOpening opening = openRings.remove(ringLabel);
+        if (opening == null) {
+            openRings.put(ringLabel, new RingOpening(atomIndex, pendingBondOrder));
+            return;
+        }
+
+        int openingBondOrder = opening.bondOrder();
+        if (pendingBondOrder != 0 && openingBondOrder != 0 && pendingBondOrder != openingBondOrder) {
+            throw new IllegalArgumentException("Conflicting ring bond orders");
+        }
+
+        int bondOrder = pendingBondOrder != 0 ? pendingBondOrder : openingBondOrder;
+        addBond(graph, opening.atomIndex(), atomIndex, bondOrder != 0 ? bondOrder : 1);
     }
 
     /**
      * Parses bracketed atom expressions in SMILES strings.
      *
      * @param body bracket body string
-     * @param atom target atom instance
-     * @param locale locale instance
+     * @param atom target atom
+     * @param locale locale
      */
     private static void parseBracket(String body, Atom atom, Locale locale) {
         atom.bracket = true;
         int i = 0;
         // Isotope prefixes must not be mistaken for element symbols. Nuclear populations remain explicit examiner data.
-        while (i < body.length() && Character.isDigit(body.charAt(i))) i++;
+        while (i < body.length() && Character.isDigit(body.charAt(i)))
+            i++;
         if (i < body.length() && body.charAt(i) == '*') {
             atom.element = "*";
             String suffix = body.substring(i + 1);
@@ -389,7 +407,8 @@ public final class SmilesParser {
             i++;
         } else if (i < body.length()) {
             int j = i + 1;
-            if (j < body.length() && Character.isLowerCase(body.charAt(j)))
+            if (j < body.length() && Character.isLowerCase(body.charAt(j))
+                    && TWO_LETTER.contains(body.substring(i, j + 1)))
                 j++;
             atom.element = body.substring(i, j);
             i = j;
@@ -399,13 +418,25 @@ public final class SmilesParser {
             if (c == 'H') {
                 i++;
                 int count = 0;
+                boolean digits = i < body.length() && Character.isDigit(body.charAt(i));
                 while (i < body.length() && Character.isDigit(body.charAt(i))) {
-                    count = count * 10 + (body.charAt(i) - '0');
+                    count = Math.addExact(Math.multiplyExact(count, 10), body.charAt(i) - '0');
+                    if (count > 4096)
+                        throw new IllegalArgumentException("Bracket hydrogen count exceeds the atom limit");
                     i++;
                 }
-                atom.hydrogens = Math.max(1, count);
-            } else {
+                atom.hydrogens = digits ? count : 1;
+            } else if (c == '+' || c == '-') {
+                char sign = c;
                 i++;
+                while (i < body.length() && body.charAt(i) == sign)
+                    i++;
+                while (i < body.length() && Character.isDigit(body.charAt(i)))
+                    i++;
+            } else if (c == ':' && body.substring(i + 1).matches("[0-9]+")) {
+                i = body.length();
+            } else {
+                throw new IllegalArgumentException("Unsupported bracket atom suffix: " + body.substring(i));
             }
         }
     }
@@ -413,7 +444,7 @@ public final class SmilesParser {
     /**
      * Fills implicit hydrogens for an atom using sequential graph scans.
      *
-     * @param g graph instance
+     * @param g molecular graph being processed
      * @param idx atom index
      */
     private static void fillImplicitHydrogens(Graph g, int idx) {
@@ -435,7 +466,7 @@ public final class SmilesParser {
     /**
      * Fills implicit hydrogens for an atom using accelerated adjacency indexes.
      *
-     * @param g graph instance
+     * @param g molecular graph being processed
      * @param idx atom index
      */
     private static void fillIndexedHydrogens(Graph g, int idx) {
@@ -479,7 +510,7 @@ public final class SmilesParser {
     /**
      * Performs force-directed 2D layout calculation on a molecular graph.
      *
-     * @param g graph instance
+     * @param g molecular graph being processed
      */
     private static void layout(Graph g) {
         LayoutWorkspace workspace = LAYOUT.get();
@@ -502,7 +533,7 @@ public final class SmilesParser {
         /**
          * Prepares workspace arrays based on atom and bond counts.
          *
-         * 5 * @param atoms atom count integer
+         * @param atoms atom count integer
          *
          * @param bonds bond count integer
          */
@@ -523,8 +554,8 @@ public final class SmilesParser {
     /**
      * Executes force-directed iterations to compute 2D positions for atoms.
      *
-     * @param g graph instance
-     * @param workspace layout workspace instance
+     * @param g molecular graph being processed
+     * @param workspace reusable coordinate and force arrays for the layout
      */
     private static void layout(Graph g, LayoutWorkspace workspace) {
         int n = g.atoms.size();
@@ -605,7 +636,7 @@ public final class SmilesParser {
      *
      * @param v value float
      * @param lim limit float magnitude
-     * @return clamped float value
+     * @return value limited to the supplied minimum and maximum
      */
     private static float clamp(float v, float lim) {
         return Math.max(-lim, Math.min(lim, v));
@@ -614,11 +645,16 @@ public final class SmilesParser {
     /**
      * Converts a layout graph into a compiled {@link MoleculeStructure}.
      *
-     * @param g graph instance
+     * @param g molecular graph being processed
      * @return constructed {@link MoleculeStructure}
      */
     private static MoleculeStructure structure(Graph g) {
         try {
+            long total = g.atoms.size();
+            for (Atom atom : g.atoms)
+                total += atom.hydrogens;
+            if (total > 4096)
+                throw new IllegalArgumentException("Expanded SMILES exceeds the 4096 atom limit");
             MoleculeStructure.Builder b = MoleculeStructure.builder(g.id, "");
             int[] heavyIndex = new int[g.atoms.size()];
             for (int i = 0; i < g.atoms.size(); i++) {
@@ -660,7 +696,7 @@ public final class SmilesParser {
     /**
      * Computes the outward angle for placing implicit hydrogens based on neighboring atoms.
      *
-     * 5 * @param g graph instance
+     * @param g molecular graph whose neighboring positions determine the direction
      *
      * @param idx atom index integer
      * @return angle in radians
@@ -671,10 +707,11 @@ public final class SmilesParser {
         boolean any = false;
         for (int bondIndex = 0; bondIndex < g.bonds.size(); bondIndex++) {
             Bond bond = g.bonds.get(bondIndex);
-            int other = bond.a == idx ? bond.b : bond.b == idx ? bond.a : -1;
-            if (other < 0)
+            if (bond.a != idx && bond.b != idx) {
                 continue;
-            Atom o = g.atoms.get(other);
+            }
+            int neighborIndex = bond.a == idx ? bond.b : bond.a;
+            Atom o = g.atoms.get(neighborIndex);
             float dx = o.x - a.x, dy = o.y - a.y;
             float len = (float) Math.sqrt(dx * dx + dy * dy) + 1e-4f;
             sx += dx / len;
@@ -690,7 +727,7 @@ public final class SmilesParser {
     /**
      * Computes the outward angle for placing implicit hydrogens using accelerated adjacency indexes.
      *
-     * @param g graph instance
+     * @param g molecular graph being processed
      * @param idx atom index integer
      * @return angle in radians
      */

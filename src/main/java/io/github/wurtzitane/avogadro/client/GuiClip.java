@@ -9,9 +9,7 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
 /**
- * Converts the current GUI coordinate system to framebuffer pixels, including GUI scale and scissor tests.
- * <p>
- * Converts the current GUI coordinate system to framebuffer pixels, including GUI scale.
+ * Converts GUI bounds to framebuffer pixels and intersects them with the active scissor rectangle.
  */
 final class GuiClip {
 
@@ -37,6 +35,25 @@ final class GuiClip {
     static float pixelScale = 1;
 
     private GuiClip() {}
+
+    /**
+     * Captures both the scissor box and its enable state. Some optional renderers restore only the enable flag through
+     * the attribute stack, so nested clips save the box explicitly.
+     *
+     * @return scope restoring the caller's exact framebuffer clip
+     */
+    static UiThemes.Scope save() {
+        boolean enabled = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
+        int[] box = new int[4];
+        GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, box);
+        return () -> {
+            GL11.glScissor(box[0], box[1], box[2], box[3]);
+            if (enabled)
+                GL11.glEnable(GL11.GL_SCISSOR_TEST);
+            else
+                GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        };
+    }
 
     /**
      * Intersects the current clip region with the specified GUI rectangle bounds, updating the OpenGL scissor box.

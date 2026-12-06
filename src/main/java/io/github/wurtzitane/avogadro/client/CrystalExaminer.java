@@ -47,8 +47,9 @@ public final class CrystalExaminer {
             }
             ViewerWindows.prepareOpen();
             ScaledResolution resolution = ViewerWindows.resolution();
-            ViewerWindows.open(createScreen(definition, Math.min(430, resolution.getScaledWidth() - 20),
-                    Math.min(300, resolution.getScaledHeight() - 20), onReturn));
+            int width = Math.min(430, resolution.getScaledWidth() - 20);
+            int height = Math.min(300, resolution.getScaledHeight() - 20);
+            ViewerWindows.open(createScreen(definition, width, height, onReturn), width, height);
         });
     }
 
@@ -70,17 +71,18 @@ public final class CrystalExaminer {
         if (cell == null) {
             throw new IllegalArgumentException("Crystal cell is required");
         }
-        int windowActionWidth = ViewerWindows.available() ? 24 : 0;
+        ViewerLayout grid = ViewerLayout.forViewer(width, height);
         int sideWidth = Math.min(150, width * 2 / 5);
         int viewWidth = width - sideWidth - 26;
         int viewHeight = height - 98;
         CrystalViewport view = new CrystalViewport(definition, cell, viewWidth, viewHeight);
-        ModularPanel panel = ModularPanel.defaultPanel("crystal_examiner", width, height)
-                .background(surface(StructureStyle::PANEL, StructureStyle::BORDER));
+        ModularPanel panel = ModularPanel.defaultPanel("crystal_examiner", width, height).disableHoverBackground()
+                .background(StructureStyle.viewerSurface());
         panel.child(new Widget<>().size(width, 38)
                 .background((context, x, y, w, h, theme) -> header(MoleculeItems.displayName(definition), "", x, y, w,
-                        (onReturn == null ? 108 : 156) + windowActionWidth)));
-        panel.child(ExaminerPresentation.controls(false, StructureStyle.MUTED()).pos(width - 44 - windowActionWidth, 9));
+                        grid.headerInset(4, onReturn == null ? 0 : 3))));
+        panel.child(ExaminerPresentation.controls(false, StructureStyle.MUTED())
+                .pos(grid.helpX(4, onReturn == null ? 0 : 3), ViewerLayout.MARGIN));
         panel.child(view.pos(10, 40).size(viewWidth, viewHeight));
         panel.child(new CrystalDetails(definition, cell, view).pos(width - sideWidth - 10, 40).size(sideWidth,
                 height - 50));
@@ -153,13 +155,15 @@ public final class CrystalExaminer {
         panel.child(button(() -> I18n.format("avogadro.crystal.atoms"), () -> {
             returnToParent[0] = false;
             MoleculeExaminer.openAtoms(definition, () -> open(definition, onReturn));
-        }).pos(width - 100 - windowActionWidth, 8).size(50, 20));
+        }).pos(grid.actionX(4), ViewerLayout.MARGIN).size(4 * ViewerLayout.CONTROL, ViewerLayout.CONTROL));
         if (onReturn != null) {
             panel.child(button(() -> I18n.format("avogadro.examiner.back"), () -> ViewerWindows.close(screen))
-                    .pos(width - 148 - windowActionWidth, 8).size(42, 20));
+                    .pos(grid.secondaryActionX(4, 3), ViewerLayout.MARGIN)
+                    .size(3 * ViewerLayout.CONTROL, ViewerLayout.CONTROL));
         }
-        panel.child(closeButton(() -> ViewerWindows.close(screen)).pos(width - 24, 8));
-        ViewerWindows.addButton(panel, () -> open(definition), width - 46, 9);
+        if (grid.closeButton())
+            panel.child(closeButton(() -> ViewerWindows.close(screen)).pos(grid.closeX(), ViewerLayout.MARGIN));
+        ViewerWindows.addButton(panel, () -> open(definition), grid.windowX(), ViewerLayout.MARGIN);
         return screen;
     }
 

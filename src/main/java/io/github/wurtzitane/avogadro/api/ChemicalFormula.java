@@ -71,24 +71,35 @@ public final class ChemicalFormula {
                     end++;
                 }
 
-                char previous = i == 0 ? 0 : formula.charAt(i - 1);
-                boolean isotope = previous == '[' && end < formula.length()
-                        && Character.isUpperCase(formula.charAt(end));
-                boolean charge = end + 1 == formula.length()
-                        && (formula.charAt(end) == '+' || formula.charAt(end) == '-')
-                        && (previous == ']' || previous == '}' || formula.substring(0, i).matches("[A-Z][a-z]?"));
+                String before = formula.substring(0, i).replaceAll("§.", "");
+                String after = formula.substring(end).replaceAll("§.", "");
+                char previous = before.isEmpty() ? 0 : before.charAt(before.length() - 1);
+                boolean isotope = previous == '[' && !after.isEmpty() && Character.isUpperCase(after.charAt(0));
+                boolean charge = after.equals("+") || after.equals("-");
+                charge = charge && (previous == ']' || previous == '}' || before.matches("[A-Z][a-z]?"));
                 boolean count = Character.isLetter(previous) || previous == ')' || previous == ']' || previous == '}';
 
-                for (int digit = i; digit < end; digit++) {
-                    char value = formula.charAt(digit);
-                    out.append(isotope || charge ? SUPER.charAt(value - '0') : count ? SUB.charAt(value - '0') : value);
+                String scriptDigits = null;
+                if (isotope || charge) {
+                    scriptDigits = SUPER;
+                } else if (count) {
+                    scriptDigits = SUB;
+                }
+
+                if (scriptDigits == null) {
+                    out.append(formula, i, end);
+                } else {
+                    for (int digit = i; digit < end; digit++) {
+                        int digitValue = formula.charAt(digit) - '0';
+                        out.append(scriptDigits.charAt(digitValue));
+                    }
                 }
                 i = end;
                 continue;
             }
 
             // Handle trailing charges at the end of the string
-            if ((c == '+' || c == '-') && i == formula.length() - 1) {
+            if ((c == '+' || c == '-') && formula.substring(i + 1).replaceAll("§.", "").isEmpty()) {
                 out.append(c == '+' ? '⁺' : '⁻');
             } else {
                 out.append(c);

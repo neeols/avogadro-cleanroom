@@ -13,9 +13,7 @@
   "elements": {
     "H": {
       "reference_mass_number": 1,
-      "electron_shells": [
-        1
-      ],
+      "electron_shells": [1],
       "isotopes": [
         {
           "mass_number": 1,
@@ -70,9 +68,7 @@
     },
     "He": {
       "reference_mass_number": 4,
-      "electron_shells": [
-        2
-      ],
+      "electron_shells": [2],
       "isotopes": [
         {
           "mass_number": 3,
@@ -134,10 +130,7 @@
     },
     "Li": {
       "reference_mass_number": 7,
-      "electron_shells": [
-        2,
-        1
-      ],
+      "electron_shells": [2, 1],
       "isotopes": [
         {
           "mass_number": 4,
@@ -213,10 +206,7 @@
     },
     "Be": {
       "reference_mass_number": 9,
-      "electron_shells": [
-        2,
-        2
-      ],
+      "electron_shells": [2, 2],
       "isotopes": [
         {
           "mass_number": 6,
@@ -299,10 +289,7 @@
     },
     "B": {
       "reference_mass_number": 11,
-      "electron_shells": [
-        2,
-        3
-      ],
+      "electron_shells": [2, 3],
       "isotopes": [
         {
           "mass_number": 7,
@@ -413,10 +400,7 @@
     },
     "C": {
       "reference_mass_number": 12,
-      "electron_shells": [
-        2,
-        4
-      ],
+      "electron_shells": [2, 4],
       "isotopes": [
         {
           "mass_number": 8,
@@ -520,10 +504,7 @@
     },
     "N": {
       "reference_mass_number": 14,
-      "electron_shells": [
-        2,
-        5
-      ],
+      "electron_shells": [2, 5],
       "isotopes": [
         {
           "mass_number": 10,
@@ -627,10 +608,7 @@
     },
     "O": {
       "reference_mass_number": 16,
-      "electron_shells": [
-        2,
-        6
-      ],
+      "electron_shells": [2, 6],
       "isotopes": [
         {
           "mass_number": 11,
@@ -748,10 +726,7 @@
     },
     "F": {
       "reference_mass_number": 19,
-      "electron_shells": [
-        2,
-        7
-      ],
+      "electron_shells": [2, 7],
       "isotopes": [
         {
           "mass_number": 14,
@@ -876,10 +851,7 @@
     },
     "Ne": {
       "reference_mass_number": 20,
-      "electron_shells": [
-        2,
-        8
-      ],
+      "electron_shells": [2, 8],
       "isotopes": [
         {
           "mass_number": 15,
@@ -1018,11 +990,7 @@
     },
     "Na": {
       "reference_mass_number": 23,
-      "electron_shells": [
-        2,
-        8,
-        1
-      ],
+      "electron_shells": [2, 8, 1],
       "isotopes": [
         {
           "mass_number": 17,
@@ -1175,11 +1143,7 @@
     },
     "Mg": {
       "reference_mass_number": 24,
-      "electron_shells": [
-        2,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 2],
       "isotopes": [
         {
           "mass_number": 19,
@@ -1332,11 +1296,7 @@
     },
     "Al": {
       "reference_mass_number": 27,
-      "electron_shells": [
-        2,
-        8,
-        3
-      ],
+      "electron_shells": [2, 8, 3],
       "isotopes": [
         {
           "mass_number": 22,
@@ -1496,11 +1456,7 @@
     },
     "Si": {
       "reference_mass_number": 28,
-      "electron_shells": [
-        2,
-        8,
-        4
-      ],
+      "electron_shells": [2, 8, 4],
       "isotopes": [
         {
           "mass_number": 22,
@@ -1667,11 +1623,7 @@
     },
     "P": {
       "reference_mass_number": 31,
-      "electron_shells": [
-        2,
-        8,
-        5
-      ],
+      "electron_shells": [2, 8, 5],
       "isotopes": [
         {
           "mass_number": 26,
@@ -1831,11 +1783,7 @@
     },
     "S": {
       "reference_mass_number": 32,
-      "electron_shells": [
-        2,
-        8,
-        6
-      ],
+      "electron_shells": [2, 8, 6],
       "isotopes": [
         {
           "mass_number": 27,
@@ -2002,11 +1950,7 @@
     },
     "Cl": {
       "reference_mass_number": 35,
-      "electron_shells": [
-        2,
-        8,
-        7
-      ],
+      "electron_shells": [2, 8, 7],
       "isotopes": [
         {
           "mass_number": 28,
@@ -2187,11 +2131,7 @@
     },
     "Ar": {
       "reference_mass_number": 40,
-      "electron_shells": [
-        2,
-        8,
-        8
-      ],
+      "electron_shells": [2, 8, 8],
       "isotopes": [
         {
           "mass_number": 29,
@@ -2379,12 +2319,7 @@
     },
     "K": {
       "reference_mass_number": 39,
-      "electron_shells": [
-        2,
-        8,
-        8,
-        1
-      ],
+      "electron_shells": [2, 8, 8, 1],
       "isotopes": [
         {
           "mass_number": 31,
@@ -2572,12 +2507,7 @@
     },
     "Ca": {
       "reference_mass_number": 40,
-      "electron_shells": [
-        2,
-        8,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 8, 2],
       "isotopes": [
         {
           "mass_number": 35,
@@ -2765,12 +2695,7 @@
     },
     "Sc": {
       "reference_mass_number": 45,
-      "electron_shells": [
-        2,
-        8,
-        9,
-        2
-      ],
+      "electron_shells": [2, 8, 9, 2],
       "isotopes": [
         {
           "mass_number": 39,
@@ -2944,12 +2869,7 @@
     },
     "Ti": {
       "reference_mass_number": 48,
-      "electron_shells": [
-        2,
-        8,
-        10,
-        2
-      ],
+      "electron_shells": [2, 8, 10, 2],
       "isotopes": [
         {
           "mass_number": 39,
@@ -3137,12 +3057,7 @@
     },
     "V": {
       "reference_mass_number": 51,
-      "electron_shells": [
-        2,
-        8,
-        11,
-        2
-      ],
+      "electron_shells": [2, 8, 11, 2],
       "isotopes": [
         {
           "mass_number": 43,
@@ -3323,12 +3238,7 @@
     },
     "Cr": {
       "reference_mass_number": 52,
-      "electron_shells": [
-        2,
-        8,
-        13,
-        1
-      ],
+      "electron_shells": [2, 8, 13, 1],
       "isotopes": [
         {
           "mass_number": 42,
@@ -3537,12 +3447,7 @@
     },
     "Mn": {
       "reference_mass_number": 55,
-      "electron_shells": [
-        2,
-        8,
-        13,
-        2
-      ],
+      "electron_shells": [2, 8, 13, 2],
       "isotopes": [
         {
           "mass_number": 46,
@@ -3744,12 +3649,7 @@
     },
     "Fe": {
       "reference_mass_number": 56,
-      "electron_shells": [
-        2,
-        8,
-        14,
-        2
-      ],
+      "electron_shells": [2, 8, 14, 2],
       "isotopes": [
         {
           "mass_number": 45,
@@ -3979,12 +3879,7 @@
     },
     "Co": {
       "reference_mass_number": 59,
-      "electron_shells": [
-        2,
-        8,
-        15,
-        2
-      ],
+      "electron_shells": [2, 8, 15, 2],
       "isotopes": [
         {
           "mass_number": 50,
@@ -4193,12 +4088,7 @@
     },
     "Ni": {
       "reference_mass_number": 58,
-      "electron_shells": [
-        2,
-        8,
-        16,
-        2
-      ],
+      "electron_shells": [2, 8, 16, 2],
       "isotopes": [
         {
           "mass_number": 48,
@@ -4449,12 +4339,7 @@
     },
     "Cu": {
       "reference_mass_number": 63,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        1
-      ],
+      "electron_shells": [2, 8, 18, 1],
       "isotopes": [
         {
           "mass_number": 55,
@@ -4663,12 +4548,7 @@
     },
     "Zn": {
       "reference_mass_number": 64,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 2],
       "isotopes": [
         {
           "mass_number": 54,
@@ -4898,12 +4778,7 @@
     },
     "Ga": {
       "reference_mass_number": 69,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        3
-      ],
+      "electron_shells": [2, 8, 18, 3],
       "isotopes": [
         {
           "mass_number": 60,
@@ -5105,12 +4980,7 @@
     },
     "Ge": {
       "reference_mass_number": 74,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        4
-      ],
+      "electron_shells": [2, 8, 18, 4],
       "isotopes": [
         {
           "mass_number": 59,
@@ -5340,12 +5210,7 @@
     },
     "As": {
       "reference_mass_number": 75,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        5
-      ],
+      "electron_shells": [2, 8, 18, 5],
       "isotopes": [
         {
           "mass_number": 64,
@@ -5554,12 +5419,7 @@
     },
     "Se": {
       "reference_mass_number": 80,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        6
-      ],
+      "electron_shells": [2, 8, 18, 6],
       "isotopes": [
         {
           "mass_number": 63,
@@ -5796,12 +5656,7 @@
     },
     "Br": {
       "reference_mass_number": 79,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        7
-      ],
+      "electron_shells": [2, 8, 18, 7],
       "isotopes": [
         {
           "mass_number": 68,
@@ -6024,12 +5879,7 @@
     },
     "Kr": {
       "reference_mass_number": 84,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        8
-      ],
+      "electron_shells": [2, 8, 18, 8],
       "isotopes": [
         {
           "mass_number": 67,
@@ -6280,13 +6130,7 @@
     },
     "Rb": {
       "reference_mass_number": 85,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        8,
-        1
-      ],
+      "electron_shells": [2, 8, 18, 8, 1],
       "isotopes": [
         {
           "mass_number": 72,
@@ -6523,13 +6367,7 @@
     },
     "Sr": {
       "reference_mass_number": 88,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 8, 2],
       "isotopes": [
         {
           "mass_number": 73,
@@ -6780,13 +6618,7 @@
     },
     "Y": {
       "reference_mass_number": 89,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        9,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 9, 2],
       "isotopes": [
         {
           "mass_number": 76,
@@ -7030,13 +6862,7 @@
     },
     "Zr": {
       "reference_mass_number": 90,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        10,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 10, 2],
       "isotopes": [
         {
           "mass_number": 77,
@@ -7301,13 +7127,7 @@
     },
     "Nb": {
       "reference_mass_number": 93,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        12,
-        1
-      ],
+      "electron_shells": [2, 8, 18, 12, 1],
       "isotopes": [
         {
           "mass_number": 82,
@@ -7558,13 +7378,7 @@
     },
     "Mo": {
       "reference_mass_number": 98,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        13,
-        1
-      ],
+      "electron_shells": [2, 8, 18, 13, 1],
       "isotopes": [
         {
           "mass_number": 81,
@@ -7843,13 +7657,7 @@
     },
     "Tc": {
       "reference_mass_number": 97,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        13,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 13, 2],
       "isotopes": [
         {
           "mass_number": 86,
@@ -8114,13 +7922,7 @@
     },
     "Ru": {
       "reference_mass_number": 102,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        15,
-        1
-      ],
+      "electron_shells": [2, 8, 18, 15, 1],
       "isotopes": [
         {
           "mass_number": 85,
@@ -8413,13 +8215,7 @@
     },
     "Rh": {
       "reference_mass_number": 103,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        16,
-        1
-      ],
+      "electron_shells": [2, 8, 18, 16, 1],
       "isotopes": [
         {
           "mass_number": 90,
@@ -8698,12 +8494,7 @@
     },
     "Pd": {
       "reference_mass_number": 106,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        18
-      ],
+      "electron_shells": [2, 8, 18, 18],
       "isotopes": [
         {
           "mass_number": 90,
@@ -9003,13 +8794,7 @@
     },
     "Ag": {
       "reference_mass_number": 107,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        18,
-        1
-      ],
+      "electron_shells": [2, 8, 18, 18, 1],
       "isotopes": [
         {
           "mass_number": 92,
@@ -9302,13 +9087,7 @@
     },
     "Cd": {
       "reference_mass_number": 114,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        18,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 18, 2],
       "isotopes": [
         {
           "mass_number": 94,
@@ -9601,13 +9380,7 @@
     },
     "In": {
       "reference_mass_number": 115,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        18,
-        3
-      ],
+      "electron_shells": [2, 8, 18, 18, 3],
       "isotopes": [
         {
           "mass_number": 96,
@@ -9907,13 +9680,7 @@
     },
     "Sn": {
       "reference_mass_number": 120,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        18,
-        4
-      ],
+      "electron_shells": [2, 8, 18, 18, 4],
       "isotopes": [
         {
           "mass_number": 99,
@@ -10213,13 +9980,7 @@
     },
     "Sb": {
       "reference_mass_number": 121,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        18,
-        5
-      ],
+      "electron_shells": [2, 8, 18, 18, 5],
       "isotopes": [
         {
           "mass_number": 103,
@@ -10505,13 +10266,7 @@
     },
     "Te": {
       "reference_mass_number": 130,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        18,
-        6
-      ],
+      "electron_shells": [2, 8, 18, 18, 6],
       "isotopes": [
         {
           "mass_number": 104,
@@ -10811,13 +10566,7 @@
     },
     "I": {
       "reference_mass_number": 127,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        18,
-        7
-      ],
+      "electron_shells": [2, 8, 18, 18, 7],
       "isotopes": [
         {
           "mass_number": 108,
@@ -11103,13 +10852,7 @@
     },
     "Xe": {
       "reference_mass_number": 132,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        18,
-        8
-      ],
+      "electron_shells": [2, 8, 18, 18, 8],
       "isotopes": [
         {
           "mass_number": 108,
@@ -11416,14 +11159,7 @@
     },
     "Cs": {
       "reference_mass_number": 133,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        18,
-        8,
-        1
-      ],
+      "electron_shells": [2, 8, 18, 18, 8, 1],
       "isotopes": [
         {
           "mass_number": 112,
@@ -11716,14 +11452,7 @@
     },
     "Ba": {
       "reference_mass_number": 138,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        18,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 18, 8, 2],
       "isotopes": [
         {
           "mass_number": 114,
@@ -12016,14 +11745,7 @@
     },
     "La": {
       "reference_mass_number": 139,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        18,
-        9,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 18, 9, 2],
       "isotopes": [
         {
           "mass_number": 117,
@@ -12302,14 +12024,7 @@
     },
     "Ce": {
       "reference_mass_number": 140,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        19,
-        9,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 19, 9, 2],
       "isotopes": [
         {
           "mass_number": 121,
@@ -12581,14 +12296,7 @@
     },
     "Pr": {
       "reference_mass_number": 141,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        21,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 21, 8, 2],
       "isotopes": [
         {
           "mass_number": 121,
@@ -12867,14 +12575,7 @@
     },
     "Nd": {
       "reference_mass_number": 142,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        22,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 22, 8, 2],
       "isotopes": [
         {
           "mass_number": 125,
@@ -13153,14 +12854,7 @@
     },
     "Pm": {
       "reference_mass_number": 145,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        23,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 23, 8, 2],
       "isotopes": [
         {
           "mass_number": 128,
@@ -13432,14 +13126,7 @@
     },
     "Sm": {
       "reference_mass_number": 152,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        24,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 24, 8, 2],
       "isotopes": [
         {
           "mass_number": 129,
@@ -13725,14 +13412,7 @@
     },
     "Eu": {
       "reference_mass_number": 153,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        25,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 25, 8, 2],
       "isotopes": [
         {
           "mass_number": 130,
@@ -14004,14 +13684,7 @@
     },
     "Gd": {
       "reference_mass_number": 158,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        25,
-        9,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 25, 9, 2],
       "isotopes": [
         {
           "mass_number": 135,
@@ -14283,14 +13956,7 @@
     },
     "Tb": {
       "reference_mass_number": 159,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        27,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 27, 8, 2],
       "isotopes": [
         {
           "mass_number": 135,
@@ -14562,14 +14228,7 @@
     },
     "Dy": {
       "reference_mass_number": 164,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        28,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 28, 8, 2],
       "isotopes": [
         {
           "mass_number": 139,
@@ -14841,14 +14500,7 @@
     },
     "Ho": {
       "reference_mass_number": 165,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        29,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 29, 8, 2],
       "isotopes": [
         {
           "mass_number": 140,
@@ -15127,14 +14779,7 @@
     },
     "Er": {
       "reference_mass_number": 166,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        30,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 30, 8, 2],
       "isotopes": [
         {
           "mass_number": 143,
@@ -15406,14 +15051,7 @@
     },
     "Tm": {
       "reference_mass_number": 169,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        31,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 31, 8, 2],
       "isotopes": [
         {
           "mass_number": 144,
@@ -15685,14 +15323,7 @@
     },
     "Yb": {
       "reference_mass_number": 174,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 8, 2],
       "isotopes": [
         {
           "mass_number": 149,
@@ -15957,14 +15588,7 @@
     },
     "Lu": {
       "reference_mass_number": 175,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        9,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 9, 2],
       "isotopes": [
         {
           "mass_number": 150,
@@ -16243,14 +15867,7 @@
     },
     "Hf": {
       "reference_mass_number": 180,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        10,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 10, 2],
       "isotopes": [
         {
           "mass_number": 153,
@@ -16522,14 +16139,7 @@
     },
     "Ta": {
       "reference_mass_number": 181,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        11,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 11, 2],
       "isotopes": [
         {
           "mass_number": 155,
@@ -16815,14 +16425,7 @@
     },
     "W": {
       "reference_mass_number": 184,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        12,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 12, 2],
       "isotopes": [
         {
           "mass_number": 157,
@@ -17115,14 +16718,7 @@
     },
     "Re": {
       "reference_mass_number": 187,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        13,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 13, 2],
       "isotopes": [
         {
           "mass_number": 159,
@@ -17415,14 +17011,7 @@
     },
     "Os": {
       "reference_mass_number": 192,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        14,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 14, 2],
       "isotopes": [
         {
           "mass_number": 161,
@@ -17729,14 +17318,7 @@
     },
     "Ir": {
       "reference_mass_number": 193,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        15,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 15, 2],
       "isotopes": [
         {
           "mass_number": 166,
@@ -18022,14 +17604,7 @@
     },
     "Pt": {
       "reference_mass_number": 195,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        17,
-        1
-      ],
+      "electron_shells": [2, 8, 18, 32, 17, 1],
       "isotopes": [
         {
           "mass_number": 165,
@@ -18343,14 +17918,7 @@
     },
     "Au": {
       "reference_mass_number": 197,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        18,
-        1
-      ],
+      "electron_shells": [2, 8, 18, 32, 18, 1],
       "isotopes": [
         {
           "mass_number": 170,
@@ -18643,14 +18211,7 @@
     },
     "Hg": {
       "reference_mass_number": 202,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        18,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 18, 2],
       "isotopes": [
         {
           "mass_number": 170,
@@ -18985,14 +18546,7 @@
     },
     "Tl": {
       "reference_mass_number": 205,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        18,
-        3
-      ],
+      "electron_shells": [2, 8, 18, 32, 18, 3],
       "isotopes": [
         {
           "mass_number": 176,
@@ -19292,14 +18846,7 @@
     },
     "Pb": {
       "reference_mass_number": 208,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        18,
-        4
-      ],
+      "electron_shells": [2, 8, 18, 32, 18, 4],
       "isotopes": [
         {
           "mass_number": 178,
@@ -19606,14 +19153,7 @@
     },
     "Bi": {
       "reference_mass_number": 209,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        18,
-        5
-      ],
+      "electron_shells": [2, 8, 18, 32, 18, 5],
       "isotopes": [
         {
           "mass_number": 184,
@@ -19906,14 +19446,7 @@
     },
     "Po": {
       "reference_mass_number": 209,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        18,
-        6
-      ],
+      "electron_shells": [2, 8, 18, 32, 18, 6],
       "isotopes": [
         {
           "mass_number": 186,
@@ -20213,14 +19746,7 @@
     },
     "At": {
       "reference_mass_number": 210,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        18,
-        7
-      ],
+      "electron_shells": [2, 8, 18, 32, 18, 7],
       "isotopes": [
         {
           "mass_number": 191,
@@ -20499,14 +20025,7 @@
     },
     "Rn": {
       "reference_mass_number": 222,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        18,
-        8
-      ],
+      "electron_shells": [2, 8, 18, 32, 18, 8],
       "isotopes": [
         {
           "mass_number": 193,
@@ -20785,15 +20304,7 @@
     },
     "Fr": {
       "reference_mass_number": 223,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        18,
-        8,
-        1
-      ],
+      "electron_shells": [2, 8, 18, 32, 18, 8, 1],
       "isotopes": [
         {
           "mass_number": 197,
@@ -21058,15 +20569,7 @@
     },
     "Ra": {
       "reference_mass_number": 226,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        18,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 18, 8, 2],
       "isotopes": [
         {
           "mass_number": 201,
@@ -21310,15 +20813,7 @@
     },
     "Ac": {
       "reference_mass_number": 227,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        18,
-        9,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 18, 9, 2],
       "isotopes": [
         {
           "mass_number": 205,
@@ -21548,15 +21043,7 @@
     },
     "Th": {
       "reference_mass_number": 232,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        18,
-        10,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 18, 10, 2],
       "isotopes": [
         {
           "mass_number": 208,
@@ -21772,15 +21259,7 @@
     },
     "Pa": {
       "reference_mass_number": 231,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        20,
-        9,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 20, 9, 2],
       "isotopes": [
         {
           "mass_number": 211,
@@ -21989,15 +21468,7 @@
     },
     "U": {
       "reference_mass_number": 238,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        21,
-        9,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 21, 9, 2],
       "isotopes": [
         {
           "mass_number": 215,
@@ -22185,15 +21656,7 @@
     },
     "Np": {
       "reference_mass_number": 237,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        22,
-        9,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 22, 9, 2],
       "isotopes": [
         {
           "mass_number": 219,
@@ -22374,15 +21837,7 @@
     },
     "Pu": {
       "reference_mass_number": 244,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        24,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 24, 8, 2],
       "isotopes": [
         {
           "mass_number": 228,
@@ -22528,15 +21983,7 @@
     },
     "Am": {
       "reference_mass_number": 243,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        25,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 25, 8, 2],
       "isotopes": [
         {
           "mass_number": 223,
@@ -22675,15 +22122,7 @@
     },
     "Cm": {
       "reference_mass_number": 247,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        25,
-        9,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 25, 9, 2],
       "isotopes": [
         {
           "mass_number": 233,
@@ -22822,15 +22261,7 @@
     },
     "Bk": {
       "reference_mass_number": 247,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        27,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 27, 8, 2],
       "isotopes": [
         {
           "mass_number": 233,
@@ -22969,15 +22400,7 @@
     },
     "Cf": {
       "reference_mass_number": 251,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        28,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 28, 8, 2],
       "isotopes": [
         {
           "mass_number": 237,
@@ -23123,15 +22546,7 @@
     },
     "Es": {
       "reference_mass_number": 252,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        29,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 29, 8, 2],
       "isotopes": [
         {
           "mass_number": 240,
@@ -23263,15 +22678,7 @@
     },
     "Fm": {
       "reference_mass_number": 257,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        30,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 30, 8, 2],
       "isotopes": [
         {
           "mass_number": 241,
@@ -23410,15 +22817,7 @@
     },
     "Md": {
       "reference_mass_number": 258,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        31,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 31, 8, 2],
       "isotopes": [
         {
           "mass_number": 244,
@@ -23543,15 +22942,7 @@
     },
     "No": {
       "reference_mass_number": 259,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        8,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 8, 2],
       "isotopes": [
         {
           "mass_number": 248,
@@ -23655,15 +23046,7 @@
     },
     "Lr": {
       "reference_mass_number": 266,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        8,
-        3
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 8, 3],
       "isotopes": [
         {
           "mass_number": 252,
@@ -23753,15 +23136,7 @@
     },
     "Rf": {
       "reference_mass_number": 267,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        10,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 10, 2],
       "isotopes": [
         {
           "mass_number": 253,
@@ -23858,15 +23233,7 @@
     },
     "Db": {
       "reference_mass_number": 268,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        11,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 11, 2],
       "isotopes": [
         {
           "mass_number": 255,
@@ -23963,15 +23330,7 @@
     },
     "Sg": {
       "reference_mass_number": 269,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        12,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 12, 2],
       "isotopes": [
         {
           "mass_number": 258,
@@ -24061,15 +23420,7 @@
     },
     "Bh": {
       "reference_mass_number": 270,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        13,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 13, 2],
       "isotopes": [
         {
           "mass_number": 260,
@@ -24159,15 +23510,7 @@
     },
     "Hs": {
       "reference_mass_number": 269,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        14,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 14, 2],
       "isotopes": [
         {
           "mass_number": 263,
@@ -24264,15 +23607,7 @@
     },
     "Mt": {
       "reference_mass_number": 277,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        15,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 15, 2],
       "isotopes": [
         {
           "mass_number": 266,
@@ -24341,15 +23676,7 @@
     },
     "Ds": {
       "reference_mass_number": 281,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        16,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 16, 2],
       "isotopes": [
         {
           "mass_number": 267,
@@ -24425,15 +23752,7 @@
     },
     "Rg": {
       "reference_mass_number": 282,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        17,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 17, 2],
       "isotopes": [
         {
           "mass_number": 272,
@@ -24495,15 +23814,7 @@
     },
     "Cn": {
       "reference_mass_number": 285,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        18,
-        2
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 18, 2],
       "isotopes": [
         {
           "mass_number": 277,
@@ -24558,15 +23869,7 @@
     },
     "Nh": {
       "reference_mass_number": 286,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        18,
-        3
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 18, 3],
       "isotopes": [
         {
           "mass_number": 278,
@@ -24621,15 +23924,7 @@
     },
     "Fl": {
       "reference_mass_number": 290,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        18,
-        4
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 18, 4],
       "isotopes": [
         {
           "mass_number": 284,
@@ -24684,15 +23979,7 @@
     },
     "Mc": {
       "reference_mass_number": 290,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        18,
-        5
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 18, 5],
       "isotopes": [
         {
           "mass_number": 287,
@@ -24726,15 +24013,7 @@
     },
     "Lv": {
       "reference_mass_number": 293,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        18,
-        6
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 18, 6],
       "isotopes": [
         {
           "mass_number": 290,
@@ -24768,15 +24047,7 @@
     },
     "Ts": {
       "reference_mass_number": 294,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        18,
-        7
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 18, 7],
       "isotopes": [
         {
           "mass_number": 293,
@@ -24796,15 +24067,7 @@
     },
     "Og": {
       "reference_mass_number": 294,
-      "electron_shells": [
-        2,
-        8,
-        18,
-        32,
-        32,
-        18,
-        8
-      ],
+      "electron_shells": [2, 8, 18, 32, 32, 18, 8],
       "isotopes": [
         {
           "mass_number": 293,

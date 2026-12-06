@@ -150,7 +150,7 @@ final class PixelFontBackend {
     }
 
     /**
-     * Record representing a text decoration line run (underline or strikethrough).
+     * An underline or strikethrough segment spanning a run of text.
      *
      * @param left left x coordinate
      * @param right right x coordinate

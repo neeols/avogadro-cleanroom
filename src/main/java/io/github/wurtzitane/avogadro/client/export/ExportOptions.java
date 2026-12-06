@@ -494,7 +494,10 @@ public record ExportOptions(Format format, int width, int height, int fps, doubl
             if (index + 1 == tokens.size() || tokens.get(index + 1).startsWith("--")) {
                 throw invalid(flag + " requires a value.");
             }
-            if (result.putIfAbsent(name, tokens.get(index + 1)) != null) {
+            if (result.putIfAbsent(name,
+                    tokens.get(index + 1).startsWith("\0")
+                            ? tokens.get(index + 1).substring(1)
+                            : tokens.get(index + 1)) != null) {
                 throw invalid(flag + " was supplied twice.");
             }
         }
@@ -526,7 +529,7 @@ public record ExportOptions(Format format, int width, int height, int fps, doubl
                 if (quoted.indexOf("\"") >= 0) {
                     throw invalid("Option values cannot contain embedded quotes.");
                 }
-                result.add(quoted.toString());
+                result.add("\0" + quoted);
                 quoted = null;
             }
         }

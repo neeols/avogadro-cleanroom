@@ -254,10 +254,12 @@ public final class ExportMetrics {
             if (count == 0) {
                 return 0;
             }
-            long wanted = (long) Math.ceil(count * fraction), seen = 0;
-            for (int i = 0; i < histogram.length; i++) {
-                if ((seen += histogram[i]) >= wanted) {
-                    return i == 0 ? 0 : i >= 63 ? Long.MAX_VALUE : (1L << i) - 1;
+            long targetRank = (long) Math.ceil(count * fraction);
+            long cumulativeCount = 0;
+            for (int bucket = 0; bucket < histogram.length; bucket++) {
+                cumulativeCount += histogram[bucket];
+                if (cumulativeCount >= targetRank) {
+                    return bucket >= 63 ? Long.MAX_VALUE : (1L << bucket) - 1;
                 }
             }
             return max;

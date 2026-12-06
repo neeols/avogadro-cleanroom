@@ -19,7 +19,9 @@ import mezz.jei.api.recipe.IRecipeCategory;
 @Pseudo
 @Mixin(targets = "mezz.jei.gui.recipes.RecipeLayout", remap = false)
 public abstract class HeiCardThemeMixin {
-    @Shadow @Final private IRecipeCategory<?> recipeCategory;
+    @Shadow
+    @Final
+    private IRecipeCategory<?> recipeCategory;
 
     @WrapMethod(method = "drawOverlays")
     private void avogadro$card(Minecraft minecraft, int mouseX, int mouseY, Operation<Void> original) {

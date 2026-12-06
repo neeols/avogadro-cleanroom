@@ -55,8 +55,13 @@ public record AtomExportOptions(MoleculeDef definition, int atom, boolean detail
         boolean details = Boolean.parseBoolean(detail);
         flags.remove("atom");
         flags.remove("details");
-        flags.putIfAbsent("width", Integer.toString(details ? Config.ATOM_WIDTH.get() : Config.ATOM_HEIGHT.get()));
-        flags.putIfAbsent("height", Config.ATOM_HEIGHT.get().toString());
+        int defaultWidth = Config.ATOM_WIDTH.get(), defaultHeight = Config.ATOM_HEIGHT.get();
+        if ((long) defaultWidth * defaultHeight > 8_388_608L)
+            defaultHeight = 8_388_608 / defaultWidth;
+        flags.putIfAbsent("width", Integer.toString(defaultWidth));
+        flags.putIfAbsent("height", Integer.toString(defaultHeight));
+        if (!flags.containsKey("width") || !flags.containsKey("height"))
+            throw new IllegalArgumentException("Missing canvas dimensions");
         flags.putIfAbsent("background", "#F4F1E9");
         int defaultFps = Config.ATOM_FPS.get();
         if (!"mp4".equalsIgnoreCase(flags.get("format"))) {
@@ -67,7 +72,7 @@ public record AtomExportOptions(MoleculeDef definition, int atom, boolean detail
         List<String> normal = new ArrayList<>();
         flags.forEach((key, value) -> {
             normal.add("--" + key);
-            normal.add(value.contains(" ") ? '"' + value + '"' : value);
+            normal.add((value.contains(" ") || value.startsWith("--")) ? '"' + value + '"' : value);
         });
         ExportOptions media = ExportOptions.parse(normal.toArray(String[]::new), 1);
         if (details && media.background() == null) {

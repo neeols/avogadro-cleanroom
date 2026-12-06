@@ -105,7 +105,7 @@ public final class MoleculeSpec {
             }
             if (checked.has("atom_configurations")) {
                 checked.getAsJsonObject("atom_configurations").entrySet().forEach(entry -> {
-                    if (Integer.parseInt(entry.getKey()) < 0) {
+                    if (!entry.getKey().matches("0|[1-9][0-9]*") || Integer.parseInt(entry.getKey()) < 0) {
                         throw new IllegalArgumentException("Negative atomic index");
                     }
                     AtomicConfiguration.fromJson(entry.getValue().getAsJsonObject());
@@ -113,6 +113,42 @@ public final class MoleculeSpec {
                 checked.remove("atom_configurations");
             }
             checked.remove("materialize");
+            if (checked.has("constraints"))
+                StructureConstraints.fromJson(checked.getAsJsonArray("constraints"));
+            if (checked.has("atom_isotopes")) {
+                for (var entry : checked.getAsJsonObject("atom_isotopes").entrySet()) {
+                    if (!entry.getKey().matches("0|[1-9][0-9]*"))
+                        throw new IllegalArgumentException("Invalid isotope index");
+                    if (!entry.getValue().isJsonPrimitive() || !entry.getValue().getAsJsonPrimitive().isNumber())
+                        throw new IllegalArgumentException("Isotope masses must be numbers");
+                    int mass = entry.getValue().getAsBigDecimal().intValueExact();
+                    if (mass < 1 || mass > 10000)
+                        throw new IllegalArgumentException("Isotope mass outside bounds");
+                }
+                checked.remove("atom_isotopes");
+            }
+            if (checked.has("stereochemistry")) {
+                for (var entry : checked.getAsJsonObject("stereochemistry").entrySet()) {
+                    if (!entry.getKey().matches("0|[1-9][0-9]*"))
+                        throw new IllegalArgumentException("Invalid stereo index");
+                    io.github.wurtzitane.avogadro.molecule.StereoConfiguration.valueOf(entry.getValue().getAsString());
+                }
+                checked.remove("stereochemistry");
+            }
+            checked.remove("constraints");
+            if (checked.has("atom_annotations")) {
+                for (var entry : checked.getAsJsonObject("atom_annotations").entrySet()) {
+                    if (!entry.getKey().matches("0|[1-9][0-9]*"))
+                        throw new IllegalArgumentException("Invalid annotation index");
+                    Integer.parseInt(entry.getKey());
+                    for (String field : entry.getValue().getAsJsonObject().keySet())
+                        if (!java.util.Set.of("label", "radical_electrons").contains(field))
+                            throw new IllegalArgumentException("Unknown annotation field: " + field);
+                    io.github.wurtzitane.avogadro.molecule.AtomAnnotation.fromJson(entry.getValue().getAsJsonObject(),
+                            entry.getValue().getAsJsonObject().has("label") ? "*" : "C");
+                }
+            }
+            checked.remove("atom_annotations");
             ResourceLocation source = MoleculeLoader.identifier(object.get("copy").getAsString());
             if (source.equals(id)) {
                 throw new IllegalArgumentException("A molecule cannot copy itself: " + id);

@@ -11,7 +11,7 @@ public final class NuclearGeometry {
     private NuclearGeometry() {}
 
     /**
-     * Record representing an individual nucleon particle position and type.
+     * The position and proton/neutron type of one particle in the nucleus.
      *
      * @param x x coordinate position
      * @param y y coordinate position
@@ -48,6 +48,12 @@ public final class NuclearGeometry {
      * @return packing details containing positioned nucleons and sizing
      */
     static Packing packing(AtomicConfiguration configuration) {
+        return UiPreviewCache.get(new UiPreviewCache.Key("nucleus", configuration, null),
+                () -> buildPacking(configuration), value -> 256L + 48L * value.nucleons().size());
+    }
+
+    /** Immutable lattice preparation shared by independently owned inspector renderers. */
+    private static Packing buildPacking(AtomicConfiguration configuration) {
         int count = configuration.massNumber();
         List<Nucleon> result = new ArrayList<>(count);
         // Closest-packed lattice sites fill a ball. A golden-angle spiral correlates latitude
@@ -56,6 +62,7 @@ public final class NuclearGeometry {
             int radius() {
                 return x * x + y * y + z * z;
             }
+
             long order() {
                 long h = x * 73856093L ^ y * 19349663L ^ z * 83492791L;
                 return h ^ (h >>> 17);

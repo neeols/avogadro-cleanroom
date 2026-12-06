@@ -141,6 +141,10 @@ public final class ElementCatalog {
         new AtomicConfiguration(element.atomicNumber(), element.referenceMassNumber() - element.atomicNumber(), 0,
                 element.electronShells());
 
+        for (Isotope isotope : element.isotopes()) {
+            new AtomicConfiguration(element.atomicNumber(), isotope.massNumber() - element.atomicNumber(), 0,
+                    element.electronShells());
+        }
         Extensions previous = extensions;
         Element numbered = previous.numbers().get(element.atomicNumber());
         Element named = previous.symbols().get(element.symbol());

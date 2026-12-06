@@ -24,7 +24,7 @@ public final class PolymerPreview {
     /** Diagnostic statistics and metrics collected during network assembly. */
     private final Map<String, Integer> diagnostics;
 
-    /** JSON object containing reproduction and verification metadata for the preview. */
+    /** JSON object containing seed and realization metadata for the preview. */
     private final JsonObject reproduction;
 
     /**
@@ -41,6 +41,23 @@ public final class PolymerPreview {
         this.request = request;
         this.diagnostics = Map.copyOf(diagnostics);
         this.reproduction = reproduction.deepCopy();
+    }
+
+    /**
+     * Applies retained definition-level constraints and labels to this exact request and records the resulting graph.
+     *
+     * @param definition source network definition carrying optional postprocessing targets
+     * @return an equally reproducible preview with unchanged parameters, seed, attachments and atomic configurations
+     * @throws IllegalArgumentException when a target does not address this finite realization
+     */
+    public PolymerPreview withPostprocessing(io.github.wurtzitane.avogadro.molecule.MoleculeDef definition) {
+        MoleculeStructure adjusted = MoleculeEdits.preparePreview(definition, structure());
+        StructureFragment geometry = StructureFragment.from(adjusted);
+        StructureFragment complete = new StructureFragment(geometry.atoms(), geometry.bonds(), fragment.attachments(),
+                fragment.configurations(), fragment.randomLinkCapacities());
+        JsonObject saved = reproduction();
+        saved.add("realized_structure", complete.toJson());
+        return new PolymerPreview(complete, request, diagnostics, saved);
     }
 
     /**

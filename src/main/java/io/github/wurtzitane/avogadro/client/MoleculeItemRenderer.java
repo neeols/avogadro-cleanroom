@@ -80,6 +80,33 @@ public final class MoleculeItemRenderer extends TileEntityItemStackRenderer {
         MoleculeItems.MODEL.setTileEntityItemStackRenderer(instance);
     }
 
+    /** Marks only the next molecule draw as a ground item; consuming it prevents GUI-state leaks. */
+    private static boolean dropped;
+
+    /** Records the native perspective immediately before the item draw. */
+    static void perspective(boolean ground) {
+        dropped = ground;
+    }
+
+    /** Stable, uniformly distributed pitch within either ordering of the configured endpoints. */
+    static float droppedTilt(int identity) {
+        if (!Config.RANDOM_DROPPED_ITEM_TILT.get())
+            return Config.DROPPED_ITEM_TILT.get().floatValue();
+        int low = Math.min(Config.DROPPED_ITEM_TILT_MIN.get(), Config.DROPPED_ITEM_TILT_MAX.get());
+        int high = Math.max(Config.DROPPED_ITEM_TILT_MIN.get(), Config.DROPPED_ITEM_TILT_MAX.get());
+        long mixed = Integer.toUnsignedLong(identity * 0x9e3779b9);
+        return low + (high - low) * (mixed / (float) 0xffffffffL);
+    }
+
+    /** Keeps the native model and transforms, adding only a ground-context marker. */
+    @SubscribeEvent
+    public static void baked(net.minecraftforge.client.event.ModelBakeEvent event) {
+        var key = new ModelResourceLocation("avogadro:molecule", "inventory");
+        var model = event.getModelRegistry().getObject(key);
+        if (model != null)
+            event.getModelRegistry().putObject(key, new MoleculeItemModel(model));
+    }
+
     /** Clears cached transformation poses and frame definitions. */
     static void clearBounds() {
         if (instance == null)
@@ -104,6 +131,9 @@ public final class MoleculeItemRenderer extends TileEntityItemStackRenderer {
      */
     @Override
     public void renderByItem(ItemStack stack, float partialTicks) {
+        boolean ground = dropped;
+        dropped = false;
+        float tilt = ground ? droppedTilt(System.identityHashCode(stack)) : 15;
         var view = MoleculeStore.view();
         if (revision != view.revision()) {
             revision = view.revision();
@@ -124,7 +154,7 @@ public final class MoleculeItemRenderer extends TileEntityItemStackRenderer {
         MoleculeStructure molecule = definition == null ? MISSING : definition.structure();
         boolean cubic = definition == null || Config.CUBIC_ATOMS.get();
         ItemPose pose = poses.computeIfAbsent(molecule, ItemPose::new);
-        Matrix4f matrix = pose.transform(molecule, cubic, frame, frameYaw);
+        Matrix4f matrix = pose.transform(molecule, cubic, frame, frameYaw, tilt);
 
         // Native item callers can have different transforms and depth/lighting state
         // even for adjacent copies. Keep each draw immediate and save only the state
@@ -155,6 +185,7 @@ public final class MoleculeItemRenderer extends TileEntityItemStackRenderer {
         private final float sphere, cube;
         private long frame = Long.MIN_VALUE;
         private boolean cubic;
+        private float tilt;
 
         /**
          * Calculates spherical and cubic outer bounds for a given molecule structure.
@@ -181,16 +212,18 @@ public final class MoleculeItemRenderer extends TileEntityItemStackRenderer {
          * @param cubic whether atoms are rendered as cubes or spheres
          * @param frame the current frame index
          * @param yaw the current rotation angle
+         * @param tilt pitch in degrees for this native item context
          * @return updated matrix transformation
          */
-        private Matrix4f transform(MoleculeStructure molecule, boolean cubic, long frame, float yaw) {
-            if (this.frame != frame || this.cubic != cubic) {
+        private Matrix4f transform(MoleculeStructure molecule, boolean cubic, long frame, float yaw, float tilt) {
+            if (this.frame != frame || this.cubic != cubic || this.tilt != tilt) {
                 float scale = 0.44f / Math.max(cubic ? cube : sphere, 0.001f);
-                matrix.translation(0.5f, 0.5f, 0.5f).rotateX((float) Math.toRadians(15))
+                matrix.translation(0.5f, 0.5f, 0.5f).rotateX((float) Math.toRadians(tilt))
                         .rotateY((float) Math.toRadians(yaw)).scale(scale)
                         .translate(-molecule.centerX(), -molecule.centerY(), -molecule.centerZ());
                 this.frame = frame;
                 this.cubic = cubic;
+                this.tilt = tilt;
             }
             return matrix;
         }

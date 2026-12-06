@@ -1,0 +1,164 @@
+// Build the language helpers with their own compilers.
+// Host mods provide Kotlin or Scalar at runtime.
+configurations {
+    kotlinCompiler
+    kotlinApi
+    scalaCompiler
+    scalaApi
+    dokkaCli
+    dokkaPlugins
+    scalaDocumentation
+}
+repositories {
+    mavenCentral()
+}
+dependencies {
+    kotlinCompiler 'org.jetbrains.kotlin:kotlin-compiler-embeddable:2.2.21'
+    kotlinApi 'org.jetbrains.kotlin:kotlin-stdlib:2.2.21'
+    // Only hosts using the coroutine helpers need kotlinx-coroutines.
+    kotlinApi('org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.7.3') {
+        transitive = false
+    }
+    scalaCompiler 'org.scala-lang:scala3-compiler_3:3.4.1'
+    scalaApi 'org.scala-lang:scala3-library_3:3.4.1'
+    dokkaCli 'org.jetbrains.dokka:dokka-cli:2.1.0'
+    dokkaPlugins 'org.jetbrains.dokka:dokka-base:2.1.0'
+    dokkaPlugins 'org.jetbrains.dokka:analysis-kotlin-descriptors:2.1.0'
+    scalaDocumentation 'org.scala-lang:scaladoc_3:3.4.1'
+}
+def compiledJava = tasks.named('compileJava').flatMap { it.destinationDirectory }
+def helperClasspath = files(compiledJava) + sourceSets.main.compileClasspath
+def kotlinOutput = layout.buildDirectory.dir('classes/compat/kotlin')
+def scalaOutput = layout.buildDirectory.dir('classes/compat/scala')
+
+tasks.register('compileKotlinCompat', JavaExec) {
+    group = 'build'
+    description = 'Compiles Kotlin helpers for hosts that provide the Kotlin runtime.'
+    dependsOn 'compileJava'
+    classpath = configurations.kotlinCompiler
+    mainClass = 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler'
+    def sources = fileTree('src/compat/kotlin') {
+        include '**/*.kt'
+    }
+    inputs.files(sources, helperClasspath, configurations.kotlinApi)
+    outputs.dir(kotlinOutput)
+    doFirst {
+        kotlinOutput.get().asFile.mkdirs()
+        args = [
+            '-no-stdlib', '-no-reflect',
+            '-jvm-target', '17',
+            '-module-name', 'avogadro',
+            '-classpath', (helperClasspath + configurations.kotlinApi).asPath,
+            '-d', kotlinOutput.get().asFile.absolutePath
+        ] + sources.files*.absolutePath
+    }
+}
+tasks.register('compileScalaCompat', JavaExec) {
+    group = 'build'
+    description = 'Compiles optional Scala 3 helpers against the Scalar-compatible library.'
+    dependsOn 'compileJava'
+    classpath = configurations.scalaCompiler
+    mainClass = 'dotty.tools.dotc.Main'
+    def sources = fileTree('src/compat/scala') {
+        include '**/*.scala'
+    }
+    inputs.files(sources, helperClasspath, configurations.scalaApi)
+    outputs.dir(scalaOutput)
+    doFirst {
+        scalaOutput.get().asFile.mkdirs()
+        args = [
+            '-release', '17',
+            '-encoding', 'UTF-8',
+            '-deprecation', '-feature', '-Werror',
+            '-classpath', (helperClasspath + configurations.scalaApi).asPath,
+            '-d', scalaOutput.get().asFile.absolutePath
+        ] + sources.files*.absolutePath
+    }
+}
+tasks.named('jar') {
+    dependsOn 'compileKotlinCompat', 'compileScalaCompat'
+    from kotlinOutput
+    from scalaOutput
+}
+tasks.named('sourcesJar') {
+    from 'src/compat/kotlin'
+    from 'src/compat/scala'
+}
+
+tasks.register('kdoc', JavaExec) {
+    group = 'documentation'
+    description = 'Generates native Kotlin reference pages from KDoc using Dokka.'
+    dependsOn 'compileKotlinCompat'
+    classpath = configurations.dokkaCli
+    mainClass = 'org.jetbrains.dokka.MainKt'
+    inputs.dir('src/compat/kotlin')
+    outputs.dir(layout.buildDirectory.dir('docs/kotlin'))
+    doFirst {
+        def config = layout.buildDirectory.file('tmp/kdoc/config.json').get().asFile
+        config.parentFile.mkdirs()
+        def sourceSet = [
+            sourceSetID: [scopeId: 'avogadro', sourceSetName: 'kotlin'],
+            displayName: 'Kotlin',
+            analysisPlatform: 'jvm',
+            sourceRoots: [file('src/compat/kotlin').absolutePath],
+            classpath: (helperClasspath + configurations.kotlinApi).files*.absolutePath,
+            jdkVersion: 25,
+            reportUndocumented: true
+        ]
+        config.text = groovy.json.JsonOutput.toJson([
+            moduleName: 'Avogadro Kotlin',
+            outputDir: layout.buildDirectory.dir('docs/kotlin').get().asFile.absolutePath,
+            pluginsClasspath: configurations.dokkaPlugins.files*.absolutePath,
+            sourceSets: [sourceSet]
+        ])
+        args = [config.absolutePath]
+    }
+}
+tasks.register('scaladoc', JavaExec) {
+    group = 'documentation'
+    description = 'Generates native Scala 3 reference pages from Scaladoc and TASTy.'
+    dependsOn 'compileScalaCompat'
+    classpath = configurations.scalaDocumentation
+    mainClass = 'dotty.tools.scaladoc.Main'
+    inputs.dir('src/compat/scala')
+    inputs.dir(scalaOutput)
+    outputs.dir(layout.buildDirectory.dir('docs/scala'))
+    doFirst {
+        def output = layout.buildDirectory.dir('docs/scala').get().asFile
+        output.mkdirs()
+        args = [
+            '-project', 'Avogadro Scala',
+            '-Ygenerate-inkuire',
+            '-d', output.absolutePath,
+            '-classpath', (helperClasspath + configurations.scalaApi + files(scalaOutput)).asPath,
+            scalaOutput.get().asFile.absolutePath
+        ]
+    }
+}
+tasks.named('javadoc') {
+    dependsOn 'kdoc', 'scaladoc'
+    doLast {
+        copy {
+            from layout.buildDirectory.dir('docs/kotlin')
+            into new File(destinationDir, 'kotlin')
+        }
+        copy {
+            from layout.buildDirectory.dir('docs/scala')
+            into new File(destinationDir, 'scala')
+        }
+    }
+}
+
+repositories {
+    maven {
+        url = 'https://maven.blamejared.com'
+        content {
+            includeGroup 'CraftTweaker2'
+        }
+    }
+}
+dependencies {
+    compileOnly 'CraftTweaker2:CraftTweaker2-API:4.1.20.716'
+    compileOnly 'CraftTweaker2:ZenScript:4.1.20.716'
+    compileOnly('CraftTweaker2:CraftTweaker2-MC1120-Main:1.12-4.1.20.716') { transitive = false }
+}

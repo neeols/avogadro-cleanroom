@@ -85,14 +85,22 @@ final class PixelGlyphFont {
                 GL11.glColor4f((ink >> 16 & 255) / 255f, (ink >> 8 & 255) / 255f, (ink & 255) / 255f,
                         (ink >>> 24) / 255f);
                 long mask = masks[c == '·' ? '.' : c];
-                for (int row = 0; row < 8; row++)
-                    for (int column = 0; column < 8; column++) {
-                        if ((mask & (1L << (row * 8 + column))) == 0)
+                for (int row = 0; row < 8; row++) {
+                    int bits = (int) (mask >>> (row * 8)) & 255;
+                    for (int column = 0; column < 9;) {
+                        if ((bits & (1 << column)) == 0) {
+                            column++;
                             continue;
-                        float slant = italic ? (row < 4 ? 1 : -1) : 0;
-                        quad(grid, cursor + column + offset + slant, line + row + offset - (c == '·' ? 3 : 0),
-                                bold ? 2 : 1);
+                        }
+                        int end = column + 1;
+                        while (end < 9 && (bits & (1 << end)) != 0)
+                            end++;
+                        glyphRun(grid, cursor + column + offset, line + row + offset - (c == '·' ? 3 : 0),
+                                end - column + (bold ? boldWeight(grid.scale()) : 0), italic ? 1 - row / 4f : 0,
+                                italic ? 1 - (row + 1) / 4f : 0);
+                        column = end;
                     }
+                }
                 int advance = font.getCharWidth(c) + (bold ? 1 : 0);
                 if (style.underlineEnabled())
                     for (int column = 0; column < advance; column++)
@@ -121,6 +129,74 @@ final class PixelGlyphFont {
         GL11.glVertex2f(x0, y1);
         GL11.glVertex2f(x1, y1);
         GL11.glVertex2f(x1, y0);
+    }
+
+    /** Draws one occupied horizontal run; shared italic row boundaries keep vertical strokes connected. */
+    private static void glyphRun(PixelGrid grid, float x, float y, float width, float topSlant, float bottomSlant) {
+        float y0 = grid.snapY(y), y1 = grid.snapY(y + 1);
+        float left = grid.snapX(x), right = grid.snapX(x + width);
+        // One continuous shear keeps adjacent bitmap rows joined without independently rounded slopes.
+        GL11.glVertex2f(left + topSlant, y0);
+        GL11.glVertex2f(left + bottomSlant, y1);
+        GL11.glVertex2f(right + bottomSlant, y1);
+        GL11.glVertex2f(right + topSlant, y0);
+    }
+
+    /** Adds at most half a font cell, retaining a physical pixel of space inside narrow glyphs. */
+    static float boldWeight(float physical) {
+        return physical > 0 ? (float) Math.floor(physical / 2) / physical : 0;
+    }
+
+    /** Measures visible bitmap cells using the same advances, style flags and weight as drawing. */
+    static java.awt.geom.Rectangle2D.Float inkBounds(FontRenderer font, String text, float physical) {
+        if (!prepare())
+            return null;
+        StyledText styled = new StyledText(text, StyledText.Syntax.MINECRAFT, TextStyle.DEFAULT);
+        String plain = styled.getPureText();
+        java.awt.geom.Rectangle2D.Float bounds = null;
+        float cursor = 0, top = 0;
+        for (int i = 0; i < plain.length(); i++) {
+            char c = plain.charAt(i);
+            if (c == '\n') {
+                cursor = 0;
+                top += font.FONT_HEIGHT;
+                continue;
+            }
+            if (c == '\r')
+                continue;
+            if ((c < 32 || c > 126) && c != '·')
+                return null;
+            var style = styled.get(i);
+            boolean bold = (style.hint() & (1 << 25)) != 0, italic = (style.hint() & (1 << 26)) != 0;
+            long mask = masks[c == '·' ? '.' : c];
+            for (int row = 0; row < 8; row++) {
+                int bits = (int) (mask >>> (row * 8)) & 255;
+                if (bits == 0)
+                    continue;
+                float left = cursor + Integer.numberOfTrailingZeros(bits);
+                float right = cursor + 32 - Integer.numberOfLeadingZeros(bits) + (bold ? boldWeight(physical) : 0);
+                float shearTop = italic ? 1 - row / 4f : 0, shearBottom = italic ? 1 - (row + 1) / 4f : 0;
+                var rowBounds = new java.awt.geom.Rectangle2D.Float(left + Math.min(shearTop, shearBottom),
+                        top + row - (c == '·' ? 3 : 0), right - left + Math.abs(shearTop - shearBottom), 1);
+                if (bounds == null)
+                    bounds = rowBounds;
+                else
+                    java.awt.geom.Rectangle2D.union(bounds, rowBounds, bounds);
+            }
+            int advance = font.getCharWidth(c) + (bold ? 1 : 0);
+            for (int decoration = 0; decoration < 2; decoration++) {
+                if (decoration == 0 ? !style.underlineEnabled() : !style.strikethroughEnabled())
+                    continue;
+                int row = decoration == 0 ? font.FONT_HEIGHT - 1 : font.FONT_HEIGHT / 2 - 1;
+                var lineBounds = new java.awt.geom.Rectangle2D.Float(cursor, top + row, advance, 1);
+                if (bounds == null)
+                    bounds = lineBounds;
+                else
+                    java.awt.geom.Rectangle2D.union(bounds, lineBounds, bounds);
+            }
+            cursor += advance;
+        }
+        return bounds == null ? new java.awt.geom.Rectangle2D.Float() : bounds;
     }
 
     /**

@@ -12,11 +12,13 @@ import io.github.wurtzitane.avogadro.molecule.MoleculeResources;
 import net.minecraft.util.ResourceLocation;
 
 /**
- * Collects several registration changes so they can be applied together.
+ * Collects a mod's molecule definitions, removals, and item/fluid tags for one combined update.
  *
  * <p>
- * A batch changes only one owner's definitions. Removing that owner's entry can reveal a definition supplied by another
- * source, rather than removing the molecule everywhere.
+ * For example, add water and the tag listing its containers before submitting the batch. Validation checks the whole
+ * update before it becomes visible. A batch affects only the registration set named by its owner identifier; it does
+ * not remove other mods' registrations. Removing your entry can reveal a definition with the same ID from another
+ * source.
  */
 public final class MoleculeBatch {
 

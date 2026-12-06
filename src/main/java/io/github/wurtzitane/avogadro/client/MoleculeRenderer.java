@@ -53,6 +53,11 @@ public final class MoleculeRenderer {
     /** Precalculated vertex data array for spherical atom geometry. */
     private static final float[] SPHERE_VERTICES = sphereVertices();
 
+    /** Immutable CPU primitives are shared by all molecules at each bounded quality tier. */
+    private static final java.util.concurrent.ConcurrentMap<Integer, float[]> DETAIL_SPHERES = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Shared radial samples avoid rebuilding trigonometry during camera changes. */
+    private static final java.util.concurrent.ConcurrentMap<Integer, Angle[]> DETAIL_CIRCLES = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** Red color channel component for bond rendering. */
     private static final float BOND_R = 0xCC / 255f;
 
@@ -443,11 +448,12 @@ public final class MoleculeRenderer {
                 palette, preview, null);
     }
 
-    static void renderCrystal(MoleculeStructure molecule, int left, int top, int width, int height, int size, float yaw,
-            float pitch, float panX, float panY, float zoom, CrystalOutline outline) {
-        renderClipped(molecule, left + (width - size) / 2, top + (height - size) / 2, size, yaw, pitch, left, top,
-                left + width, top + height, Config.CUBIC_ATOMS.get(), panX, panY, zoom, ElementPalette.snapshot(),
-                false, outline);
+    /** Draws a complete mesh when ready, or returns false to let the viewer retain its previous model. */
+    static boolean renderStructureViewport(MoleculeStructure molecule, int left, int top, int width, int height,
+            int size, float yaw, float pitch, float panX, float panY, float zoom, CrystalOutline outline) {
+        return renderClipped(molecule, left + (width - size) / 2, top + (height - size) / 2, size, yaw, pitch, left,
+                top, left + width, top + height, Config.CUBIC_ATOMS.get(), panX, panY, zoom, ElementPalette.snapshot(),
+                false, outline, false, MoleculeStyle.DEFAULT, 0);
     }
 
     private static void renderClipped(MoleculeStructure mol, int x, int y, int size, float yaw, float pitch,
@@ -464,29 +470,30 @@ public final class MoleculeRenderer {
                 palette, preview, outline, immediate, MoleculeStyle.DEFAULT, 0);
     }
 
-    private static void renderClipped(MoleculeStructure mol, int x, int y, int size, float yaw, float pitch,
+    private static boolean renderClipped(MoleculeStructure mol, int x, int y, int size, float yaw, float pitch,
             int clipLeft, int clipTop, int clipRight, int clipBottom, boolean cubic, float panX, float panY, float zoom,
             ElementPalette.Snapshot palette, boolean preview, CrystalOutline outline, boolean immediate,
             MoleculeStyle style, float roll) {
         if (mol.atoms().isEmpty() || size <= 0) {
-            return;
+            return false;
         }
         checkCaches();
         // Only raw GL state is changed here. The attribute stack restores it without
-        // invalidating Minecraft's GlStateManager cache. All geometry is the original
-        // upstream tessellation and per-vertex lighting, stored in persistent GPU buffers.
+        // invalidating Minecraft's GlStateManager cache. Cached primitive detail follows
+        // projected size while molecular positions, radii and per-vertex lighting are preserved.
         beginState();
         boolean camera = panX != 0 || panY != 0 || zoom != 1;
         boolean matrixPushed = false;
+        MultisampleTarget.Scope antialias = null;
         int matrixMode = 0;
         try {
             if (!GuiClip.intersect(clipLeft, clipTop, clipRight, clipBottom))
-                return;
+                return false;
             // Annotation ink can differ per menu or control; keep those labels out of painted animation frames.
             if (preview && !camera && pitch == 15f && mol.annotatedAtoms().isEmpty()
                     && Config.RENDERING_MODE.get() == Config.RenderingMode.PRERENDERED
                     && MoleculeAnimationCache.draw(mol, x, y, size, yaw, cubic, palette))
-                return;
+                return true;
             if (camera) {
                 matrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
                 GL11.glMatrixMode(GL11.GL_MODELVIEW);
@@ -507,6 +514,7 @@ public final class MoleculeRenderer {
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             GL11.glShadeModel(GL11.GL_SMOOTH);
+            antialias = MultisampleTarget.openClip();
             GL11.glClearDepth(1.0);
             // The clipping rectangle bounds both depth clears to this molecule.
             GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
@@ -517,7 +525,10 @@ public final class MoleculeRenderer {
             if (ready && outline != null)
                 outline.draw(DRAW_TRANSFORM);
             GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
+            return ready;
         } finally {
+            if (antialias != null)
+                antialias.close();
             if (matrixPushed) {
                 GL11.glMatrixMode(GL11.GL_MODELVIEW);
                 GL11.glPopMatrix();
@@ -593,13 +604,28 @@ public final class MoleculeRenderer {
 
     /** Render-thread scope shared by a capture batch and its nested molecule draws. */
     public static StateScope exportScope() {
-        return new StateScope();
+        return new StateScope(MeshQuality.maximum());
     }
+
+    /**
+     * Opens a capture batch with its previously selected mesh detail.
+     *
+     * @param detail supported radial segment count, frozen when the export starts
+     * @return scope restoring both graphics state and any surrounding detail selection
+     * @throws IllegalArgumentException if detail is not a supported tier
+     */
+    public static StateScope exportScope(int detail) {
+        return new StateScope(detail);
+    }
+
+    /** Caller clip retained alongside the outer renderer attribute scope. */
+    private static UiThemes.Scope savedClip;
 
     private static void beginState() {
         if (stateDepth == 0) {
             DemonicaRenderScope.begin();
             try {
+                savedClip = GuiClip.save();
                 GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
             } catch (RuntimeException | Error failure) {
                 try {
@@ -617,6 +643,8 @@ public final class MoleculeRenderer {
         if (--stateDepth == 0) {
             try {
                 GL11.glPopAttrib();
+                savedClip.close();
+                savedClip = null;
             } finally {
                 DemonicaRenderScope.end();
             }
@@ -629,10 +657,18 @@ public final class MoleculeRenderer {
     public static final class StateScope implements AutoCloseable {
 
         private boolean closed;
+        /** Captured quality belongs to this scope, including nested export draws. */
+        private final MeshQuality.Scope quality;
 
-        private StateScope() {
-            beginState();
-            exportDepth++;
+        private StateScope(int detail) {
+            quality = new MeshQuality.Scope(detail);
+            try {
+                beginState();
+                exportDepth++;
+            } catch (RuntimeException | Error failure) {
+                quality.close();
+                throw failure;
+            }
         }
 
         @Override
@@ -640,14 +676,21 @@ public final class MoleculeRenderer {
             if (!closed) {
                 closed = true;
                 exportDepth--;
-                endState();
+                try {
+                    endState();
+                } finally {
+                    quality.close();
+                }
             }
         }
     }
 
     /** Called on the render thread after definition/resource changes and disconnect. */
     public static void clearCaches() {
+        MoleculeModelPreloader.clear();
         AtomicPreview.clear();
+        MultisampleTarget.clearPool();
+        MeshQuality.clear();
         FrameWorkBudget.reset();
         MoleculeAnimationCache.clear();
         GpuMoleculeCache.clear();
@@ -662,7 +705,8 @@ public final class MoleculeRenderer {
         PreparedMoleculeGeometry.clear();
     }
 
-    private static void checkCaches() {
+    /** Applies requested cache clearing before a new model pass opens graphics resources. */
+    static void checkCaches() {
         if (cachesInvalid)
             clearCaches();
     }
@@ -670,7 +714,7 @@ public final class MoleculeRenderer {
     static void drawTransformed(MoleculeStructure molecule, Matrix4f transform, boolean cubic) {
         checkCaches();
         if (GpuMoleculeCache.draw(molecule, transform, cubic, ElementPalette.snapshot(), exportDepth > 0))
-            AtomLabels.draw(molecule, transform);
+            AtomLabels.draw(molecule, transform, 1f / 96f, true);
     }
 
     static Matrix4f transform(Matrix4f result, MoleculeStructure molecule, int x, int y, int size, float yaw,
@@ -690,10 +734,16 @@ public final class MoleculeRenderer {
 
     /** Shared full-resolution primitive meshes; six floats per vertex. */
     static float[] atomMesh(boolean cubic) {
+        return atomMesh(cubic, 14);
+    }
+
+    /** Returns a unit primitive at an explicit bounded detail tier. */
+    static float[] atomMesh(boolean cubic, int detail) {
         if (!cubic) {
-            float[] result = new float[SPHERE_VERTICES.length / 4 * 6];
-            for (int i = 0, j = 0; i < SPHERE_VERTICES.length; i += 4, j += 6)
-                System.arraycopy(SPHERE_VERTICES, i, result, j, 4);
+            float[] vertices = sphereDetail(detail);
+            float[] result = new float[vertices.length / 4 * 6];
+            for (int i = 0, j = 0; i < vertices.length; i += 4, j += 6)
+                System.arraycopy(vertices, i, result, j, 4);
             return result;
         }
         float[][] faces = {{1, -1, -1, 1, -1, 1, 1, 1, 1, 1, 1, -1, 1, 0, 0},
@@ -716,7 +766,12 @@ public final class MoleculeRenderer {
     }
 
     static float[] bondMesh(boolean cubic) {
-        Angle[] angles = cubic ? SQUARE_ANGLES : CYLINDER_ANGLES;
+        return bondMesh(cubic, 14);
+    }
+
+    /** Returns a unit bond, retaining square geometry in cubic mode. */
+    static float[] bondMesh(boolean cubic, int detail) {
+        Angle[] angles = cubic ? SQUARE_ANGLES : circleDetail(detail);
         float[] result = new float[(angles.length - 1) * 6 * 6];
         int offset = 0;
         for (int i = 0; i < angles.length - 1; i++) {
@@ -813,7 +868,7 @@ public final class MoleculeRenderer {
         if (cubic) {
             cube(buffer, transform, atom.x(), atom.y(), atom.z(), radius, red, green, blue);
         } else {
-            sphere(buffer, transform, atom.x(), atom.y(), atom.z(), radius, red, green, blue);
+            sphere(buffer, transform, atom.x(), atom.y(), atom.z(), radius, red, green, blue, style.detail());
         }
     }
 
@@ -832,26 +887,34 @@ public final class MoleculeRenderer {
     }
 
     private static void sphere(BufferBuilder buf, Matrix4f mat, float cx, float cy, float cz, float radius, float r,
-            float g, float b) {
-        for (int i = 0; i < SPHERE_VERTICES.length; i += 4) {
-            emitLit(buf, mat, cx + SPHERE_VERTICES[i] * radius, cy + SPHERE_VERTICES[i + 1] * radius,
-                    cz + SPHERE_VERTICES[i + 2] * radius, r, g, b, SPHERE_VERTICES[i + 3]);
+            float g, float b, int detail) {
+        float[] vertices = sphereDetail(detail);
+        for (int i = 0; i < vertices.length; i += 4) {
+            emitLit(buf, mat, cx + vertices[i] * radius, cy + vertices[i + 1] * radius, cz + vertices[i + 2] * radius,
+                    r, g, b, vertices[i + 3]);
         }
     }
 
     private static float[] sphereVertices() {
+        return sphereVertices(SPHERE_SLICES, SPHERE_STACKS);
+    }
+
+    /** Builds one immutable tessellation; legacy detail retains the original angular samples. */
+    private static float[] sphereVertices(int slices, int stacks) {
+        Angle[] latitudes = slices == 14 ? SPHERE_LATITUDES : arc(stacks, Math.PI);
+        Angle[] longitudes = slices == 14 ? SPHERE_LONGITUDES : arc(slices, Math.PI * 2);
         // Preserve duplicated triangle vertices, including the original seam/pole rounding.
-        float[] vertices = new float[SPHERE_STACKS * SPHERE_SLICES * 6 * 4];
+        float[] vertices = new float[stacks * slices * 6 * 4];
         int offset = 0;
-        for (int stack = 0; stack < SPHERE_STACKS; stack++) {
-            Angle latitude1 = SPHERE_LATITUDES[stack];
-            Angle latitude2 = SPHERE_LATITUDES[stack + 1];
+        for (int stack = 0; stack < stacks; stack++) {
+            Angle latitude1 = latitudes[stack];
+            Angle latitude2 = latitudes[stack + 1];
             float sP1 = latitude1.sin(), cP1 = latitude1.cos();
             float sP2 = latitude2.sin(), cP2 = latitude2.cos();
 
-            for (int slice = 0; slice < SPHERE_SLICES; slice++) {
-                Angle longitude1 = SPHERE_LONGITUDES[slice];
-                Angle longitude2 = SPHERE_LONGITUDES[slice + 1];
+            for (int slice = 0; slice < slices; slice++) {
+                Angle longitude1 = longitudes[slice];
+                Angle longitude2 = longitudes[slice + 1];
                 float sT1 = longitude1.sin(), cT1 = longitude1.cos();
                 float sT2 = longitude2.sin(), cT2 = longitude2.cos();
 
@@ -869,6 +932,18 @@ public final class MoleculeRenderer {
             }
         }
         return vertices;
+    }
+
+    /** Returns cached sphere triangles; no camera or elapsed-time state enters this cache. */
+    private static float[] sphereDetail(int detail) {
+        MeshQuality.slot(detail);
+        return detail == 14 ? SPHERE_VERTICES : DETAIL_SPHERES.computeIfAbsent(detail, n -> sphereVertices(n, n / 2));
+    }
+
+    /** Returns cached bond circumference samples, including the closing seam. */
+    private static Angle[] circleDetail(int detail) {
+        MeshQuality.slot(detail);
+        return detail == 14 ? CYLINDER_ANGLES : DETAIL_CIRCLES.computeIfAbsent(detail, n -> arc(n, Math.PI * 2));
     }
 
     private static int sphereVertex(float[] vertices, int offset, float nx, float ny, float nz) {
@@ -907,7 +982,7 @@ public final class MoleculeRenderer {
     private static void bond(BufferBuilder buf, Matrix4f mat, Atom from, Atom to, int order, boolean cubic,
             MoleculeStyle style) {
         if (order <= 1) {
-            cylinder(buf, mat, from, to, (SINGLE_BOND_RADIUS * style.bonds()), cubic);
+            cylinder(buf, mat, from, to, (SINGLE_BOND_RADIUS * style.bonds()), cubic, style.detail());
             return;
         }
         float dx = to.x() - from.x();
@@ -923,33 +998,34 @@ public final class MoleculeRenderer {
         if (order == 2) {
             cylinderOffset(buf, mat, from, to, px * (MULTI_BOND_GAP * style.bonds()),
                     py * (MULTI_BOND_GAP * style.bonds()), pz * (MULTI_BOND_GAP * style.bonds()),
-                    (MULTI_BOND_RADIUS * style.bonds()), cubic);
+                    (MULTI_BOND_RADIUS * style.bonds()), cubic, style.detail());
             cylinderOffset(buf, mat, from, to, -px * (MULTI_BOND_GAP * style.bonds()),
                     -py * (MULTI_BOND_GAP * style.bonds()), -pz * (MULTI_BOND_GAP * style.bonds()),
-                    (MULTI_BOND_RADIUS * style.bonds()), cubic);
+                    (MULTI_BOND_RADIUS * style.bonds()), cubic, style.detail());
         } else {
-            cylinder(buf, mat, from, to, (MULTI_BOND_RADIUS * style.bonds()), cubic);
+            cylinder(buf, mat, from, to, (MULTI_BOND_RADIUS * style.bonds()), cubic, style.detail());
             cylinderOffset(buf, mat, from, to, px * (MULTI_BOND_GAP * style.bonds()) * 2f,
                     py * (MULTI_BOND_GAP * style.bonds()) * 2f, pz * (MULTI_BOND_GAP * style.bonds()) * 2f,
-                    (MULTI_BOND_RADIUS * style.bonds()), cubic);
+                    (MULTI_BOND_RADIUS * style.bonds()), cubic, style.detail());
             cylinderOffset(buf, mat, from, to, -px * (MULTI_BOND_GAP * style.bonds()) * 2f,
                     -py * (MULTI_BOND_GAP * style.bonds()) * 2f, -pz * (MULTI_BOND_GAP * style.bonds()) * 2f,
-                    (MULTI_BOND_RADIUS * style.bonds()), cubic);
+                    (MULTI_BOND_RADIUS * style.bonds()), cubic, style.detail());
         }
     }
 
     private static void cylinderOffset(BufferBuilder buf, Matrix4f mat, Atom from, Atom to, float ox, float oy,
-            float oz, float radius, boolean cubic) {
+            float oz, float radius, boolean cubic, int detail) {
         cylinderLine(buf, mat, from.x() + ox, from.y() + oy, from.z() + oz, to.x() + ox, to.y() + oy, to.z() + oz,
-                radius, cubic);
+                radius, cubic, detail);
     }
 
-    private static void cylinder(BufferBuilder buf, Matrix4f mat, Atom from, Atom to, float radius, boolean cubic) {
-        cylinderLine(buf, mat, from.x(), from.y(), from.z(), to.x(), to.y(), to.z(), radius, cubic);
+    private static void cylinder(BufferBuilder buf, Matrix4f mat, Atom from, Atom to, float radius, boolean cubic,
+            int detail) {
+        cylinderLine(buf, mat, from.x(), from.y(), from.z(), to.x(), to.y(), to.z(), radius, cubic, detail);
     }
 
     private static void cylinderLine(BufferBuilder buf, Matrix4f mat, float fx, float fy, float fz, float tx, float ty,
-            float tz, float radius, boolean square) {
+            float tz, float radius, boolean square, int detail) {
         float dx = tx - fx, dy = ty - fy, dz = tz - fz;
         float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (len < 0.0001f) {
@@ -986,7 +1062,7 @@ public final class MoleculeRenderer {
         float ry = nz * ux - nx * uz;
         float rz = nx * uy - ny * ux;
 
-        Angle[] angles = square ? SQUARE_ANGLES : CYLINDER_ANGLES;
+        Angle[] angles = square ? SQUARE_ANGLES : circleDetail(detail);
         for (int i = 0; i < angles.length - 1; i++) {
             float c1 = angles[i].cos(), s1 = angles[i].sin();
             float c2 = angles[i + 1].cos(), s2 = angles[i + 1].sin();
@@ -1057,7 +1133,7 @@ public final class MoleculeRenderer {
     }
 
     /**
-     * Record representing a drawing element sorted by view Z-depth.
+     * A drawable part and its depth, used to paint farther parts first.
      */
     private record DrawElement(float viewZ, Atom from, Atom to, int order) {
     }
@@ -1079,7 +1155,7 @@ public final class MoleculeRenderer {
     }
 
     /**
-     * Record representing precalculated trigonometric angle values.
+     * An angle in radians and its sine and cosine, reused when building curved surfaces.
      */
     private record Angle(float radians, float sin, float cos) {
 

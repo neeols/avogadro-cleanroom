@@ -1,7 +1,9 @@
 package io.github.wurtzitane.avogadro.client;
 
 import io.github.wurtzitane.avogadro.molecule.MoleculeStructure;
+
 import net.minecraft.client.renderer.GlStateManager;
+
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
@@ -16,18 +18,28 @@ final class AtomLabels {
 
     /**
      * Draws only preselected annotations using the active resource-pack font.
+     *
      * @param molecule complete model with load-time annotation subset
      * @param transform exact geometry transform, including export/camera scaling
      */
     static void draw(MoleculeStructure molecule, Matrix4f transform) {
+        draw(molecule, transform, 1, false);
+    }
+
+    /** Draws labels in item units while preserving world depth; GUI callers use pixel units. */
+    static void draw(MoleculeStructure molecule, Matrix4f transform, float textScale, boolean depth) {
         var atoms = molecule.annotatedAtoms();
-        if (atoms.isEmpty()) return;
+        if (atoms.isEmpty())
+            return;
         var font = PixelFont.renderer();
         int texture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         try {
             GL11.glEnable(GL11.GL_TEXTURE_2D);
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            if (depth)
+                GL11.glEnable(GL11.GL_DEPTH_TEST);
+            else
+                GL11.glDisable(GL11.GL_DEPTH_TEST);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glColor4f(1, 1, 1, 1);
@@ -36,12 +48,21 @@ final class AtomLabels {
                 transform.transformPosition(POSITION.set(atom.x(), atom.y(), atom.z()));
                 String label = atom.annotation().label();
                 boolean radical = label.isEmpty();
-                if (radical) label = DOTS[atom.annotation().radicalElectrons()];
-                float x = POSITION.x - font.getStringWidth(label) / 2f;
-                float y = POSITION.y - font.FONT_HEIGHT / 2f;
+                if (radical)
+                    label = DOTS[atom.annotation().radicalElectrons()];
+                float x = POSITION.x - font.getStringWidth(label) * textScale / 2f;
+                float y = POSITION.y - font.FONT_HEIGHT * textScale / 2f;
                 // Center the marker on the same projected atom position as an external-group label.
                 try (var ignored = UiThemes.element("atom-annotation/" + i)) {
-                    font.drawString(label, x, y, UiThemes.color(radical ? "atom.radical" : "atom.label", 0xFFFFFFFF), true);
+                    GL11.glPushMatrix();
+                    try {
+                        GL11.glTranslatef(x, y, POSITION.z);
+                        GL11.glScalef(textScale, textScale, textScale);
+                        font.drawString(label, 0, 0,
+                                UiThemes.color(radical ? "atom.radical" : "atom.label", 0xFFFFFFFF), true);
+                    } finally {
+                        GL11.glPopMatrix();
+                    }
                 }
             }
         } finally {

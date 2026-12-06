@@ -352,7 +352,7 @@ public record PolymerDefinition(StructureFragment repeatUnit, int head, int tail
      *
      * @param json the parent {@link JsonObject}
      * @param field the field name
-     * @return the integer value
+     * @return nonnegative integer read from the named field
      * @throws IllegalArgumentException if the value is not a non-negative integer
      */
     private static int integer(JsonObject json, String field) {

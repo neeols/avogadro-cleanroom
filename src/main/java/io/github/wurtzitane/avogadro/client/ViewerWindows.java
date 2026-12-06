@@ -25,7 +25,32 @@ final class ViewerWindows {
      * @return {@code true} if available, {@code false} otherwise
      */
     static boolean available() {
-        return Loader.isModLoaded("offscreencleanroom");
+        if (!Loader.isModLoaded("offscreencleanroom"))
+            return false;
+        return OffscreenSupport.AVAILABLE;
+    }
+
+    private static final class OffscreenSupport {
+        private static final boolean AVAILABLE = supportsPopOut();
+
+        private static boolean supportsPopOut() {
+            try {
+                var loader = ViewerWindows.class.getClassLoader();
+                var buttons = Class.forName("com.sbancuz.offscreen.api.OffscreenButtons", false, loader);
+                buttons.getMethod("popOutHidden", String.class, boolean.class, java.util.function.Consumer.class,
+                        java.util.function.Consumer.class, Runnable.class);
+                var window = Class.forName("com.sbancuz.offscreen.window.Window", false, loader);
+                window.getMethod("setFrameRateLimit", java.util.function.IntSupplier.class);
+                return true;
+            } catch (ReflectiveOperationException | LinkageError unavailable) {
+                return false;
+            }
+        }
+    }
+
+    /** A hosted viewer omits its own pop-out control rather than reserving an empty header cell. */
+    static boolean buttonAvailable() {
+        return available() && currentWindow() == null;
     }
 
     /**
@@ -84,7 +109,7 @@ final class ViewerWindows {
     /**
      * Returns the appropriate scaled resolution for the current window or viewport.
      *
-     * @return scaled resolution instance
+     * @return scaled resolution
      */
     static ScaledResolution resolution() {
         return currentWindow() == null ? new ScaledResolution(Minecraft.getMinecraft()) : Backend.resolution();
@@ -94,12 +119,19 @@ final class ViewerWindows {
      * Opens a modular screen either via vanilla client GUI or hosted offscreen window.
      *
      * @param screen modular screen to open
+     * @param width viewer width in GUI units
+     * @param height viewer height in GUI units
      */
-    static void open(ModularScreen screen) {
+    static void open(ModularScreen screen, int width, int height) {
+        open(screen, width, height, false);
+    }
+
+    /** A detached table writes its cell alpha while the surrounding window remains translucent. */
+    static void open(ModularScreen screen, int width, int height, boolean contentAlpha) {
         if (currentWindow() == null)
             ClientGUI.open(screen);
         else
-            Backend.open(screen);
+            Backend.open(screen, width, height, contentAlpha);
     }
 
     /**
@@ -163,17 +195,71 @@ final class ViewerWindows {
      * @param y y position
      */
     static void addButton(ModularPanel panel, Runnable opener, int x, int y) {
-        if (!available())
+        if (!buttonAvailable())
             return;
-        panel.child(StructureStyle.button(() -> "\u2197", () -> detach(opener)).pos(x, y).size(18, 18)
-                .tooltip(tooltip -> tooltip.addLine(I18n.format("avogadro.offscreen.open")))
-                .setEnabledIf(widget -> currentWindow() == null));
+        Backend.addButton(panel, opener, x, y);
     }
 
     /** Backend implementation handling offscreen window interaction and mapping. */
     private static final class Backend {
         private static final WeakHashMap<ModularScreen, WeakReference<com.sbancuz.offscreen.window.Window>> owners = new WeakHashMap<>();
         private static com.sbancuz.offscreen.window.Window requested;
+        private static final WeakHashMap<com.sbancuz.offscreen.window.Window, Long> styleRevisions = new WeakHashMap<>();
+        private static final WeakHashMap<com.sbancuz.offscreen.window.Window, DesktopLayout> layouts = new WeakHashMap<>();
+
+        private static final int[] GUI_SCALES = {1, 2, 3};
+
+        private static final class DesktopLayout {
+            private final int pixelWidth, pixelHeight;
+            private final int initialScale;
+
+            private DesktopLayout(int pixelWidth, int pixelHeight) {
+                this.pixelWidth = pixelWidth;
+                this.pixelHeight = pixelHeight;
+                initialScale = pixelWidth >= (ViewerLayout.INSPECTOR_WIDTH + 12) * 2 && pixelHeight >= 640 ? 2 : 1;
+            }
+
+            static DesktopLayout measure(com.sbancuz.offscreen.window.Window window) {
+                var desktop = window.desktopBounds();
+                var display = window.displayBounds();
+                int width = (int) ((display.width() - 24) * (double) window.getPixelWidth() / desktop.width());
+                int height = (int) ((display.height() - 48) * (double) window.getPixelHeight() / desktop.height());
+                return new DesktopLayout(Math.max(1, width), Math.max(1, height));
+            }
+
+            int maximumScale(int width, int height) {
+                return Math.clamp(Math.min(pixelWidth / width, pixelHeight / height), 1, 3);
+            }
+        }
+
+        /**
+         * Uses the shared button helper while retaining Avogadro's live theme and pixel font.
+         *
+         * @param panel owning panel
+         * @param opener viewer creation action
+         * @param x panel-relative left edge
+         * @param y panel-relative top edge
+         */
+        private static void addButton(ModularPanel panel, Runnable opener, int x, int y) {
+            com.cleanroommc.modularui.widgets.ButtonWidget<?> button = com.sbancuz.offscreen.api.OffscreenButtons
+                    .button("").action(() -> ViewerWindows.detach(opener)).font(PixelFont::renderer)
+                    .tooltip(() -> java.util.List.of(I18n.format("avogadro.offscreen.open"))).paint(draw -> {
+                        boolean hover = UiThemes
+                                .hovered(draw.state() == com.sbancuz.offscreen.api.OffscreenButtons.State.HOVERED
+                                        || draw.state() == com.sbancuz.offscreen.api.OffscreenButtons.State.PRESSED);
+                        String state = hover ? "hover." : "";
+                        int fill = UiThemes.color("button." + state + "background", StructureStyle.SURFACE);
+                        int border = UiThemes.color("button." + state + "border", StructureStyle.BUTTON_BORDER);
+                        StructureStyle.drawBorder(draw.x(), draw.y(), draw.x() + draw.width(), draw.y() + draw.height(),
+                                border);
+                        net.minecraft.client.gui.Gui.drawRect(draw.x() + 1, draw.y() + 1, draw.x() + draw.width() - 1,
+                                draw.y() + draw.height() - 1, fill);
+                        StructureStyle.popOutIcon(draw.x(), draw.y(), draw.width(), draw.height(),
+                                UiThemes.color("button." + state + "text", StructureStyle.INK));
+                    }).modular();
+            panel.child(button.pos(x, y).size(ViewerLayout.CONTROL, ViewerLayout.CONTROL)
+                    .setEnabledIf(widget -> currentWindow() == null));
+        }
 
         /**
          * Returns the active offscreen window.
@@ -225,34 +311,92 @@ final class ViewerWindows {
         private static void detach(Runnable opener) {
             if (Minecraft.getMinecraft().player == null)
                 return;
-            var window = new com.sbancuz.offscreen.window.Window("Avogadro");
-            run(window, opener);
+            Minecraft client = Minecraft.getMinecraft();
+            var source = client.currentScreen;
+            com.sbancuz.offscreen.api.OffscreenButtons.popOutHidden("Avogadro", true, window -> {
+                window.setFrameRateLimit(ViewerFramerate::offscreenLimit);
+                styleWindow(window);
+                var layout = DesktopLayout.measure(window);
+                layouts.put(window, layout);
+                window.guiScale(layout.initialScale);
+                try {
+                    com.sbancuz.offscreen.api.OffscreenAPI.setIcon(window,
+                            new net.minecraft.util.ResourceLocation("avogadro", "textures/gui/molecules_icon.png"));
+                } catch (java.io.IOException failure) {
+                    org.apache.logging.log4j.LogManager.getLogger("Avogadro")
+                            .warn("Could not load the viewer window icon", failure);
+                }
+                run(window, opener);
+            }, ClientProxy::afterScreenClosed, () -> {
+                if (source != null && client.currentScreen == source)
+                    client.displayGuiScreen(null);
+            }).run();
+        }
+
+        /** The desktop client area owns the panel background. */
+        private static void styleWindow(com.sbancuz.offscreen.window.Window window) {
+            long revision = UiThemes.paintRevision();
+            if (styleRevisions.getOrDefault(window, Long.MIN_VALUE) == revision)
+                return;
+            int panelColor = StructureStyle.PANEL();
+            window.setClearColor(panelColor);
+            window.setOpaqueContent(panelColor >>> 24 == 255);
+            styleRevisions.put(window, revision);
         }
 
         /**
          * Computes the scaled resolution for the current offscreen window dimensions.
          *
-         * @return scaled resolution instance
+         * @return scaled resolution
          */
         private static ScaledResolution resolution() {
             Minecraft mc = Minecraft.getMinecraft();
-            int width = mc.displayWidth, height = mc.displayHeight;
-            try {
-                mc.displayWidth = current().getPixelWidth();
-                mc.displayHeight = current().getPixelHeight();
-                return new ScaledResolution(mc);
-            } finally {
-                mc.displayWidth = width;
-                mc.displayHeight = height;
-            }
+            var window = current();
+            var layout = layouts.get(window);
+            int scale = layout == null ? new ScaledResolution(mc).getScaleFactor() : window.guiScale();
+            int guiWidth = layout == null
+                    ? Math.max(1, window.getGuiWidth())
+                    : Math.clamp(layout.pixelWidth / scale, 1, 540);
+            int guiHeight = layout == null
+                    ? Math.max(1, window.getGuiHeight())
+                    : Math.clamp(layout.pixelHeight / scale, 1, 380);
+            return new ScaledResolution(mc) {
+                @Override
+                public int getScaledWidth() {
+                    return guiWidth;
+                }
+
+                @Override
+                public int getScaledHeight() {
+                    return guiHeight;
+                }
+
+                @Override
+                public double getScaledWidth_double() {
+                    return guiWidth;
+                }
+
+                @Override
+                public double getScaledHeight_double() {
+                    return guiHeight;
+                }
+
+                @Override
+                public int getScaleFactor() {
+                    return scale;
+                }
+            };
         }
 
         /**
          * Opens a modular screen inside the active offscreen window.
          *
          * @param screen modular screen
+         * @param width viewer width in GUI units
+         * @param height viewer height in GUI units
+         * @param contentAlpha whether the viewer supplies per-pixel opacity
          */
-        private static void open(ModularScreen screen) {
+        private static void open(ModularScreen screen, int width, int height, boolean contentAlpha) {
             var window = current();
             screen.getContext().setSettings(new UISettings());
             new GuiScreenWrapper(screen);
@@ -261,7 +405,21 @@ final class ViewerWindows {
                 throw new IllegalStateException("Offscreen cannot host ModularUI screens");
             owners.put(screen, new WeakReference<>(window));
             screen.openParentOnClose(false);
-            window.push(new Hosted(delegate, screen));
+            window.push(new Hosted(delegate, screen, width, height, contentAlpha));
+            fitCurrent(window);
+        }
+
+        private static void fitCurrent(com.sbancuz.offscreen.window.Window window) {
+            var layout = layouts.get(window);
+            if (layout != null && window.getCurrentUI() instanceof Hosted hosted) {
+                int maxScale = layout.maximumScale(hosted.width, hosted.height);
+                int[] scales = java.util.Arrays.copyOf(GUI_SCALES, maxScale);
+                if (!window.setResizeScales(hosted.width, hosted.height, scales)) {
+                    window.clearResizeScales();
+                    window.setResizable(false);
+                    window.fitGui(hosted.width, hosted.height, Math.min(window.guiScale(), maxScale));
+                }
+            }
         }
 
         /**
@@ -278,6 +436,8 @@ final class ViewerWindows {
                 return;
             if (!window.pop())
                 window.destroy();
+            else
+                fitCurrent(window);
         }
 
         /**
@@ -294,6 +454,7 @@ final class ViewerWindows {
                 if (!window.pop())
                     return;
             }
+            fitCurrent(window);
         }
 
         /**
@@ -310,6 +471,8 @@ final class ViewerWindows {
     private static final class Hosted implements com.sbancuz.offscreen.api.HostUI {
         private final com.sbancuz.offscreen.api.HostUI delegate;
         private final ModularScreen screen;
+        private final int width, height;
+        private final Runnable background;
         private final ViewerFrameScope frames = new ViewerFrameScope();
         private final com.sbancuz.offscreen.scope.Scope scope;
         private int scopeDepth;
@@ -319,10 +482,18 @@ final class ViewerWindows {
          *
          * @param delegate delegate host UI
          * @param screen modular screen
+         * @param width viewer width in GUI units
+         * @param height viewer height in GUI units
+         * @param contentAlpha whether the viewer supplies per-pixel opacity
          */
-        private Hosted(com.sbancuz.offscreen.api.HostUI delegate, ModularScreen screen) {
+        private Hosted(com.sbancuz.offscreen.api.HostUI delegate, ModularScreen screen, int width, int height,
+                boolean contentAlpha) {
+            // A custom background tells Offscreen to retain the content alpha written by the table.
+            background = contentAlpha ? () -> {} : null;
             this.delegate = delegate;
             this.screen = screen;
+            this.width = width;
+            this.height = height;
             this.scope = new com.sbancuz.offscreen.scope.Scope() {
                 @Override
                 public void enter() {
@@ -336,6 +507,7 @@ final class ViewerWindows {
                         throw failure;
                     }
                 }
+
                 @Override
                 public void restore() {
                     try {
@@ -351,7 +523,7 @@ final class ViewerWindows {
         /**
          * Returns the rendering scope associated with this host UI.
          *
-         * @return scope instance
+         * @return scope
          */
         @Override
         public com.sbancuz.offscreen.scope.Scope scope() {
@@ -361,7 +533,7 @@ final class ViewerWindows {
         /**
          * Returns the underlying Minecraft GUI screen.
          *
-         * @return GUI screen instance
+         * @return GUI screen
          */
         @Override
         public net.minecraft.client.gui.GuiScreen getGuiScreen() {
@@ -386,7 +558,7 @@ final class ViewerWindows {
         }
 
         /**
-         * Processes raw input frame events. 1 *
+         * Processes raw input frame events.
          *
          * @param event frame input event
          * @param partialTicks partial tick time interpolation factor
@@ -399,7 +571,7 @@ final class ViewerWindows {
         /**
          * Renders the host UI frame within scoped boundaries and frame timing controls.
          *
-         * @param mc Minecraft client instance
+         * @param mc Minecraft client
          * @param x x screen position
          * @param y y screen position
          * @param partialTicks partial tick time interpolation factor
@@ -407,6 +579,11 @@ final class ViewerWindows {
          */
         @Override
         public void draw(Minecraft mc, int x, int y, float partialTicks, long now) {
+            var window = Backend.current();
+            if (window != null) {
+                Backend.styleWindow(window);
+                window.setBackground(background);
+            }
             frames.beginFrame();
             try {
                 delegate.draw(mc, x, y, partialTicks, now);

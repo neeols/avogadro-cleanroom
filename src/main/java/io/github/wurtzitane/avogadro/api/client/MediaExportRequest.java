@@ -12,9 +12,12 @@ import io.github.wurtzitane.avogadro.molecule.*;
 import net.minecraft.util.ResourceLocation;
 
 /**
- * Immutable export selection for media generation.
+ * Selects what to save and how to render it for a molecule, gallery, item card, atom view, or network export.
+ *
  * <p>
- * Arbitrary finite geometry need not be registered.
+ * Create the request with the desired model and export options, then submit it through the client export API. Creating
+ * a request alone does not start capture or save a file. A finite structure can be exported without first registering
+ * it. The request's settings do not change after construction.
  */
 public final class MediaExportRequest {
 

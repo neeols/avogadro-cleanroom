@@ -84,20 +84,23 @@ public final class MediaLayout {
             float nameScale = Math.clamp(Math.min(width, height) / 200f, 1f, 3.5f) * (float) options.textScale();
             float formulaScale = nameScale * .8f;
             String name = options.showName() ? names.apply(definition) : "";
+            nameScale = Math.max(1, (float) Math.floor(nameScale));
+            formulaScale = Math.max(1, (float) Math.floor(formulaScale));
             List<String> nameLines = MoleculeText.wrap(name, textWidth / nameScale, measure);
             MoleculeText.Line formula = options.showFormula() && !definition.formula().isBlank()
                     ? MoleculeText.plain(displayFormula(definition), measure, fontHeight)
                     : null;
             if (formula != null) {
-                formulaScale = Math.min(formulaScale, textWidth / Math.max(1f, formula.width()));
+                formulaScale = Math.max(1,
+                        (float) Math.floor(Math.min(formulaScale, textWidth / Math.max(1f, formula.width()))));
             }
             float formulaHeight = formula == null ? 0 : Math.max(fontHeight + 3, formula.height() + 2);
             float textHeight = nameLines.size() * (fontHeight + 2) * nameScale + formulaHeight * formulaScale;
             float textBudget = (height - padding * 2) * .5f;
             if (textHeight > textBudget) {
                 float fit = textBudget / textHeight;
-                nameScale *= fit;
-                formulaScale *= fit;
+                nameScale = Math.max(1, (float) Math.floor(nameScale * fit));
+                formulaScale = Math.max(1, (float) Math.floor(formulaScale * fit));
                 nameLines = MoleculeText.wrap(name, textWidth / nameScale, measure);
             }
             List<Label> labels = new ArrayList<>();
@@ -106,9 +109,15 @@ public final class MediaLayout {
                 cursor += (fontHeight + 2) * nameScale;
             }
             if (formula != null) {
-                labels.add(new Label(formula, formulaScale, cursor, true));
-                cursor += formulaHeight * formulaScale;
+                for (String line : MoleculeText.wrapComplete(displayFormula(definition), textWidth / formulaScale,
+                        measure, true)) {
+                    labels.add(new Label(MoleculeText.plain(line, measure, fontHeight), formulaScale, cursor, true));
+                    cursor += formulaHeight * formulaScale;
+                }
             }
+            if (cursor > top + height - padding * 2 - 24)
+                throw new IllegalArgumentException(
+                        "Export labels do not fit this canvas; increase width/height or disable labels");
             int modelTop = labels.isEmpty() ? top + padding : (int) Math.ceil(cursor) + padding;
             int modelHeight = Math.max(1, top + height - padding - modelTop);
             int modelWidth = width - padding * 2;

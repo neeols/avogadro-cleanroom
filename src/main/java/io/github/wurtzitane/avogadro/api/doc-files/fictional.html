@@ -1,27 +1,77 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Two fictional atom examples</title></head><body>
-<div class="av-guide">
-<nav class="av-breadcrumb" aria-label="Guide navigation"><a href="../../../../../../index.html">Avogadro API</a><a href="examples.html">All examples</a><a href="../package-summary.html">Common reference</a><a href="../client/package-summary.html">Client reference</a></nav>
-<p class="av-kicker">Avogadro guide · Minecraft 1.12.2 / Cleanroom</p>
-<h1>Two fictional atom examples</h1><p class="av-lead">An optional appendix for authored game elements. These examples illustrate the display API, not predictions of real chemistry or nuclear stability.</p>
-<div class="av-language"><span class="av-language-controls">Example language</span><noscript>Java, Groovy, and JSON variants are all shown below. Enable JavaScript to choose one.</noscript><span class="av-step"> Your choice applies across the guides.</span></div>
-<details><summary>Imports and complete companion files</summary><p>Examples are methods inside the downloadable companion classes. Copy the methods you need into your own class and keep the imports at the top. <code>GuideModels</code> contains the reusable chemical recipes; <code>GuideTasks</code> contains the operations. These files are documentation examples, not built-in library content.</p><p><a href="GuideModels.java">Java model recipes</a> · <a href="GuideTasks.java">Java operations</a> · <a href="ModelRecipes.groovy">Complete Groovy model script</a> · <a href="ClientRecipes.groovy.txt">Groovy client helpers</a></p><p>The complete Groovy model script can be saved as <code>groovy/postInit/avogadro_examples.groovy</code>. It includes the reusable <code>GuideModels</code> class and registers all ten chemical examples through the reloadable script registry. The separate client helper download is a reference for client integrations: keep it out of common postInit scripts and dedicated-server entry points. Java users should likewise copy common operations into their common class and keep screen/export operations in a client class.</p><pre><code class="language-java">import io.github.wurtzitane.avogadro.api.*;
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Two fictional atom examples</title>
+  </head>
+  <body>
+    <div class="av-guide">
+      <nav class="av-breadcrumb" aria-label="Guide navigation">
+        <a href="../../../../../../index.html">Avogadro API</a><a href="examples.html">All examples</a><a href="../package-summary.html">Java API for client and server</a><a href="../client/package-summary.html">Drawing and export API</a>
+      </nav>
+      <p class="av-kicker">Avogadro guide · Minecraft 1.12.2 / Cleanroom</p>
+      <h1>Two fictional atom examples</h1>
+      <p class="av-lead">
+        Give a fictional element the atom details you want players to inspect. The two examples
+        define Naquadah with electrons and with every electron removed; you supply the counts and
+        positions rather than asking Avogadro to predict them.
+      </p>
+
+      <div class="av-language">
+        <span class="av-language-controls">Example language</span><noscript>Java, Groovy, and JSON variants are all shown below. Enable JavaScript to choose
+          one.</noscript><span class="av-step"> Your choice applies across the guides.</span>
+      </div>
+      <details>
+        <summary>Java imports</summary>
+        <pre><code class="language-java">import io.github.wurtzitane.avogadro.api.*;
 import io.github.wurtzitane.avogadro.molecule.*;
 // Client code only:
 import io.github.wurtzitane.avogadro.api.client.*;
 import io.github.wurtzitane.avogadro.client.export.*;
 import java.util.List;
-import java.util.Map;</code></pre></details><h2 id="fictional-neutral">Naquadah: an invented neutral atom</h2><div class="av-example" data-example="fictional"><div data-language="java"><p class="av-step">Java · method inside your host class; imports and full files below.</p><pre><code class="language-java">public static MoleculeSpec fictionalNaquadah() {
+import java.util.Map;</code></pre>
+      </details>
+      <h2 id="fictional-neutral">Naquadah: an invented neutral atom</h2>
+      <p>
+        This example defines an invented neutral naquadah atom with 174 protons. The supplied
+        neutron count and electron shells determine the inspection display. Register the returned
+        definition to make it available in game; these values are game data, not a prediction that
+        this nucleus is stable.
+      </p>
+      <div class="av-example" data-example="fictional" data-register-example="guide:naquadah">
+        <div data-language="java">
+          <p class="av-step">Java · add this method to your class.</p>
+          <pre><code class="language-java">public static MoleculeSpec fictionalNaquadah() {
     // Fictional nucleus and chosen shell layout, not a prediction of a real element.
-    return AvogadroApi.builder(&quot;guide:naquadah&quot;).name(&quot;Naquadah (fictional)&quot;)
-            .atom(&quot;Nq&quot;, 0, 0, 0).noBonds()
-            .element(&quot;Nq&quot;, 174, 352, 2, 8, 18, 32, 50, 32, 18, 14).build();
-}</code></pre></div><div data-language="groovy"><p class="av-step">Groovy · same API; place methods in your script or client helper as described.</p><pre><code class="language-groovy">static MoleculeSpec fictionalNaquadah() {
+    return AvogadroApi.builder("guide:naquadah")
+        .name("Naquadah (fictional)")
+        .atom("Nq", 0, 0, 0)
+        .noBonds()
+        .element("Nq", 174, 352, 2, 8, 18, 32, 50, 32, 18, 14)
+
+        .build();
+}</code></pre>
+        </div>
+        <div data-language="groovy">
+          <p class="av-step">
+            Groovy · same API; place methods in your script or client helper as described.
+          </p>
+          <pre><code class="language-groovy">static MoleculeSpec fictionalNaquadah() {
     // Fictional nucleus and chosen shell layout, not a prediction of a real element.
-    return AvogadroApi.builder(&quot;guide:naquadah&quot;).name(&quot;Naquadah (fictional)&quot;)
-            .atom(&quot;Nq&quot;, 0, 0, 0).noBonds()
-            .element(&quot;Nq&quot;, 174, 352, 2, 8, 18, 32, 50, 32, 18, 14).build();
-}</code></pre></div><div data-language="json"><p class="av-step">JSON · one definition per file unless a different destination is shown.</p><pre><code class="language-json">{
+    return AvogadroApi.builder("guide:naquadah")
+        .name("Naquadah (fictional)")
+        .atom("Nq", 0, 0, 0)
+        .noBonds()
+        .element("Nq", 174, 352, 2, 8, 18, 32, 50, 32, 18, 14)
+
+        .build();
+}</code></pre>
+        </div>
+        <div data-language="json">
+          <p class="av-step">
+            JSON · one definition per file unless a different destination is shown.
+          </p>
+          <pre><code class="language-json">{
   &quot;name&quot;: &quot;Naquadah (fictional)&quot;,
   &quot;atoms&quot;: [
     {
@@ -48,15 +98,54 @@ import java.util.Map;</code></pre></details><h2 id="fictional-neutral">Naquadah:
       ]
     }
   }
-}</code></pre></div></div><p>The chosen shell counts sum to 174 and satisfy the API’s count limits. That validates the data format, not whether such an atom could exist. There is no standard atomic weight for Nq; do not advertise a standard-weight molecular mass.</p><h2 id="fictional-bare">The same fictional nucleus with every electron removed</h2><div class="av-example" data-example="fictional-ion"><div data-language="java"><p class="av-step">Java · method inside your host class; imports and full files below.</p><pre><code class="language-java">public static MoleculeSpec fictionalStrippedIon() {
+}</code></pre>
+        </div>
+      </div>
+      <p>
+        The chosen shell counts sum to 174 and satisfy the API’s count limits. That validates the
+        data format, not whether such an atom could exist. There is no standard atomic weight for
+        Nq; do not advertise a standard-weight molecular mass.
+      </p>
+      <h2 id="fictional-bare">The same fictional nucleus with every electron removed</h2>
+      <p>
+        This keeps the fictional nucleus but removes every electron by setting charge to +174 and
+        supplying no occupied shells. It tests how the atom viewer handles a bare nucleus; it does
+        not calculate the energy required to remove those electrons.
+      </p>
+      <div class="av-example" data-example="fictional-ion" data-register-example="guide:naquadah_nucleus" >
+        <div data-language="java">
+          <p class="av-step">Java · add this method to your class.</p>
+          <pre><code class="language-java">public static MoleculeSpec fictionalStrippedIon() {
     // Same fictional nucleus with no electrons: an illustration of explicit ion data.
-    return AvogadroApi.builder(&quot;guide:naquadah_nucleus&quot;).name(&quot;Bare naquadah nucleus (fictional)&quot;)
-            .atom(&quot;Nq&quot;, 0, 0, 0).noBonds().atomConfiguration(0, 174, 352, 174).build();
-}</code></pre></div><div data-language="groovy"><p class="av-step">Groovy · same API; place methods in your script or client helper as described.</p><pre><code class="language-groovy">static MoleculeSpec fictionalStrippedIon() {
+    return AvogadroApi.builder("guide:naquadah_nucleus")
+        .name("Bare naquadah nucleus (fictional)")
+        .atom("Nq", 0, 0, 0)
+        .noBonds()
+        .atomConfiguration(0, 174, 352, 174)
+
+        .build();
+}</code></pre>
+        </div>
+        <div data-language="groovy">
+          <p class="av-step">
+            Groovy · same API; place methods in your script or client helper as described.
+          </p>
+          <pre><code class="language-groovy">static MoleculeSpec fictionalStrippedIon() {
     // Same fictional nucleus with no electrons: an illustration of explicit ion data.
-    return AvogadroApi.builder(&quot;guide:naquadah_nucleus&quot;).name(&quot;Bare naquadah nucleus (fictional)&quot;)
-            .atom(&quot;Nq&quot;, 0, 0, 0).noBonds().atomConfiguration(0, 174, 352, 174).build();
-}</code></pre></div><div data-language="json"><p class="av-step">JSON · one definition per file unless a different destination is shown.</p><pre><code class="language-json">{
+    return AvogadroApi.builder("guide:naquadah_nucleus")
+        .name("Bare naquadah nucleus (fictional)")
+        .atom("Nq", 0, 0, 0)
+        .noBonds()
+        .atomConfiguration(0, 174, 352, 174)
+
+        .build();
+}</code></pre>
+        </div>
+        <div data-language="json">
+          <p class="av-step">
+            JSON · one definition per file unless a different destination is shown.
+          </p>
+          <pre><code class="language-json">{
   &quot;name&quot;: &quot;Bare naquadah nucleus (fictional)&quot;,
   &quot;atoms&quot;: [
     {
@@ -75,5 +164,70 @@ import java.util.Map;</code></pre></details><h2 id="fictional-neutral">Naquadah:
       &quot;electron_shells&quot;: []
     }
   }
-}</code></pre></div></div><p>A charge of +174 and no shell entries explicitly gives zero electrons. This demonstrates a nucleus-only inspection case. Stability, energy, radiation, and material properties are outside this rendering API.</p><nav class="av-pager" aria-label="Guide pages"><a href="build.html">← Build and integrate</a></nav>
-</div></body></html>
+}</code></pre>
+        </div>
+      </div>
+      <p>
+        A charge of +174 and no shell entries explicitly gives zero electrons. This demonstrates a
+        nucleus-only inspection case. Stability, energy, radiation, and material properties are
+        outside this rendering API.
+      </p>
+      <section class="av-call-guide">
+        <h2 id="fictional-call-sequence">Calls used in the examples</h2>
+        <table>
+          <caption>
+            Calls used in this guide
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Call or setting</th>
+              <th scope="col">Arguments</th>
+              <th scope="col">What it does</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <code><a href="../MoleculeBuilder.html#atom(java.lang.String,double,double,double)" >atom</a>(symbol, x, y, z)</code>
+              </td>
+              <td>Fictional symbol; position</td>
+              <td>Place the atom in your model.</td>
+            </tr>
+            <tr>
+              <td>
+                <code><a href="../MoleculeBuilder.html#noBonds()">noBonds</a>()</code>
+              </td>
+              <td>No arguments</td>
+              <td>Declare a model with no bonds.</td>
+            </tr>
+            <tr>
+              <td>
+                <code><a href="../MoleculeBuilder.html#element(java.lang.String,int,int,int...)" >element</a>(symbol, protons, mass, shells...)</code>
+              </td>
+              <td>Symbol; nuclear data; electron shells</td>
+              <td>Describe the fictional element used by this definition.</td>
+            </tr>
+            <tr>
+              <td>
+                <code><a href="../MoleculeBuilder.html#build()">build</a>()</code>
+              </td>
+              <td>No arguments</td>
+              <td>Return the definition; register it separately to make it available in game.</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          <strong>When you finish:</strong> A builder creates a model but does not add it to the
+          game. Java registrations use a name, called an owner, to group the definitions your mod
+          controls; choose your mod ID. A <code>RegistrationJob</code> lets you cancel pending work
+          or remove its installed set later. JSON and Groovy registrations use their file or script
+          loading rules instead. Keep drawing and exports in client code.
+        </p>
+      </section>
+
+<nav class="av-pager" aria-label="Guide navigation">
+        <a href="chirality.html">Previous: Show mirror-image molecules with SMILES</a><a href="matching.html">Next: Match items and fluids</a>
+      </nav>
+    </div>
+  </body>
+</html>

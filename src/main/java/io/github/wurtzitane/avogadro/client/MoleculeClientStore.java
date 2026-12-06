@@ -56,6 +56,11 @@ public final class MoleculeClientStore {
     /** Requested local reload task callable waiting to be submitted. */
     private static Callable<LocalLayers> requestedLocalReload;
 
+    /** True until the current local or synchronized snapshot has finished preparation. */
+    static boolean preparing() {
+        return preparation != null || localReload != null || requestedLocalReload != null || requested != null;
+    }
+
     /**
      * Holds local layer resource data structures.
      *

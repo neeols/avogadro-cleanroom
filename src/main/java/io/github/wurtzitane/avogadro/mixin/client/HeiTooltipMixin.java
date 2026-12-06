@@ -41,13 +41,13 @@ public abstract class HeiTooltipMixin {
      * Wraps the drawing method to execute within a scoped molecule tooltip context.
      *
      * @param stack item stack being rendered
-     * @param minecraft Minecraft client instance
+     * @param minecraft Minecraft client
      * @param lines tooltip text lines list
      * @param itemLines nested item lines list
      * @param x render X coordinate
      * @param y render Y coordinate
      * @param maxWidth maximum allowed width
-     * @param font font renderer instance
+     * @param font font used to measure or draw the text
      * @param layout layout rectangle consumer
      * @param original original operation invocation
      */
@@ -56,14 +56,15 @@ public abstract class HeiTooltipMixin {
             int x, int y, int maxWidth, FontRenderer font, Consumer<Rectangle> layout, Operation<Void> original) {
         try (var ignored = UiThemes.tooltip()) {
             FontRenderer themedFont = UiThemes.isScoped() ? PixelFont.wrap(font) : font;
-            MoleculeTooltips.withTooltip(() -> original.call(stack, minecraft, lines, itemLines, x, y, maxWidth, themedFont, layout));
+            MoleculeTooltips.withTooltip(
+                    () -> original.call(stack, minecraft, lines, itemLines, x, y, maxWidth, themedFont, layout));
         }
     }
 
     /**
      * Wraps event bus post calls to intercept render tooltip pre and post text events.
      *
-     * @param bus event bus instance
+     * @param bus event bus
      * @param event event being posted
      * @param original original operation invocation
      * @return {@code true} if event was canceled, {@code false} otherwise

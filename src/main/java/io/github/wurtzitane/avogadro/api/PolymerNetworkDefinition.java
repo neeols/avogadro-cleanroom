@@ -104,6 +104,11 @@ public final class PolymerNetworkDefinition {
     /** List of configurable parameters for this network family. */
     private final List<Parameter> parameters;
 
+    /** Viewer controls and chance operands compiled once with the immutable recipe. */
+    private final List<Parameter> controls;
+    private final List<com.google.gson.JsonPrimitive> chances;
+    private final boolean variableDefault;
+
     /** Structure assembly rules governing network expansion. */
     private final StructureAssembly assembly;
 
@@ -138,6 +143,12 @@ public final class PolymerNetworkDefinition {
             }
         });
 
+        controls = this.parameters.stream().filter(p -> !p.kind().equals("probability") || p.defaultValue() < 1)
+                .toList();
+        var operands = new java.util.ArrayList<com.google.gson.JsonPrimitive>();
+        collectChances(assembly.toJson(), operands);
+        chances = List.copyOf(operands);
+        variableDefault = variableComposition(defaults());
         fingerprint = hash(toJson().toString());
         preview(defaults());
     }
@@ -149,6 +160,68 @@ public final class PolymerNetworkDefinition {
      */
     public List<Parameter> parameters() {
         return parameters;
+    }
+
+    /**
+     * Returns viewer controls, omitting probability settings whose authored default is 100 percent.
+     *
+     * @return immutable visible controls in declaration order
+     */
+    public List<Parameter> controls() {
+        return controls;
+    }
+
+    /**
+     * Reports whether a request contains a chance below 100 percent, including constant assembly chances.
+     *
+     * @param request requested probabilities; omitted values use their authored defaults
+     * @return whether formula and mass labels should be hidden for this request
+     */
+    public boolean variableComposition(NetworkPreviewRequest request) {
+        for (var chance : chances) {
+            double resolved = chance.isNumber()
+                    ? chance.getAsDouble()
+                    : request.probabilities().getOrDefault(chance.getAsString(),
+                            parameters.stream().filter(p -> p.name().equals(chance.getAsString())).findFirst()
+                                    .orElseThrow().defaultValue());
+            if (resolved < 1)
+                return true;
+        }
+        return false;
+    }
+
+    /** Retains only immutable chance operands, avoiding a JSON copy during each item or viewer draw. */
+    private static void collectChances(com.google.gson.JsonElement value,
+            List<com.google.gson.JsonPrimitive> operands) {
+        var recipe = value.getAsJsonObject();
+        for (var entry : recipe.has("nodes") ? recipe.getAsJsonArray("nodes") : new com.google.gson.JsonArray()) {
+            var node = entry.getAsJsonObject();
+            switch (node.get("kind").getAsString()) {
+                case "choice" -> {
+                    operands.add(node.getAsJsonPrimitive("probability"));
+                    collectChances(node.get("present"), operands);
+                    collectChances(node.get("absent"), operands);
+                }
+                case "group", "repeat" -> collectChances(node.get("body"), operands);
+                default -> {
+                    /* Fragment metadata is not an assembly chance expression. */ }
+            }
+        }
+        for (var entry : recipe.has("random_links")
+                ? recipe.getAsJsonArray("random_links")
+                : new com.google.gson.JsonArray())
+            operands.add(entry.getAsJsonObject().getAsJsonPrimitive("probability"));
+    }
+
+    /**
+     * Checks the display policy for the definition's default network preview.
+     *
+     * @param definition any molecule definition, including ordinary non-network molecules
+     * @return true when a network chance is below 100 percent
+     */
+    public static boolean variableComposition(MoleculeDef definition) {
+        var recipe = of(definition);
+        return recipe != null && recipe.variableDefault;
     }
 
     /**

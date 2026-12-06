@@ -1,6 +1,7 @@
 package io.github.wurtzitane.avogadro.client;
 
 import io.github.wurtzitane.avogadro.api.ElementCatalog;
+import io.github.wurtzitane.avogadro.client.compat.DemonicaRenderScope;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -33,8 +34,7 @@ public final class PeriodicTableRenderer {
     public static final int ACCENT = 0xFF000000 | StructureStyle.ACCENT;
 
     /** Array of category classification strings. */
-    private static final String[] CATEGORIES = {"alkali", "alkaline", "transition", "metal", "metalloid", "nonmetal",
-            "halogen", "noble", "rare-earth", "actinoid"};
+    private static final java.util.List<String> CATEGORIES = PeriodicTableLayout.CATEGORIES;
 
     /** Precalculated array of category color values. */
     private static final int[] CATEGORY_COLORS = categoryColors();
@@ -49,7 +49,25 @@ public final class PeriodicTableRenderer {
      * @param selected atomic number of the currently selected element cell
      */
     public static void draw(PeriodicTableLayout.Layout layout, int hovered, int selected) {
-        try (var ignored = new PeriodicTableGraphics()) {
+        draw(layout, hovered, selected, null);
+    }
+
+    /** Draws a table with an optional widget-owned, short-lived category text pulse. */
+    static void draw(PeriodicTableLayout.Layout layout, int hovered, int selected, CategoryFlash flash) {
+        draw(layout, hovered, selected, flash, System.nanoTime());
+    }
+
+    /** A fixed animation timestamp lets cached artwork use exactly the same glyph colors as the screen. */
+    static void draw(PeriodicTableLayout.Layout layout, int hovered, int selected, CategoryFlash flash, long now) {
+        draw(layout, hovered, selected, flash, now, false);
+    }
+
+    /** World artwork keeps an opaque paper backing; GUI tables preserve the theme's alpha. */
+    static void draw(PeriodicTableLayout.Layout layout, int hovered, int selected, CategoryFlash flash, long now,
+            boolean paperBacking) {
+        try (var scope = DemonicaRenderScope.open(); var ignored = new PeriodicTableGraphics()) {
+            if (!paperBacking && ViewerWindows.currentWindow() != null)
+                GL11.glColorMask(true, true, true, true);
             GL20.glUseProgram(0);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
@@ -58,11 +76,18 @@ public final class PeriodicTableRenderer {
             PeriodicTableGraphics.activeTexture(GL13.GL_TEXTURE1);
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             PeriodicTableGraphics.activeTexture(GL13.GL_TEXTURE0);
+            GL11.glEnable(GL11.GL_BLEND);
+            org.lwjgl.opengl.GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE,
+                    GL11.GL_ONE_MINUS_SRC_ALPHA);
+            if (paperBacking) {
+                // Clear the entire cached canvas to the same paper RGB before either normal or peak artwork.
+                rect(0, 0, layout.width(), layout.height(), StructureStyle.PAPER() | 0xFF000000);
+            }
             float size = layout.cellSize();
-            float border = Math.max(.5f, size * .025f);
-            rect(0, 0, layout.width(), layout.height(), StructureStyle.BORDER());
+            float border = Math.max(.35f, size * .0125f);
+            border(0, 0, layout.width(), layout.height(), border, StructureStyle.BORDER());
             rect(border, border, layout.width() - border * 2, layout.height() - border * 2, StructureStyle.PANEL());
-            rect(layout.x(.7f), layout.y(.8f), size * 18.2f, size * 9.9f, StructureStyle.VIEW_BORDER());
+            border(layout.x(.7f), layout.y(.8f), size * 18.2f, size * 9.9f, border, StructureStyle.VIEW_BORDER());
             rect(layout.x(.7f) + border, layout.y(.8f) + border, size * 18.2f - border * 2, size * 9.9f - border * 2,
                     StructureStyle.PAPER());
             text(I18n.format("avogadro.periodic_table.title"), layout.x(.8f), layout.y(.24f), size * .43f, size * 16.6f,
@@ -86,19 +111,24 @@ public final class PeriodicTableRenderer {
             for (var cell : layout.cells()) {
                 var element = ElementCatalog.byAtomicNumber(cell.atomicNumber());
                 try (var ignoredCell = UiThemes.element("element/" + element.symbol())) {
-                int tile = ElementCard.color(element.symbol());
-                var box = cell.bounds();
-                float line = Math.max(.42f, size * .025f);
-                rect(box.x(), box.y(), box.width(), box.height(), UiThemes.color("table.grid", GRID));
-                rect(box.x() + line, box.y() + line, box.width() - line * 2, box.height() - line * 2, tile);
-                text(Integer.toString(element.atomicNumber()), box.x() + size * .075f, box.y() + size * .055f,
-                        size * .23f, size * .82f, ElementCard.numberColor(tile));
-                centered(element.symbol(), box.x() + size * .5f, box.y() + size * .365f, size * .48f,
-                        ElementCard.symbolColor(tile));
+                    int tile = ElementCard.color(element.symbol());
+                    var box = cell.bounds();
+                    float line = Math.max(.42f, size * .025f);
+                    var outer = PeriodicTableLayout.borderBounds(layout, cell, line);
+                    rect(outer.x(), outer.y(), outer.width(), outer.height(), UiThemes.color("table.grid", GRID));
+                    rect(box.x() + line, box.y() + line, box.width() - line * 2, box.height() - line * 2, tile);
+                    text(Integer.toString(element.atomicNumber()), box.x() + size * .075f, box.y() + size * .055f,
+                            size * .23f, size * .82f, ElementCard.numberColor(tile));
+                    int ink = ElementCard.symbolColor(tile);
+                    if (flash != null)
+                        ink = flash.color(element.category(), ink, now);
+                    try (var textInk = UiThemes.literalText(ink)) {
+                        centered(element.symbol(), box.x() + size * .5f, box.y() + size * .365f, size * .48f, ink);
+                    }
                 }
             }
             legend(layout);
-            outline(highlightedCell(layout, selected), size * .065f, StructureStyle.ACCENT());
+            outline(highlightedCell(layout, selected), Math.max(.5f, size * .0175f), StructureStyle.ACCENT());
             if (hovered != selected)
                 hoverOutline(layout, hovered);
         }
@@ -112,12 +142,13 @@ public final class PeriodicTableRenderer {
     private static void legend(PeriodicTableLayout.Layout layout) {
         var box = layout.legend();
         float size = layout.cellSize(), pitch = size * .49f;
-        for (int i = 0; i < CATEGORIES.length; i++) {
+        for (int i = 0; i < CATEGORIES.size(); i++) {
             int column = i / 5, row = i % 5;
             float x = box.x() + column * size * 4.48f, y = box.y() + row * pitch;
-            String category = CATEGORIES[i];
+            String category = CATEGORIES.get(i);
             rect(x, y + size * .025f, size * .27f, size * .27f, UiThemes.color("table.grid", GRID));
-            rect(x + size * .02f, y + size * .045f, size * .23f, size * .23f, UiThemes.color("table.category." + category, CATEGORY_COLORS[i]));
+            rect(x + size * .02f, y + size * .045f, size * .23f, size * .23f,
+                    UiThemes.color("table.category." + category, CATEGORY_COLORS[i]));
             text(I18n.format("avogadro.periodic_table.category." + category), x + size * .4f, y, size * .255f,
                     size * (column == 0 ? 3.9f : 3.5f), StructureStyle.MUTED());
         }
@@ -129,11 +160,11 @@ public final class PeriodicTableRenderer {
      * @return array of category color integers
      */
     private static int[] categoryColors() {
-        int[] colors = new int[CATEGORIES.length];
+        int[] colors = new int[CATEGORIES.size()];
         java.util.Arrays.fill(colors, StructureStyle.PAPER());
-        for (int i = 0; i < CATEGORIES.length; i++) {
+        for (int i = 0; i < CATEGORIES.size(); i++) {
             for (var element : ElementCatalog.elements()) {
-                if (!CATEGORIES[i].equals(element.category()))
+                if (!CATEGORIES.get(i).equals(element.category()))
                     continue;
                 colors[i] = element.color();
                 break;
@@ -149,7 +180,7 @@ public final class PeriodicTableRenderer {
      * @param hovered atomic number of the hovered element
      */
     static void hoverOutline(PeriodicTableLayout.Layout layout, int hovered) {
-        outline(highlightedCell(layout, hovered), layout.cellSize() * .06f, StructureStyle.INK());
+        outline(highlightedCell(layout, hovered), Math.max(.5f, layout.cellSize() * .0175f), StructureStyle.INK());
     }
 
     /**
@@ -178,6 +209,14 @@ public final class PeriodicTableRenderer {
         rect(box.x(), box.y() + box.height() - line, box.width(), line, color);
         rect(box.x(), box.y(), line, box.height(), color);
         rect(box.x() + box.width() - line, box.y(), line, box.height(), color);
+    }
+
+    /** Draws an outline without placing opaque color behind the translucent interior. */
+    private static void border(float x, float y, float width, float height, float line, int color) {
+        rect(x, y, width, line, color);
+        rect(x, y + height - line, width, line, color);
+        rect(x, y + line, line, height - 2 * line, color);
+        rect(x + width - line, y + line, line, height - 2 * line, color);
     }
 
     /**
@@ -237,7 +276,9 @@ public final class PeriodicTableRenderer {
         GlStateManager.pushMatrix();
         GlStateManager.translate(x, y, 0);
         GlStateManager.scale(scale, scale, 1);
-        font.drawString(value, 0, 0, color, false);
+        try (var ink = UiThemes.literalText(color)) {
+            font.drawString(value, 0, 0, color, false);
+        }
         GlStateManager.popMatrix();
         GlStateManager.color(1, 1, 1, 1);
     }

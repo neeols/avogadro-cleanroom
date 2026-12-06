@@ -15,7 +15,7 @@ public final class PeriodicTableProbe implements Function<ITheOneProbe, Void> {
     /**
      * Applies and registers the periodic table entity display override with The One Probe.
      *
-     * @param probe TheOneProbe API instance
+     * @param probe TheOneProbe API
      * @return {@code null}
      */
     @Override

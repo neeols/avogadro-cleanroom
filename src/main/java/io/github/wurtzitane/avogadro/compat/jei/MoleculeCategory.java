@@ -8,6 +8,7 @@ import io.github.wurtzitane.avogadro.Config;
 import io.github.wurtzitane.avogadro.client.AtomicPreview;
 import io.github.wurtzitane.avogadro.client.ExaminerPresentation;
 import io.github.wurtzitane.avogadro.client.MoleculeCamera;
+import io.github.wurtzitane.avogadro.client.MoleculeCardLayout;
 import io.github.wurtzitane.avogadro.client.MoleculeCategoryStyle;
 import io.github.wurtzitane.avogadro.client.MoleculeLabelBacking;
 import io.github.wurtzitane.avogadro.client.MoleculeRenderer;
@@ -20,6 +21,7 @@ import io.github.wurtzitane.avogadro.molecule.MoleculeStore;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
@@ -38,9 +40,6 @@ import mezz.jei.api.recipe.IRecipeWrapper;
 
 /** A compact molecule card; only its model viewport consumes drag input. */
 public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.Entry> {
-
-    /** X coordinate position for the help button icon. */
-    private static final int HELP_X = 166;
 
     /** Y coordinate position for the help button icon. */
     private static final int HELP_Y = 6;
@@ -87,6 +86,31 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
     /** Weak map associating recipe layouts with entries. */
     private static final java.util.Map<IRecipeLayout, Entry> layouts = new java.util.WeakHashMap<>();
 
+    /** Tracks native slots already created in a live recipe layout. */
+    private static final java.util.Map<IRecipeLayout, Boolean> slotStates = new java.util.WeakHashMap<>();
+    /** Keeps each host's slot drawable available when its preference changes. */
+    private static final java.util.Map<IRecipeLayout, IDrawable> slotBackgrounds = new java.util.WeakHashMap<>();
+
+    /** Updates existing native layouts after the player changes the slot preference. */
+    public static void refreshItemSlots() {
+        layouts.forEach(MoleculeCategory::updateItemSlot);
+    }
+
+    /** Initializes a visible slot or removes the contents and background of an existing hidden slot. */
+    private static void updateItemSlot(IRecipeLayout layout, Entry entry) {
+        boolean visible = entry.showsItemSlot();
+        if (visible) {
+            layout.getItemStacks().init(0, true, 4, 4);
+            layout.getItemStacks().setBackground(0, slotBackgrounds.get(layout));
+            layout.getItemStacks().set(0, entry.inputs());
+            slotStates.put(layout, true);
+        } else if (Boolean.TRUE.equals(slotStates.get(layout))) {
+            layout.getItemStacks().set(0, List.of());
+            layout.getItemStacks().setBackground(0, null);
+            slotStates.put(layout, false);
+        }
+    }
+
     /**
      * Returns the recipe entry associated with a given layout.
      *
@@ -129,11 +153,20 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
      */
     public MoleculeCategory(IGuiHelper helper) {
         background = new IDrawable() {
-            @Override public int getWidth() { return 180; }
-            @Override public int getHeight() { return 96; }
-            @Override public void draw(Minecraft minecraft, int x, int y) {
+            @Override
+            public int getWidth() {
+                return cardLayout().width();
+            }
+
+            @Override
+            public int getHeight() {
+                return cardLayout().height();
+            }
+
+            @Override
+            public void draw(Minecraft minecraft, int x, int y) {
                 try (var ignored = UiThemes.scope("recipe_card", "root/background")) {
-                    net.minecraft.client.gui.Gui.drawRect(x, y, x + 180, y + 96,
+                    net.minecraft.client.gui.Gui.drawRect(x, y, x + getWidth(), y + getHeight(),
                             UiThemes.color("recipe.background", 0xFFFAF8F2));
                 }
             }
@@ -141,6 +174,18 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
         // A complete texture mapped onto a 16 px tab icon; no molecule definition is registered.
         icon = helper.createDrawable(ICON, 0, 0, 16, 16, 16, 16);
         slot = helper.getSlotDrawable();
+    }
+
+    /** Uses one layout for native category size, model fitting, help placement and all input bounds. */
+    private static MoleculeCardLayout cardLayout() {
+        Minecraft mc = Minecraft.getMinecraft();
+        var resolution = new ScaledResolution(mc);
+        // HEI reserves 68 pixels outside its panel, fontHeight + 23 for its header and 14 per recipe gutter.
+        int panelHeight = Math.min(Math.max(175, resolution.getScaledHeight() - 68),
+                mezz.jei.config.Config.getMaxRecipeGuiHeight());
+        return MoleculeCardLayout.current(PixelFont.renderer().FONT_HEIGHT).fit(
+                Math.max(100, resolution.getScaledWidth() - 36),
+                Math.max(96, panelHeight - mc.fontRenderer.FONT_HEIGHT - 37));
     }
 
     /**
@@ -176,7 +221,7 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
     /**
      * Returns the category background drawable.
      *
-     * @return background drawable instance
+     * @return background drawable
      */
     @Override
     public IDrawable getBackground() {
@@ -186,7 +231,7 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
     /**
      * Returns the category tab icon drawable.
      *
-     * @return icon drawable instance
+     * @return icon drawable
      */
     @Override
     public IDrawable getIcon() {
@@ -196,18 +241,15 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
     /**
      * Populates recipe layout slots and ingredients for a given recipe entry.
      *
-     * @param layout recipe layout instance
+     * @param layout recipe layout
      * @param entry recipe entry
      * @param ingredients JEI ingredients container
      */
     @Override
     public void setRecipe(IRecipeLayout layout, Entry entry, IIngredients ingredients) {
         layouts.put(layout, entry);
-        if (!entry.inputs().isEmpty()) {
-            layout.getItemStacks().init(0, true, 4, 4);
-            layout.getItemStacks().setBackground(0, slot);
-            layout.getItemStacks().set(0, entry.inputs());
-        }
+        slotBackgrounds.put(layout, slot);
+        updateItemSlot(layout, entry);
     }
 
     /**
@@ -228,22 +270,43 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
      * @return list of molecule definitions
      */
     static List<MoleculeDef> sortedDefinitions() {
-        return MoleculeStore.view().sortedDefinitions();
+        var source = MoleculeStore.view().sortedDefinitions();
+        var cached = visibleDefinitions;
+        if (cached == null || cached.source != source) {
+            cached = new VisibleDefinitions(source,
+                    source.stream().filter(definition -> definition.presentation().heiVisible()).toList());
+            visibleDefinitions = cached;
+        }
+        return cached.visible;
+    }
+
+    /** Reuses visibility filtering until the immutable molecule snapshot changes. */
+    private static volatile VisibleDefinitions visibleDefinitions;
+
+    /** Keeps the source and filtered result together when a reload replaces the cached pair. */
+    private record VisibleDefinitions(List<MoleculeDef> source, List<MoleculeDef> visible) {
     }
 
     /** Recipe wrapper representing an individual molecule display entry card. */
     public static final class Entry implements IRecipeWrapper {
         private final MoleculeDef definition;
+        /** Optional fixed presentation for hosts that supply their own card bounds and measuring font. */
+        private final MoleculeCardLayout fixedLayout;
+        private final FontRenderer measuringFont;
         private final List<ItemStack> inputs;
         private final List<net.minecraftforge.fluids.FluidStack> fluids;
         private final String nameKey;
         private final String fallbackName;
-        private final int sphereSize;
-        private final int cubeSize;
+        private int sphereSize;
+        private int cubeSize;
         private final MoleculeCamera camera = new MoleculeCamera(96, 88);
         private final MoleculeLabelBacking labelBacking;
         private Config.RenderingMode cameraMode = Config.RENDERING_MODE.get();
         private Labels labels;
+        /** Last viewport dimensions whose full-geometry fit sizes were prepared. */
+        private MoleculeCardLayout fittedLayout;
+        /** Independent scroll positions retain all name/formula lines without ellipses. */
+        private int nameScroll, formulaScroll;
         private long nameRevision = Long.MIN_VALUE;
         private String cachedName;
         private boolean atomicClick;
@@ -255,18 +318,54 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
          * @param definition molecule definition
          */
         public Entry(MoleculeDef definition) {
+            this(definition, null, null);
+        }
+
+        /**
+         * Binds input and label measurements to an explicitly supplied presentation. Both values must be supplied
+         * together; the regular HEI path reads live settings instead.
+         *
+         * @param definition shared molecule definition
+         * @param layout fixed card bounds, or null for the current HEI panel
+         * @param font text-measuring renderer, or null for the live game font
+         */
+        Entry(MoleculeDef definition, MoleculeCardLayout layout, FontRenderer font) {
+            if ((layout == null) != (font == null))
+                throw new IllegalArgumentException("Supply both layout and font");
+            this.fixedLayout = layout;
+            this.measuringFont = font;
             this.definition = definition;
             labelBacking = new MoleculeLabelBacking(definition.structure());
             nameKey = "molecule." + id().getNamespace() + "." + id().getPath().replace('/', '.');
             fallbackName = readableName(id().getPath());
-            sphereSize = MoleculeViewport.fitSize(definition.structure(), 72, 96, 88, false);
-            cubeSize = MoleculeViewport.fitSize(definition.structure(), 72, 96, 88, true);
             List<ItemStack> items = new ArrayList<>();
             if (definition.generateItem())
                 items.add(io.github.wurtzitane.avogadro.item.MoleculeItems.stack(definition));
             items.addAll(MoleculeStore.associatedItems(definition));
+            items.removeIf(ItemStack::isEmpty);
             inputs = List.copyOf(items);
             fluids = MoleculeStore.associatedFluids(definition);
+        }
+
+        /** Uses the same bounds for hit testing, text and rendering. */
+        private MoleculeCardLayout entryLayout() {
+            return (fixedLayout == null ? cardLayout() : fixedLayout).withItemSlot(showsItemSlot());
+        }
+
+        /**
+         * Reports whether this card should initialize a native HEI item slot.
+         *
+         * @return true only when an item exists and the definition or player enables the slot
+         */
+        public boolean showsItemSlot() {
+            Boolean override = definition.presentation().heiItemSlot();
+            return !inputs.isEmpty() && (fixedLayout == null || fixedLayout.itemSlot())
+                    && (override == null ? Config.RECIPE_ITEM_SLOTS.get() : override);
+        }
+
+        /** Measurements may be supplied by an embedding host without requiring a game singleton. */
+        private FontRenderer entryFont() {
+            return measuringFont == null ? PixelFont.renderer() : measuringFont;
         }
 
         /**
@@ -281,7 +380,7 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
         /**
          * Returns the molecule definition.
          *
-         * @return molecule definition instance
+         * @return molecule definition
          */
         public MoleculeDef definition() {
             return definition;
@@ -317,7 +416,7 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
         /**
          * Renders the 3D molecule viewport, name labels, formulas, and help icon.
          *
-         * @param minecraft Minecraft client instance
+         * @param minecraft Minecraft client
          * @param width card width
          * @param height card height
          * @param mouseX mouse X coordinate
@@ -332,13 +431,24 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
 
         private void drawThemedInfo(Minecraft minecraft, int width, int height, int mouseX, int mouseY) {
             syncCameraMode();
+            MoleculeCardLayout layout = entryLayout();
+            if (!layout.equals(fittedLayout)) {
+                camera.resizeViewport(layout.modelWidth(), layout.modelHeight());
+                int requested = Math.min(layout.modelWidth(), layout.modelHeight()) - 12;
+                sphereSize = MoleculeViewport.fitSize(definition.structure(), requested, layout.modelWidth(),
+                        layout.modelHeight(), false);
+                cubeSize = MoleculeViewport.fitSize(definition.structure(), requested, layout.modelWidth(),
+                        layout.modelHeight(), true);
+                fittedLayout = layout;
+            }
             camera.rendered();
             long now = System.nanoTime();
             float automaticYaw = MoleculeRenderer.rotationAngle();
             if (camera.isDragging()) {
                 int button = camera.draggingButton();
                 if (Mouse.isButtonDown(button) && Display.isActive()) {
-                    if (Math.abs(mouseX - pressX) + Math.abs(mouseY - pressY) > 4) atomicClick = false;
+                    if (Math.abs(mouseX - pressX) + Math.abs(mouseY - pressY) > 4)
+                        atomicClick = false;
                     camera.drag(mouseX, mouseY, button);
                 } else {
                     atomicClick = false;
@@ -347,43 +457,84 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
             }
             int size = Config.CUBIC_ATOMS.get() ? cubeSize : sphereSize;
             float yaw = camera.yaw(automaticYaw, now), pitch = camera.pitch(now);
-            if (!AtomicPreview.draw(definition, 80, 4, 96, 88, size, yaw, pitch, camera.panX(), camera.panY(),
-                    camera.zoom(), 0, 0, 180, 96, camera.animationTime(now)))
-                MoleculeRenderer.renderInViewport(definition.structure(), 80, 4, 96, 88, size, yaw, pitch,
-                        camera.panX(), camera.panY(), camera.zoom(), 0, 0, 180, 96);
-            labelBacking.prepare(80, 4, 96, 88, size, yaw, pitch, camera.panX(), camera.panY(), camera.zoom(),
-                    Config.CUBIC_ATOMS.get(), now);
+            if (!AtomicPreview.draw(definition, 4, 4, layout.modelWidth(), layout.height() - 8, size, yaw, pitch,
+                    camera.panX(), camera.panY() + 6, camera.zoom(), 0, 0, layout.width(), layout.height(),
+                    camera.animationTime(now)))
+                MoleculeRenderer.renderInViewport(definition.structure(), 4, 4, layout.modelWidth(),
+                        layout.height() - 8, size, yaw, pitch, camera.panX(), camera.panY() + 6, camera.zoom(), 0, 0,
+                        layout.width(), layout.height());
+            labelBacking.prepare(4, 4, layout.modelWidth(), layout.height() - 8, size, yaw, pitch, camera.panX(),
+                    camera.panY() + 6, camera.zoom(), Config.CUBIC_ATOMS.get(), now);
             MoleculeCategoryStyle.Palette colors = MoleculeCategoryStyle.palette();
             FontRenderer font = PixelFont.wrap(minecraft.fontRenderer);
             refreshLabels(font);
-            for (int i = 0; i < labels.lines().size(); i++) {
-                PositionedLabel label = labels.lines().get(i);
-                try (var ignored = UiThemes.scope("recipe_card", "root/labels/" + (label.formula() ? "formula" : "name-" + i))) {
-                    float right = 4 + label.line().width() * label.scale();
-                    float bottom = label.top() + label.line().height() * label.scale();
-                    float opacity = labelBacking.opacity(i, 4, label.top(), right, bottom);
+            drawLabels(font, layout, false, colors.primary());
+            drawLabels(font, layout, true, colors.secondary());
+            GL11.glPushMatrix();
+            try {
+                GL11.glTranslatef(layout.helpLeft(), HELP_Y, 0);
+                GL11.glScalef(HELP_SIZE / 14f, HELP_SIZE / 14f, 1);
+                ExaminerPresentation.drawInfoIcon(0, 0, insideHelp(mouseX, mouseY), colors.secondary());
+            } finally {
+                GL11.glPopMatrix();
+            }
+        }
+
+        /** Draws complete visible rows at their configured size, plus a scrollbar when more rows exist. */
+        private void drawLabels(FontRenderer font, MoleculeCardLayout layout, boolean formula, int color) {
+            List<MoleculeText.Line> lines = formula ? labels.formulas() : labels.names();
+            int visible = formula ? layout.formulaLines() : layout.nameLines();
+            int offset = formula ? formulaScroll : nameScroll;
+            int left = formula ? 4 : layout.nameLeft(),
+                    top = formula ? layout.formulaTop(visibleNameRows()) : layout.nameTop();
+            int areaWidth = formula ? layout.formulaWidth() : layout.nameWidth();
+            int areaHeight = formula ? layout.formulaHeight() : layout.nameHeight();
+            float scale = formula ? layout.formulaScale() : layout.nameScale();
+            float step = formula ? layout.formulaStep() : layout.nameStep();
+            for (int i = 0; i < visible && i + offset < lines.size(); i++) {
+                MoleculeText.Line line = lines.get(i + offset);
+                float y = top + i * step;
+                var inkBounds = line.inkBounds(font, left, y, scale);
+                float right = inkBounds.x + inkBounds.width, bottom = inkBounds.y + inkBounds.height;
+                try (var ignored = UiThemes.scope("recipe_card",
+                        "root/labels/" + (formula ? "formula" : "name-" + i))) {
+                    float opacity = labelBacking.opacity((formula ? layout.nameLines() : 0) + i, inkBounds.x,
+                            inkBounds.y, right, bottom);
                     int backing = UiThemes.color("recipe.label.background", 0xDDF8F8F8);
                     int alpha = Math.round((backing >>> 24) * opacity);
                     if (alpha > 0) {
                         boolean alphaTest = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
                         net.minecraft.client.renderer.GlStateManager.disableAlpha();
-                        net.minecraft.client.gui.Gui.drawRect(2, (int) label.top() - 2,
-                                (int) Math.ceil(right) + 2, (int) Math.ceil(bottom) + 2,
-                                (backing & 0xFFFFFF) | alpha << 24);
-                        if (alphaTest) net.minecraft.client.renderer.GlStateManager.enableAlpha();
+                        // Equal padding follows the actual ink, rather than invisible font leading.
+                        // Limit it to the row pitch so adjacent translucent backings never overlap.
+                        float padding = Math.min(2 * scale, Math.max(0, (step - inkBounds.height) / 2));
+                        float physical = PixelFont.physicalScale();
+                        if (physical > 0)
+                            padding = (float) Math.floor(padding * physical) / physical;
+                        GL11.glPushMatrix();
+                        try {
+                            GL11.glTranslatef(inkBounds.x - padding, inkBounds.y - padding, 0);
+                            GL11.glScalef(inkBounds.width + 2 * padding, inkBounds.height + 2 * padding, 1);
+                            net.minecraft.client.gui.Gui.drawRect(0, 0, 1, 1, (backing & 0xffffff) | alpha << 24);
+                        } finally {
+                            GL11.glPopMatrix();
+                        }
+                        if (alphaTest)
+                            net.minecraft.client.renderer.GlStateManager.enableAlpha();
                     }
-                    label.line().draw(font, 4, label.top(), label.scale(),
-                            UiThemes.color(label.formula() ? "recipe.text.secondary" : "recipe.text.primary",
-                                    label.formula() ? colors.secondary() : colors.primary()));
+                    int ink = UiThemes.color(formula ? "recipe.text.secondary" : "recipe.text.primary", color);
+                    try (var literal = UiThemes.literalText(ink)) {
+                        line.draw(font, left, y, scale, ink);
+                    }
                 }
             }
-            GL11.glPushMatrix();
-            try {
-                GL11.glTranslatef(HELP_X, HELP_Y, 0);
-                GL11.glScalef(HELP_SIZE / 14f, HELP_SIZE / 14f, 1);
-                ExaminerPresentation.drawInfoIcon(0, 0, insideHelp(mouseX, mouseY), colors.secondary());
-            } finally {
-                GL11.glPopMatrix();
+            if (lines.size() > visible) {
+                int thumb = Math.max(3, areaHeight * visible / lines.size());
+                int y = top + (areaHeight - thumb) * offset / (lines.size() - visible);
+                net.minecraft.client.gui.Gui.drawRect(left + areaWidth + 1, top, left + areaWidth + 3, top + areaHeight,
+                        UiThemes.color("scrollbar.track", 0xffdeded8));
+                net.minecraft.client.gui.Gui.drawRect(left + areaWidth + 1, y, left + areaWidth + 3, y + thumb,
+                        UiThemes.color("scrollbar.thumb", 0xff8a8a80));
             }
         }
 
@@ -398,9 +549,11 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
         public List<String> getTooltipStrings(int mouseX, int mouseY) {
             if (camera.isDragging())
                 return List.of();
-            refreshLabels(PixelFont.renderer());
-            if (mouseX >= 4 && mouseX < 74 && mouseY >= 30 && mouseY < labels.nameBottom())
+            refreshLabels(entryFont());
+            if (labels.layout().overName(mouseX, mouseY, visibleNameRows()))
                 return labels.fullName();
+            if (labels.layout().overFormula(mouseX, mouseY, visibleNameRows()))
+                return labels.fullFormula();
             if (insideHelp(mouseX, mouseY)) {
                 refreshInstructions();
                 List<String> lines = prerendered()
@@ -424,7 +577,7 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
          * @return {@code true} if toggled successfully, {@code false} otherwise
          */
         public boolean togglePause(int mouseX, int mouseY) {
-            if (!insideViewport(mouseX, mouseY))
+            if (!insideModel(mouseX, mouseY))
                 return false;
             syncCameraMode();
             camera.rendered();
@@ -443,7 +596,7 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
         /**
          * Handles mouse click events within the recipe card view.
          *
-         * @param minecraft Minecraft client instance
+         * @param minecraft Minecraft client
          * @param mouseX mouse X coordinate
          * @param mouseY mouse Y coordinate
          * @param button mouse button index
@@ -453,8 +606,8 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
         public boolean handleClick(Minecraft minecraft, int mouseX, int mouseY, int button) {
             atomicClick = false;
             if (prerendered())
-                return insideViewport(mouseX, mouseY);
-            if (!insideViewport(mouseX, mouseY))
+                return insideModel(mouseX, mouseY);
+            if (!insideModel(mouseX, mouseY))
                 return false;
             if (button == 2) {
                 camera.reset();
@@ -479,7 +632,8 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
         public boolean handleMouseDrag(int mouseX, int mouseY, int button, long elapsed) {
             if (prerendered())
                 return false;
-            if (Math.abs(mouseX - pressX) + Math.abs(mouseY - pressY) > 4) atomicClick = false;
+            if (Math.abs(mouseX - pressX) + Math.abs(mouseY - pressY) > 4)
+                atomicClick = false;
             return camera.drag(mouseX, mouseY, button);
         }
 
@@ -499,7 +653,8 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
             boolean inspect = atomicClick && button == 0;
             atomicClick = false;
             boolean handled = camera.release(button, MoleculeRenderer.rotationAngle(), System.nanoTime());
-            if (handled && inspect) io.github.wurtzitane.avogadro.client.MoleculeExaminer.openAtom(definition);
+            if (handled && inspect)
+                io.github.wurtzitane.avogadro.client.MoleculeExaminer.openAtom(definition);
             return handled;
         }
 
@@ -513,14 +668,31 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
          */
         @Override
         public boolean handleMouseScroll(int mouseX, int mouseY, int delta) {
+            if (delta == 0)
+                return false;
+            MoleculeCardLayout layout = entryLayout();
+            refreshLabels(entryFont());
+            if (layout.overName(mouseX, mouseY, visibleNameRows())
+                    || layout.overFormula(mouseX, mouseY, visibleNameRows())) {
+                int direction = Integer.compare(delta, 0);
+                if (layout.overName(mouseX, mouseY, visibleNameRows()))
+                    nameScroll = Math.clamp(nameScroll - direction, 0,
+                            Math.max(0, labels.names().size() - layout.nameLines()));
+                else
+                    formulaScroll = Math.clamp(formulaScroll - direction, 0,
+                            Math.max(0, labels.formulas().size() - layout.formulaLines()));
+                return true;
+            }
             if (prerendered())
-                return insideViewport(mouseX, mouseY);
-            return insideViewport(mouseX, mouseY) && camera.scroll(delta, mouseX - 128, mouseY - 48);
+                return insideModel(mouseX, mouseY);
+            return insideModel(mouseX, mouseY) && camera.scroll(delta, mouseX - layout.width() / 2,
+                    mouseY - layout.modelTop() - layout.modelHeight() / 2 - 6);
         }
 
         /** Atomic cards remain live because their particle animation is not a cached molecular frame. */
         private boolean prerendered() {
-            return !AtomicPreview.supports(definition) && Config.RENDERING_MODE.get() == Config.RenderingMode.PRERENDERED;
+            return !AtomicPreview.supports(definition)
+                    && Config.RENDERING_MODE.get() == Config.RenderingMode.PRERENDERED;
         }
 
         /**
@@ -537,93 +709,87 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
             return cachedName;
         }
 
+        /** Visible name rows determine both formula placement and label input regions. */
+        private int visibleNameRows() {
+            return labels == null
+                    ? entryLayout().nameLines()
+                    : Math.min(labels.layout().nameLines(), labels.names().size());
+        }
+
         /**
          * Refreshes text label measurements if scaling or resources have changed.
          *
-         * @param font font renderer instance
+         * @param font font used to measure or draw the text
          */
         private void refreshLabels(FontRenderer font) {
-            double scale = Config.TEXT_SCALE.get();
+            MoleculeCardLayout layout = entryLayout();
             long revision = MoleculeCategoryStyle.reloadRevision();
-            if (labels == null || !labels.matches(font, scale, revision))
-                labels = measureLabels(font, scale, revision);
+            if (labels == null || !labels.matches(font, layout, revision)) {
+                labels = measureLabels(font, layout, revision);
+                nameScroll = formulaScroll = 0;
+            }
         }
 
         /**
          * Measures and constructs positioning data for name and formula labels.
          *
-         * @param font font renderer instance
-         * @param configured configured text scale factor
+         * @param font font used to measure or draw the text
+         * @param layout current card dimensions and text settings
          * @param revision resource revision hash
          * @return constructed {@link Labels}
          */
-        private Labels measureLabels(FontRenderer font, double configured, long revision) {
-            String text = displayName();
-            float requested = (float) configured;
-            float single = Math.min(requested,
-                    Math.min(70f / Math.max(1, font.getStringWidth(text)), 24f / font.FONT_HEIGHT));
-            float wrapped = Math.min(requested, 24f / (font.FONT_HEIGHT * 2 + 2));
-            float scale = Math.max(single, wrapped);
-            List<String> lines = single >= wrapped
-                    ? List.of(text)
-                    : MoleculeText.wrap(text, 70 / scale, font::getStringWidth);
-            List<PositionedLabel> measured = new ArrayList<>(lines.size() + 1);
-            for (int index = 0; index < lines.size(); index++) {
-                measured.add(new PositionedLabel(
-                        MoleculeText.plain(lines.get(index), font::getStringWidth, font.FONT_HEIGHT),
-                        30 + index * (font.FONT_HEIGHT + 2) * scale, scale, false));
-            }
-            MoleculeText.Line formula = MoleculeText.formula(
-                    io.github.wurtzitane.avogadro.item.MoleculeItems.displayFormula(definition), font::getStringWidth,
-                    font.FONT_HEIGHT);
-            float formulaScale = Math.min(requested,
-                    Math.min(70f / Math.max(1f, formula.width()), 27f / Math.max(1f, formula.height())));
-            measured.add(new PositionedLabel(formula, 59, formulaScale, true));
-            boolean clipped = !String.join("", lines).replaceAll("\\s+", "").equals(text.replaceAll("\\s+", ""));
-            float nameBottom = 30 + (lines.size() * (font.FONT_HEIGHT + 2) - 2) * scale;
-            return new Labels(font, configured, revision, font.FONT_HEIGHT, font.getUnicodeFlag(), font.getBidiFlag(),
-                    List.copyOf(measured), nameBottom, clipped ? List.of(text) : List.of());
+        private Labels measureLabels(FontRenderer font, MoleculeCardLayout layout, long revision) {
+            String name = displayName();
+            String formula = io.github.wurtzitane.avogadro.api.ChemicalFormula
+                    .display(io.github.wurtzitane.avogadro.item.MoleculeItems.displayFormula(definition));
+            List<String> names = MoleculeText.wrapComplete(name, layout.nameWidth() / layout.nameScale(),
+                    font::getStringWidth, false);
+            List<String> formulas = MoleculeText.wrapComplete(formula, layout.formulaWidth() / layout.formulaScale(),
+                    font::getStringWidth, true);
+            return new Labels(font, layout, revision, font.getUnicodeFlag(), font.getBidiFlag(),
+                    names.stream().map(s -> MoleculeText.plain(s, font::getStringWidth, font.FONT_HEIGHT)).toList(),
+                    formulas.stream().map(s -> MoleculeText.plain(s, font::getStringWidth, font.FONT_HEIGHT)).toList(),
+                    overflowTooltip(name, names.size() > layout.nameLines(), font, false),
+                    overflowTooltip(formula, formulas.size() > layout.formulaLines(), font, true));
         }
 
-        /**
-         * Record representing a positioned text line label.
-         *
-         * @param line text line
-         * @param top top Y coordinate
-         * @param scale scale factor
-         * @param formula whether label is a chemical formula
-         */
-        private record PositionedLabel(MoleculeText.Line line, float top, float scale, boolean formula) {
+        /** Retains complete overflow text in a reasonably wide native tooltip as an alternative to scrolling. */
+        private static List<String> overflowTooltip(String text, boolean overflow, FontRenderer font, boolean formula) {
+            if (!overflow)
+                return List.of();
+            var result = new ArrayList<>(MoleculeText.wrapComplete(text, 260, font::getStringWidth, formula));
+            result.add(I18n.format("avogadro.molecules.scroll_text"));
+            return List.copyOf(result);
         }
 
         /**
          * Record holding layout measurements and cache parameters for rendered labels.
          *
          * @param font font renderer
-         * @param scale text scale factor
+         * @param layout card layout and configured text sizes
          * @param revision resource revision hash
-         * @param fontHeight font height in pixels
          * @param unicode whether unicode flag is active
          * @param bidi whether bidirectional flag is active
-         * @param lines list of positioned label lines
-         * @param nameBottom bottom Y coordinate of name section
+         * @param names complete wrapped name rows
+         * @param formulas complete wrapped formula rows
          * @param fullName full name string list for tooltips
+         * @param fullFormula full formula string list for tooltips
          */
-        private record Labels(FontRenderer font, double scale, long revision, int fontHeight, boolean unicode,
-                boolean bidi, List<PositionedLabel> lines, float nameBottom, List<String> fullName) {
+        private record Labels(FontRenderer font, MoleculeCardLayout layout, long revision, boolean unicode,
+                boolean bidi, List<MoleculeText.Line> names, List<MoleculeText.Line> formulas, List<String> fullName,
+                List<String> fullFormula) {
 
             /**
              * Checks whether cached labels match current font and configuration parameters.
              *
              * @param current current font renderer
-             * @param configured configured text scale
+             * @param currentLayout configured card layout
              * @param resources resource revision hash
              * @return {@code true} if matching, {@code false} otherwise
              */
-            boolean matches(FontRenderer current, double configured, long resources) {
-                return font == current && scale == configured && revision == resources
-                        && fontHeight == current.FONT_HEIGHT && unicode == current.getUnicodeFlag()
-                        && bidi == current.getBidiFlag();
+            boolean matches(FontRenderer current, MoleculeCardLayout currentLayout, long resources) {
+                return font == current && layout.equals(currentLayout) && revision == resources
+                        && unicode == current.getUnicodeFlag() && bidi == current.getBidiFlag();
             }
         }
 
@@ -635,8 +801,12 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
          * @return {@code true} if inside viewport, {@code false} otherwise
          */
         public static boolean insideViewport(int x, int y) {
-            return x >= 0 && x < 180 && y >= 0 && y < 96 && !insideHelp(x, y)
-                    && !(x >= 4 && x < 22 && y >= 4 && y < 22);
+            return cardLayout().overModel(x, y);
+        }
+
+        /** Hit tests the same presentation used by this entry's labels and camera. */
+        private boolean insideModel(int x, int y) {
+            return entryLayout().overModel(x, y);
         }
 
         /**
@@ -646,8 +816,9 @@ public final class MoleculeCategory implements IRecipeCategory<MoleculeCategory.
          * @param y mouse Y coordinate
          * @return {@code true} if inside help button, {@code false} otherwise
          */
-        private static boolean insideHelp(int x, int y) {
-            return x >= HELP_X && x < HELP_X + HELP_SIZE && y >= HELP_Y && y < HELP_Y + HELP_SIZE;
+        private boolean insideHelp(int x, int y) {
+            int left = entryLayout().helpLeft();
+            return x >= left && x < left + HELP_SIZE && y >= HELP_Y && y < HELP_Y + HELP_SIZE;
         }
     }
 

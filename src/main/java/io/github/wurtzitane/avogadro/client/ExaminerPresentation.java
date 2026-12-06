@@ -62,7 +62,7 @@ public final class ExaminerPresentation {
 
     /** Creates a controls widget displaying shared examiner help tooltips. */
     static Widget<?> controls(boolean atomNavigation, int color) {
-        return new ControlsWidget(atomNavigation, color).size(14, 14);
+        return new ControlsWidget(atomNavigation, color).size(ViewerLayout.CONTROL, ViewerLayout.CONTROL);
     }
 
     /**
@@ -95,7 +95,7 @@ public final class ExaminerPresentation {
          */
         @Override
         public void draw(ModularGuiContext context, WidgetThemeEntry<?> theme) {
-            drawInfoIcon(0, 0, isHovering(), color);
+            drawInfoIcon((getArea().width - 14) / 2, (getArea().height - 14) / 2, isHovering(), color);
         }
     }
 

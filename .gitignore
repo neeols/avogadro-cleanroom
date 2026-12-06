@@ -1,50 +1,105 @@
-# LOGS & DIAGNOSTICS
-logs/
-*.log
-*.log.*
-*.jfr
-*.hprof
-crash-reports/
+# PUBLIC PROJECT FILES
+/*
+!/.gitattributes
+!/.gitignore
+!/LICENSE
+!/README.md
+!/llms.txt
+!/build.gradle
+!/settings.gradle
+!/gradle.properties
+!/gradlew
+!/gradlew.bat
+!/gradle/
+!/src/
+!/tools/
+!/libs/
+!/.github/
+!/.github/workflows/
+!/.github/workflows/release.yml
+!/release-trust/
 
-# GRADLE & BUILD OUTPUTS
+# REQUIRED COMPILE API
+/libs/*
+!/libs/OffscreenCleanroom-1.12.2-0.1.1-mcp.jar
+!/libs/OffscreenCleanroom-LICENSE
+
+# BUILD CONFIGURATION
+/gradle/*
+!/gradle/publishing.gradle
+!/gradle/languages.gradle
+!/gradle/verification-metadata.xml
+!/gradle/wrapper/
+/gradle/wrapper/*
+!/gradle/wrapper/gradle-wrapper.jar
+!/gradle/wrapper/gradle-wrapper.properties
+
+# PUBLIC SOURCE TREES
+/src/*
+!/src/main/
+!/src/compat/
+
+# REQUIRED TOOLS
+/tools/*
+!/tools/theme-creator/
+/tools/theme-creator/*
+!/tools/theme-creator/README.md
+!/tools/theme-creator/src/
+!/tools/theme-creator/resources/
+
+# PUBLIC DOCUMENTATION AND LICENSE TEXT
+*.[mM][dD]
+*.[tT][xX][tT]
+!/release-trust/README.md
+!/README.md
+!/libs/README.md
+!/tools/theme-creator/README.md
+!/llms.txt
+!/src/main/java/**/doc-files/*.txt
+!/src/main/resources/META-INF/*.txt
+!/src/main/resources/META-INF/licenses/*.txt
+!/src/main/javadoc/vendor/*LICENSE*.txt
+
+# GENERATED FILES, LOCAL STATE AND EDITOR OUTPUT
+**/.minecraft/
+**/instances/
+**/disabled-mods/
+/src/test/
+/src/fixtures/
+/src/smoke/
+/verification/
+/runtime/
 .gradle/
 build/
 dist/
 bin/
 out/
-libs/
-runtime/
-dependencies/
-verification/
-
-# RUNTIME, MOD TEST RUNS & EXPORTS
-run/
-runs/
-instances/
-screenshots/
-avogadro-exports/
-Launch-Demo.cmd
-Run-Tests.cmd
-
-# LOCAL CONFIGURATIONS & OVERRIDES
-.local/
-local.properties
+generated/
+node_modules/
+.npm/
+__pycache__/
+*.class
+*.pyc
+*.log
+*.log.*
+*.jfr
+*.hprof
 *.local.properties
 *.lnk
-
-# IDE & EDITOR FILES
-.idea/
 *.iml
 *.ipr
 *.iws
-.classpath
-.project
-.settings/
-.vscode/
-
-# OPERATING SYSTEM & SYSTEM FILES
 Thumbs.db
 .DS_Store
 
-# EXCEPTIONS
-!AGENTS.md
+!/avogadro-cas
+!/avogadro-cas.cmd
+**/cas-api-key
+!/src/main/resources/assets/avogadro/cas/README.md
+
+# Private build/verification helpers are loaded only by the ignored local build hook.
+/gradle/development.gradle
+/gradle/wiki-recipes.gradle
+/gradle/documentation-*.gradle
+/gradle/language-documentation.gradle
+/tools/wiki/

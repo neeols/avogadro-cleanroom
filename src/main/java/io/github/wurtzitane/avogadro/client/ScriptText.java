@@ -18,8 +18,20 @@ import org.lwjgl.opengl.GL14;
  * codes and shadow colors carry across runs; no chemistry or stored strings are changed.
  */
 final class ScriptText {
-    /** Supported script characters and their ordinary equivalents, in matching order. */
-    private static final String SUB = "₀₁₂₃₄₅₆₇₈₉₊₋", SUPER = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", NORMAL = "0123456789+-";
+    private static final String NORMAL = "0123456789+-";
+
+    private enum ScriptKind {
+        ORDINARY("", 0), SUBSCRIPT("₀₁₂₃₄₅₆₇₈₉₊₋", 4), SUPERSCRIPT("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", -1);
+
+        private final String alphabet;
+        private final int baselineOffset;
+
+        ScriptKind(String alphabet, int baselineOffset) {
+            this.alphabet = alphabet;
+            this.baselineOffset = baselineOffset;
+        }
+    }
+
     /** Five rows of three bits, from the top of each numeral. */
     private static final int[][] DIGITS = {{7, 5, 5, 5, 7}, {2, 6, 2, 2, 7}, {7, 1, 7, 4, 7}, {7, 1, 7, 1, 7},
             {5, 5, 7, 1, 1}, {7, 4, 7, 1, 7}, {7, 4, 7, 5, 7}, {7, 1, 2, 2, 2}, {7, 5, 7, 5, 7}, {7, 5, 7, 1, 7},
@@ -35,6 +47,7 @@ final class ScriptText {
      */
     record Run(String text, int left, int top, boolean script) {
     }
+
     /**
      * A complete measured line, shared by width calculations and drawing.
      *
@@ -58,10 +71,11 @@ final class ScriptText {
         if (text == null)
             return false;
         for (int i = 0; i < text.length(); i++)
-            if (kind(text.charAt(i)) != 0)
+            if (kind(text.charAt(i)) != ScriptKind.ORDINARY)
                 return true;
         return false;
     }
+
     /**
      * Separates ordinary and script runs while preserving colors and formatting.
      *
@@ -74,41 +88,52 @@ final class ScriptText {
         String style = "";
         int cursor = 0;
         for (int i = 0; i < text.length();) {
-            int kind = kind(text.charAt(i));
+            ScriptKind runKind = kind(text.charAt(i));
+            boolean script = runKind != ScriptKind.ORDINARY;
             StringBuilder run = new StringBuilder(style);
             while (i < text.length()) {
-                char c = text.charAt(i);
-                if (c == '§' && i + 1 < text.length()) {
+                char character = text.charAt(i);
+                if (character == '§' && i + 1 < text.length()) {
                     char code = Character.toLowerCase(text.charAt(i + 1));
-                    run.append(c).append(code);
-                    style = code == 'r'
-                            ? ""
-                            : code >= '0' && code <= '9' || code >= 'a' && code <= 'f'
-                                    ? "§" + code
-                                    : style + "§" + code;
+                    run.append(character).append(code);
+                    if (code == 'r') {
+                        style = "";
+                    } else if ("0123456789abcdef".indexOf(code) >= 0) {
+                        style = "§" + code;
+                    } else {
+                        style += "§" + code;
+                    }
                     i += 2;
                     continue;
                 }
-                if (kind(c) != kind)
+                if (kind(character) != runKind) {
                     break;
-                run.append(kind == 0 ? c : NORMAL.charAt((kind == 1 ? SUB : SUPER).indexOf(c)));
+                }
+                if (script) {
+                    int glyphIndex = runKind.alphabet.indexOf(character);
+                    run.append(NORMAL.charAt(glyphIndex));
+                } else {
+                    run.append(character);
+                }
                 i++;
             }
             String value = run.toString();
-            runs.add(new Run(value, cursor, kind == 1 ? 4 : kind == 2 ? -1 : 0, kind != 0));
-            cursor += kind == 0 ? measure.applyAsInt(value) : scriptWidth(value);
+            runs.add(new Run(value, cursor, runKind.baselineOffset, script));
+            cursor += script ? scriptWidth(value) : measure.applyAsInt(value);
         }
         return new Layout(runs, cursor);
     }
-    /**
-     * Returns the script style used by a character.
-     *
-     * @param character displayed character
-     * @return zero for ordinary text, one for subscript, two for superscript
-     */
-    private static int kind(char character) {
-        return SUB.indexOf(character) >= 0 ? 1 : SUPER.indexOf(character) >= 0 ? 2 : 0;
+
+    private static ScriptKind kind(char character) {
+        if (ScriptKind.SUBSCRIPT.alphabet.indexOf(character) >= 0) {
+            return ScriptKind.SUBSCRIPT;
+        }
+        if (ScriptKind.SUPERSCRIPT.alphabet.indexOf(character) >= 0) {
+            return ScriptKind.SUPERSCRIPT;
+        }
+        return ScriptKind.ORDINARY;
     }
+
     /**
      * Measures the compact numeral alphabet, including bold spacing and ignoring formatting codes.
      *
@@ -132,6 +157,40 @@ final class ScriptText {
         // Keep digits within a count close; reserve one extra pixel after the whole count before an element.
         return width == 0 ? 0 : width + 1;
     }
+
+    /** Measures only occupied cells in a small numeral run, excluding its trailing advance. */
+    static java.awt.geom.Rectangle2D.Float inkBounds(String text) {
+        java.awt.geom.Rectangle2D.Float result = null;
+        int cursor = 0;
+        boolean bold = false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '§' && i + 1 < text.length()) {
+                char code = text.charAt(++i);
+                if (code == 'l')
+                    bold = true;
+                else if (code == 'r' || "0123456789abcdef".indexOf(code) >= 0)
+                    bold = false;
+                continue;
+            }
+            int index = NORMAL.indexOf(c);
+            if (index < 0)
+                continue;
+            for (int row = 0; row < 5; row++)
+                for (int column = 0; column < 3; column++) {
+                    if ((DIGITS[index][row] & (4 >> column)) == 0)
+                        continue;
+                    var cell = new java.awt.geom.Rectangle2D.Float(cursor + column, row, bold ? 2 : 1, 1);
+                    if (result == null)
+                        result = cell;
+                    else
+                        java.awt.geom.Rectangle2D.union(result, cell, result);
+                }
+            cursor += bold ? 5 : 4;
+        }
+        return result == null ? new java.awt.geom.Rectangle2D.Float() : result;
+    }
+
     /**
      * Draws a script run on the current GUI transform, snapping its cells to the framebuffer grid.
      *

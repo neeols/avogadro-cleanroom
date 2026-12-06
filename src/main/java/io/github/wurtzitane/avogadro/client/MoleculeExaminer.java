@@ -16,6 +16,7 @@ import com.cleanroommc.modularui.theme.WidgetThemeEntry;
 import com.cleanroommc.modularui.widget.Widget;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 
+import io.github.wurtzitane.avogadro.Config;
 import io.github.wurtzitane.avogadro.api.ChemicalFormula;
 import io.github.wurtzitane.avogadro.api.ElementCatalog;
 import io.github.wurtzitane.avogadro.api.MoleculeInspection;
@@ -80,10 +81,13 @@ public final class MoleculeExaminer {
 
     /**
      * Opens a single authored element directly in atomic inspection, retaining its isotope, charge and other data.
+     *
      * @param selected single-atom element definition
      * @throws IllegalArgumentException if the definition is not a single real element atom
      */
     public static void openAtom(MoleculeDef selected) {
+        if (!Config.AUTO_LOAD_ELEMENTS.get())
+            return;
         if (!AtomicPreview.supports(selected))
             throw new IllegalArgumentException("Atomic inspection requires a single element atom");
         open(selected, null, null, null, false);
@@ -96,13 +100,15 @@ public final class MoleculeExaminer {
      * @param onReturn the callback runnable executed when closing or returning from the examiner
      */
     static void openAtoms(MoleculeDef selected, Runnable onReturn) {
+        if (!Config.AUTO_LOAD_ELEMENTS.get())
+            return;
         if (selected != null)
             open(selected, null, onReturn, null, false);
     }
 
     /**
-     * Opens a catalog element without publishing a molecule or altering pack-authored data, utilizing its default
-     * reference mass number.
+     * Opens a catalog element without publishing a molecule or altering pack-authored data, using its default reference
+     * mass number.
      *
      * @param symbol the chemical element symbol (e.g., "H", "Fe", "U")
      * @param onReturn the callback runnable executed upon returning
@@ -182,6 +188,10 @@ public final class MoleculeExaminer {
      */
     private static void open(MoleculeDef selected, String referenceSymbol, Runnable onReturn,
             IntConsumer onIsotopeChanged, boolean keepTableParent) {
+        if (!Config.AUTO_LOAD_ELEMENTS.get() && (referenceSymbol != null
+                || selected != null && io.github.wurtzitane.avogadro.api.MoleculeClassification
+                        .of(selected) == io.github.wurtzitane.avogadro.api.MoleculeClassification.ELEMENT))
+            return;
         Minecraft client = Minecraft.getMinecraft();
         ViewerWindows.schedule(() -> {
             if (client.player == null)
@@ -192,48 +202,68 @@ public final class MoleculeExaminer {
                 ViewerWindows.prepareOpen();
             }
             ScaledResolution resolution = ViewerWindows.resolution();
-            int width = Math.max(296, Math.min(430, resolution.getScaledWidth() - 24));
-            int height = Math.max(190, Math.min(300, resolution.getScaledHeight() - 24));
-            int windowActionWidth = ViewerWindows.available() ? 24 : 0;
-            int viewTop = selected.structure().atoms().size() == 1 ? 32 : 40;
-            int viewWidth = width - 20, viewHeight = height - viewTop - 38;
+            int width = ViewerLayout.INSPECTOR_WIDTH;
+            int cardHeight = 0;
+            var measured = new java.util.HashSet<String>();
+            for (int i = 0; i < selected.structure().atoms().size(); i++) {
+                String symbol = selected.structure().atoms().get(i).element().symbol();
+                var atom = selected.inspection().atom(selected.structure(), i);
+                String key = symbol + ":" + (atom == null ? 0 : atom.atomicNumber());
+                if (measured.add(key))
+                    cardHeight = Math.max(cardHeight,
+                            ElementCard.contentHeight(selected, i, ElementCard.WIDTH, resolution.getScaleFactor()));
+            }
+            int height = ViewerLayout.inspectorHeight(cardHeight);
+            if (resolution.getScaledWidth() < width + 12 || resolution.getScaledHeight() < height + 12) {
+                client.player.sendMessage(new net.minecraft.util.text.TextComponentString(
+                        "This viewer needs at least " + (width + 12) + " × " + (height + 12)
+                                + " GUI pixels. Enlarge the window or choose a smaller UI scale."));
+                return;
+            }
+            ViewerLayout grid = ViewerLayout.forViewer(width, height);
+            boolean materialForms = ElementActions.hasMaterialForms(referenceSymbol);
+            int viewTop = ViewerLayout.contentTop();
+            int viewWidth = grid.fullWidth(), viewHeight = grid.contentHeight();
             InspectionWidget model = new InspectionWidget(selected, viewWidth, viewHeight);
             model.referenceSymbol = referenceSymbol;
             model.onIsotopeChanged = onIsotopeChanged;
             if (model.isSingleAtom())
                 model.focusAtom(0);
             ModularScreen[] screen = new ModularScreen[1];
-            model.pos(10, viewTop).size(viewWidth, viewHeight);
-            model.compactWidth = width - 160;
+            model.pos(ViewerLayout.MARGIN, viewTop).size(viewWidth, viewHeight);
+            model.compactWidth = grid.modelWidth();
             model.updateSidebar();
-            ModularPanel panel = ModularPanel.defaultPanel("molecule_examiner", width, height)
-                    .background(StructureStyle.surface(StructureStyle::PANEL, StructureStyle::BORDER));
-            panel.child(new Widget<>().size(width, 38)
+            ModularPanel panel = ModularPanel.defaultPanel("molecule_examiner", width, height).disableHoverBackground()
+                    .background(StructureStyle.viewerSurface());
+            panel.child(new Widget<>().size(width, viewTop)
                     .background((context, x, y, w, h, theme) -> StructureStyle.header(model.breadcrumb(),
                             model.statistics(), x, y, w,
-                            (ElementActions.hasMaterialForms(referenceSymbol) ? 250 : 144) + windowActionWidth)));
+                            grid.headerInset(4, materialForms && !model.showSettings ? 5 : 0))));
             panel.child(model.setEnabledIf(w -> !model.showSettings && !model.showIsotopes));
-            panel.child(new DetailsWidget(model).pos(width - 142, viewTop).size(132, viewHeight)
+            panel.child(new DetailsWidget(model).pos(grid.sidebarX(), viewTop).size(ViewerLayout.CARD, viewHeight)
                     .setEnabledIf(w -> model.sidebarVisible() && !model.showSettings && !model.showIsotopes));
-            panel.child(new IsotopeListWidget(model).pos(10, viewTop).size(width - 20, viewHeight)
-                    .setEnabledIf(w -> model.showIsotopes));
-            panel.child(
-                    ExaminerPresentation.controls(!model.isSingleAtom(), StructureStyle.MUTED()).pos(width - 130 - windowActionWidth, 11)
-                            .setEnabledIf(w -> !model.showSettings && !model.showIsotopes));
+            panel.child(new IsotopeListWidget(model).pos(ViewerLayout.MARGIN, viewTop)
+                    .size(grid.fullWidth(), viewHeight).setEnabledIf(w -> model.showIsotopes));
+            panel.child(ExaminerPresentation.controls(!model.isSingleAtom(), StructureStyle.MUTED())
+                    .pos(grid.helpX(4, materialForms ? 5 : 0), ViewerLayout.MARGIN)
+                    .setEnabledIf(w -> !model.showSettings && !model.showIsotopes));
             panel.child(button(
                     () -> I18n.format(model.clock.paused ? "avogadro.examiner.resume" : "avogadro.examiner.pause"),
-                    model::togglePaused).pos(10, height - 28).size(54, 18)
+                    model::togglePaused).pos(grid.footerX(0, 0), grid.footerY())
+                    .size(3 * ViewerLayout.CONTROL, ViewerLayout.CONTROL)
                     .setEnabledIf(w -> !model.showSettings && !model.showIsotopes));
-            panel.child(button(() -> I18n.format("avogadro.examiner.reset"), model::resetView).pos(70, height - 28)
-                    .size(60, 18).setEnabledIf(w -> !model.showSettings && !model.showIsotopes));
+            panel.child(button(() -> I18n.format("avogadro.examiner.reset"), model::resetView)
+                    .pos(grid.footerX(3, 1), grid.footerY()).size(4 * ViewerLayout.CONTROL, ViewerLayout.CONTROL)
+                    .setEnabledIf(w -> !model.showSettings && !model.showIsotopes));
             panel.child(button(
                     () -> I18n.format(model.showComponents
                             ? "avogadro.examiner.details"
                             : model.isMixture() ? "avogadro.examiner.phases" : "avogadro.examiner.component"),
-                    model::toggleComponents, () -> model.showComponents, false).pos(136, height - 28).size(86, 18)
+                    model::toggleComponents, () -> model.showComponents, false).pos(grid.footerX(7, 2), grid.footerY())
+                    .size(5 * ViewerLayout.CONTROL, ViewerLayout.CONTROL)
                     .setEnabledIf(w -> model.hasComponents() && !model.showSettings && !model.showIsotopes));
             panel.child(button(() -> I18n.format("avogadro.periodic.isotope.choose"), model::toggleIsotopes)
-                    .pos(136, height - 28).size(90, 18)
+                    .pos(grid.footerX(7, 2), grid.footerY()).size(5 * ViewerLayout.CONTROL, ViewerLayout.CONTROL)
                     .setEnabledIf(w -> referenceSymbol != null
                             && ElementCatalog.bySymbol(referenceSymbol).isotopes().size() > 1 && !model.showSettings
                             && !model.showIsotopes));
@@ -246,20 +276,24 @@ public final class MoleculeExaminer {
                     ViewerWindows.close(screen[0]);
                 else
                     model.back();
-            }).pos(width - 64, height - 28).size(54, 18).setEnabledIf(w -> referenceSymbol != null || onReturn != null
-                    || model.canBack() || model.showSettings || model.showIsotopes));
+            }).pos(width - ViewerLayout.MARGIN - 3 * ViewerLayout.CONTROL, grid.footerY())
+                    .size(3 * ViewerLayout.CONTROL, ViewerLayout.CONTROL).setEnabledIf(w -> referenceSymbol != null
+                            || onReturn != null || model.canBack() || model.showSettings || model.showIsotopes));
             panel.child(button(() -> I18n.format(model.showSettings ? "gui.done" : "avogadro.examiner.settings"),
-                    model::toggleSettings).pos(width - 108 - windowActionWidth, 8).size(72, 20));
+                    model::toggleSettings).pos(grid.actionX(4), ViewerLayout.MARGIN)
+                    .size(ViewerLayout.SETTINGS, ViewerLayout.CONTROL));
             panel.child(button(() -> I18n.format("avogadro.examiner.material_forms"), () -> {
                 screen[0].openParentOnClose(false);
                 ElementActions.openMaterialForms(referenceSymbol, ViewerWindows.returnTo(screen[0],
                         () -> openElement(referenceSymbol,
                                 model.definition.inspection().atom(model.definition.structure(), 0).massNumber(),
                                 onReturn, onIsotopeChanged)));
-            }).pos(width - 216 - windowActionWidth, 8).size(102, 20)
+            }).pos(grid.secondaryActionX(4, 5), ViewerLayout.MARGIN).size(ViewerLayout.EXTRA, ViewerLayout.CONTROL)
                     .setEnabledIf(w -> ElementActions.hasMaterialForms(referenceSymbol) && !model.showSettings));
             AtomViewSettings.addTo(panel, viewTop, width, viewHeight, () -> model.showSettings, model.camera::rendered);
-            panel.child(StructureStyle.closeButton(() -> ViewerWindows.close(screen[0])).pos(width - 24, 8));
+            if (grid.closeButton())
+                panel.child(StructureStyle.closeButton(() -> ViewerWindows.close(screen[0])).pos(grid.closeX(),
+                        ViewerLayout.MARGIN));
             screen[0] = new ModularScreen("avogadro", panel) {
                 private boolean returned;
 
@@ -313,18 +347,20 @@ public final class MoleculeExaminer {
                     }
                 }
             }.openParentOnClose(returnToParent).pausesGame(false);
-            UiThemes.menu(screen[0], () -> (referenceSymbol == null ? "molecule_examiner" : "atom_examiner")
-                    + (model.showSettings ? "/settings" : model.showIsotopes ? "/isotopes" : model.showComponents ? "/components" : ""));
+            UiThemes.menu(screen[0],
+                    () -> (referenceSymbol == null ? "molecule_examiner" : "atom_examiner") + (model.showSettings
+                            ? "/settings"
+                            : model.showIsotopes ? "/isotopes" : model.showComponents ? "/components" : ""));
             ViewerWindows.addButton(panel, () -> open(model.definition, referenceSymbol, null, mass -> {}, false),
-                    width - 46, 9);
-            ViewerWindows.open(screen[0]);
+                    grid.windowX(), ViewerLayout.MARGIN);
+            ViewerWindows.open(screen[0], width, height);
         });
     }
 
     /**
      * Draws a trimmed string using the specified font renderer.
      *
-     * @param font the font renderer instance
+     * @param font font used to measure or draw the text
      * @param value the string value to draw
      * @param x the x-coordinate
      * @param y the y-coordinate
@@ -431,8 +467,10 @@ public final class MoleculeExaminer {
             AtomicInspectionRenderer prepared = preparation.take();
             if (prepared != null)
                 renderer = prepared;
-            Gui.drawRect(0, 0, getArea().width, getArea().height, UiThemes.color("viewport.border", 0xFFD8DED2));
-            Gui.drawRect(1, 1, getArea().width - 1, getArea().height - 1, UiThemes.color("viewport.background", 0xFFFAF8F2));
+            StructureStyle.drawBorder(0, 0, getArea().width, getArea().height,
+                    UiThemes.color("viewport.border", 0xFFD8DED2));
+            Gui.drawRect(1, 1, getArea().width - 1, getArea().height - 1,
+                    UiThemes.color("viewport.background", 0xFFFAF8F2));
             camera.rendered();
             if (camera.isDragging()) {
                 int button = camera.draggingButton();
@@ -441,18 +479,25 @@ public final class MoleculeExaminer {
                 else
                     camera.release(button, automaticYaw(), clock.time(System.nanoTime()));
             }
-            if (renderer != null)
-                renderer.render(getArea().width, getArea().height, camera, focused, clock.time(System.nanoTime()));
+            if (renderer != null) {
+                try {
+                    renderer.render(getArea().width, getArea().height, camera, focused, clock.time(System.nanoTime()));
+                } catch (IllegalArgumentException unavailable) {
+                    text(PixelFont.renderer(), unavailable.getMessage(), 6, getArea().height - 28, getArea().width - 12,
+                            StructureStyle.MUTED());
+                }
+            }
             if (definitionChanged || loading() || preparation.failed())
                 text(PixelFont.renderer(),
                         I18n.format(definitionChanged
                                 ? "avogadro.preview.definition_changed"
                                 : preparation.failed() ? "avogadro.preview.failed" : "avogadro.preview.preparing"),
                         6, getArea().height - 15, getArea().width - 12, StructureStyle.MUTED());
-            if (isReady() && !isSingleAtom() && context.isHovered(this)) {
+            if (Config.SHOW_ATOM_HOVER_LABEL.get() && isReady() && !isSingleAtom() && context.isHovered(this)) {
                 int hover = renderer.pick(context.getMouseX(), context.getMouseY());
                 if (hover >= 0)
-                    text(PixelFont.renderer(), hoverAtomLabel(hover), 6, 6, getArea().width - 12, StructureStyle.ACCENT());
+                    text(PixelFont.renderer(), hoverAtomLabel(hover), 6, 6, getArea().width - 12,
+                            StructureStyle.ACCENT());
             }
             GlStateManager.color(1, 1, 1, 1);
             zoomFeedback.draw(camera.zoom(), getArea().width, getArea().height, StructureStyle.MUTED());
@@ -596,7 +641,8 @@ public final class MoleculeExaminer {
 
         /** Checks if the inspected molecule consists of only a single atom. */
         boolean isSingleAtom() {
-            return definition.structure().atoms().size() == 1 && InspectionModelData.canInspect(definition.structure(), 0);
+            return definition.structure().atoms().size() == 1
+                    && InspectionModelData.canInspect(definition.structure(), 0);
         }
 
         /**
@@ -612,7 +658,9 @@ public final class MoleculeExaminer {
             String symbol = atom.annotation().label().isEmpty() ? atom.element().symbol() : atom.annotation().label();
             var stereo = definition.structure().stereochemistry().get(index);
             return symbol + " #" + (index + 1) + (stereo == null ? "" : " \u00b7 CIP " + stereo)
-                    + (atom.annotation().radicalElectrons() == 0 ? "" : " \u00b7 unpaired: " + atom.annotation().radicalElectrons());
+                    + (atom.annotation().radicalElectrons() == 0
+                            ? ""
+                            : " \u00b7 unpaired: " + atom.annotation().radicalElectrons());
         }
 
         /**
@@ -781,7 +829,7 @@ public final class MoleculeExaminer {
             return preparation.isPending() || renderer != null && !renderer.isReady();
         }
 
-        /** Closes and nullifies the current renderer instance. */
+        /** Releases the renderer and clears its reference. */
         private void closeRenderer() {
             if (renderer != null)
                 renderer.close();
@@ -796,7 +844,11 @@ public final class MoleculeExaminer {
             if (disposed || definitionChanged)
                 return;
             MoleculeDef selected = definition;
-            preparation.request(() -> new AtomicInspectionRenderer(selected));
+            if (InspectionModelData.find(selected) != null) {
+                preparation.complete(new AtomicInspectionRenderer(selected));
+            } else {
+                preparation.request(() -> new AtomicInspectionRenderer(selected));
+            }
         }
 
         /** Refreshes definition state and reloads renderers if revisions change. */
@@ -868,14 +920,16 @@ public final class MoleculeExaminer {
             model.isotopeOffset = Math.clamp(model.isotopeOffset, 0, Math.max(0, choices.size() - rows()));
             Gui.drawRect(0, 0, getArea().width, getArea().height, ElementCard.paperColor());
             FontRenderer font = PixelFont.renderer();
-            text(font, I18n.format("avogadro.periodic.isotope.title", element.name()), 8, 5, getArea().width - 16, StructureStyle.INK());
+            text(font, I18n.format("avogadro.periodic.isotope.title", element.name()), 8, 5, getArea().width - 16,
+                    StructureStyle.INK());
             int selected = model.definition.inspection().atom(model.definition.structure(), 0).massNumber();
             for (int row = 0; row < rows() && row + model.isotopeOffset < choices.size(); row++) {
                 var isotope = choices.get(row + model.isotopeOffset);
                 int y = ROW_TOP + row * 20;
                 boolean hover = context.isHovered(this) && context.getMouseY() >= y && context.getMouseY() < y + 18;
-                Gui.drawRect(4, y, getArea().width - 9, y + 18,
-                        isotope.massNumber() == selected ? UiThemes.color("button.selected.background", 0xFFDCE9E2) : hover ? UiThemes.color("button.hover.background", 0xFFFDFCF7) : StructureStyle.SURFACE());
+                Gui.drawRect(4, y, getArea().width - 9, y + 18, isotope.massNumber() == selected
+                        ? UiThemes.color("button.selected.background", 0xFFDCE9E2)
+                        : hover ? UiThemes.color("button.hover.background", 0xFFFDFCF7) : StructureStyle.SURFACE());
                 String label = isotopeLabel(element.symbol(), isotope.massNumber());
                 if (isotope.massNumber() == element.referenceMassNumber())
                     label += "  " + I18n.format("avogadro.periodic.isotope.reference");
@@ -963,7 +1017,7 @@ public final class MoleculeExaminer {
         /**
          * Draws a vertical scrollbar for list components.
          *
-         * 5 * @param total total items count
+         * @param total total items count
          *
          * @param visible visible items count
          * @param offset current scroll offset
@@ -982,7 +1036,8 @@ public final class MoleculeExaminer {
         @Override
         public void draw(ModularGuiContext context, WidgetThemeEntry<?> theme) {
             FontRenderer font = PixelFont.renderer();
-            Gui.drawRect(0, 0, getArea().width, getArea().height, StructureStyle.PAPER());
+            if (model.showComponents || model.focused < 0)
+                Gui.drawRect(0, 0, getArea().width, getArea().height, StructureStyle.PAPER());
             if (model.showComponents && model.hasComponents()) {
                 List<MoleculeDef> choices = model.availableComponents();
                 text(font, I18n.format(
@@ -994,7 +1049,10 @@ public final class MoleculeExaminer {
                     boolean hover = context.isHovered(this) && context.getMouseX() >= 4
                             && context.getMouseX() < getArea().width - 6 && context.getMouseY() >= y
                             && context.getMouseY() < y + 20;
-                    Gui.drawRect(4, y, getArea().width - 6, y + 20, hover ? UiThemes.color("button.selected.background", 0xFFDCE9E2) : StructureStyle.SURFACE());
+                    Gui.drawRect(4, y, getArea().width - 6, y + 20,
+                            hover
+                                    ? UiThemes.color("button.selected.background", 0xFFDCE9E2)
+                                    : StructureStyle.SURFACE());
                     text(font, MoleculeItems.displayName(choices.get(row + model.componentOffset)), 8, y + 6,
                             getArea().width - 20, StructureStyle.INK());
                 }

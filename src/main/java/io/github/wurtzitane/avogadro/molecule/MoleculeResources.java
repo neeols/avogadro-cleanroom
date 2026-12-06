@@ -54,7 +54,7 @@ public final class MoleculeResources {
     /**
      * Combines common element/isotope references with installed mod resource layers.
      *
-     * @param mods mod resource data instance
+     * @param mods mod resource data
      * @return merged {@link Data}
      */
     static Data commonDefaults(Data mods) {
@@ -169,11 +169,19 @@ public final class MoleculeResources {
         return resources.toData();
     }
 
+    /** Reuses namespace/path decoding for pack entries that have already passed strict bounded reading. */
+    static Data packEntries(Map<String, String> entries) {
+        CollectedResources resources = new CollectedResources();
+        entries.entrySet().stream().sorted(Map.Entry.comparingByKey())
+                .forEach(entry -> resources.add(entry.getKey(), entry.getValue()));
+        return resources.toData();
+    }
+
     /**
      * Reads relevant JSON resource files recursively from a directory base.
      *
      * @param base base directory path
-     * @param resources collected resources accumulator instance
+     * @param resources collected resources accumulator
      * @throws IOException if directory traversal fails
      */
     private static void readDirectory(Path base, CollectedResources resources) throws IOException {
@@ -197,7 +205,7 @@ public final class MoleculeResources {
      *
      * @param source archive file path
      * @param root root prefix string
-     * @param resources collected resources accumulator instance
+     * @param resources collected resources accumulator
      * @throws IOException if archive processing fails
      */
     private static void readArchive(Path source, String root, CollectedResources resources) throws IOException {
@@ -323,7 +331,7 @@ public final class MoleculeResources {
         /**
          * Constructs an accumulator initialized with initial resource data.
          *
-         * @param first initial resource data instance
+         * @param first initial resource data
          */
         public Accumulator(Data first) {
             molecules.putAll(first.molecules);
@@ -335,7 +343,7 @@ public final class MoleculeResources {
         /**
          * Adds and merges later resource data into the accumulator.
          *
-         * @param later later resource data instance
+         * @param later later resource data
          */
         public void add(Data later) {
             later.molecules.forEach((id, newest) -> {
@@ -457,7 +465,7 @@ public final class MoleculeResources {
      * @return validated {@link JsonObject}
      * @throws JsonParseException if tag syntax, fields, or values are invalid
      */
-    private static JsonObject tagObject(String json) {
+    static JsonObject tagObject(String json) {
         JsonObject object = JsonParser.parseString(json).getAsJsonObject();
         for (String key : object.keySet()) {
             if (!key.equals("values") && !key.equals("replace")) {
@@ -505,7 +513,7 @@ public final class MoleculeResources {
      * Logs a warning message when resource loading fails.
      *
      * @param source source identifier string
-     * @param e exception instance
+     * @param e exception
      */
     private static void warn(String source, Exception e) {
         Avogadro.LOGGER.warn("Cannot load {}: {}", source, e.getMessage());
@@ -526,7 +534,8 @@ public final class MoleculeResources {
         /**
          * Adds a resource entry based on its relative path name and content JSON.
          *
-         * @param name relative path name string 3 * @param json JSON content string
+         * @param name relative path name string
+         * @param json JSON content string
          */
         void add(String name, String json) {
             int slash = name.indexOf('/');

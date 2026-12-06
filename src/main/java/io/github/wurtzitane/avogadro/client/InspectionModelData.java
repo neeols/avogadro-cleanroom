@@ -1,6 +1,5 @@
 package io.github.wurtzitane.avogadro.client;
 
-import java.lang.ref.WeakReference;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -15,32 +14,6 @@ import io.github.wurtzitane.avogadro.molecule.MoleculeStructure;
  * Immutable inspection data shared when the same definition is reopened. No GPU handles.
  */
 final class InspectionModelData {
-
-    /** Cache array storing inspection entries. */
-    private static final Entry[] CACHE = new Entry[16];
-
-    /** Maximum allowed atoms and bonds limits for cache retention. */
-    private static final int MAX_ATOMS = 65_536, MAX_BONDS = 131_072;
-
-    /** LRU clock counter and retained cache size trackers. */
-    private static long clock;
-    private static int retainedAtoms, retainedBonds;
-
-    /**
-     * Represents a cached inspection entry with a weak reference to its molecule definition.
-     */
-    private static final class Entry {
-        final WeakReference<MoleculeDef> definition;
-        final InspectionModelData data;
-        long used;
-
-        /** Creates a inspection cache entry. */
-        Entry(MoleculeDef definition, InspectionModelData data) {
-            this.definition = new WeakReference<>(definition);
-            this.data = data;
-            used = ++clock;
-        }
-    }
 
     private final AtomicConfiguration[] configurations;
     private final MoleculeStructure bonds;
@@ -85,44 +58,24 @@ final class InspectionModelData {
      * Returns or builds inspection model data for the given molecule definition.
      *
      * @param definition molecule definition
-     * @return inspection model data instance
+     * @return inspection model data
      */
     static InspectionModelData get(MoleculeDef definition) {
-        GeometryPreparation.checkCancelled();
-        synchronized (CACHE) {
-            InspectionModelData cached = find(definition);
-            if (cached != null) {
-                return cached;
-            }
-        }
-        InspectionModelData built = new InspectionModelData(definition);
-        GeometryPreparation.checkCancelled();
-        int atoms = built.bonds.atoms().size(), bonds = built.bonds.bonds().size();
-        if (atoms > MAX_ATOMS || bonds > MAX_BONDS) {
-            return built;
-        }
-        synchronized (CACHE) {
-            GeometryPreparation.checkCancelled();
-            InspectionModelData cached = find(definition);
-            if (cached != null) {
-                return cached;
-            }
-            while (retainedAtoms + atoms > MAX_ATOMS || retainedBonds + bonds > MAX_BONDS) {
-                evict(oldest());
-            }
-            int slot = oldest();
-            for (int i = 0; i < CACHE.length; i++) {
-                if (CACHE[i] == null) {
-                    slot = i;
-                    break;
-                }
-            }
-            evict(slot);
-            CACHE[slot] = new Entry(definition, built);
-            retainedAtoms += atoms;
-            retainedBonds += bonds;
-        }
-        return built;
+        InspectionModelData retained = MoleculeModelPreloader.inspection(definition);
+        if (retained != null)
+            return retained;
+        return UiPreviewCache.get(key(definition), () -> new InspectionModelData(definition),
+                value -> 512L + 192L * value.configurations.length + 64L * value.bonds.bonds().size());
+    }
+
+    /** Memory-only lookup lets an already prepared molecule reopen without entering the worker queue. */
+    static InspectionModelData find(MoleculeDef definition) {
+        InspectionModelData retained = MoleculeModelPreloader.inspection(definition);
+        return retained == null ? UiPreviewCache.find(key(definition)) : retained;
+    }
+
+    private static UiPreviewCache.Key key(MoleculeDef definition) {
+        return new UiPreviewCache.Key("inspection", definition, null);
     }
 
     /** Returns the atomic configuration at the specified atom index. */
@@ -132,8 +85,8 @@ final class InspectionModelData {
 
     /** Real atoms, including authored radicals, can be inspected; an R group has no nucleus. */
     static boolean canInspect(MoleculeStructure structure, int index) {
-        return index >= 0 && index < structure.atoms().size()
-                && !structure.atoms().get(index).element().symbol().equals("*");
+        return io.github.wurtzitane.avogadro.Config.AUTO_LOAD_ELEMENTS.get() && index >= 0
+                && index < structure.atoms().size() && !structure.atoms().get(index).element().symbol().equals("*");
     }
 
     /** Returns the inspection bonds molecule structure. */
@@ -146,42 +99,4 @@ final class InspectionModelData {
         return cloudMask;
     }
 
-    /** Finds cached inspection model data for the given molecule definition. */
-    private static InspectionModelData find(MoleculeDef definition) {
-        for (int i = 0; i < CACHE.length; i++) {
-            Entry entry = CACHE[i];
-            if (entry == null) {
-                continue;
-            }
-            MoleculeDef retained = entry.definition.get();
-            if (retained == null) {
-                evict(i);
-            } else if (retained == definition) {
-                entry.used = ++clock;
-                return entry.data;
-            }
-        }
-        return null;
-    }
-
-    /** Finds the oldest cache entry slot. */
-    private static int oldest() {
-        int oldest = -1;
-        for (int i = 0; i < CACHE.length; i++) {
-            if (CACHE[i] != null && (oldest < 0 || CACHE[i].used < CACHE[oldest].used)) {
-                oldest = i;
-            }
-        }
-        return oldest;
-    }
-
-    /** Evicts a cache entry slot at the specified index. */
-    private static void evict(int slot) {
-        if (slot < 0 || CACHE[slot] == null) {
-            return;
-        }
-        retainedAtoms -= CACHE[slot].data.bonds.atoms().size();
-        retainedBonds -= CACHE[slot].data.bonds.bonds().size();
-        CACHE[slot] = null;
-    }
 }

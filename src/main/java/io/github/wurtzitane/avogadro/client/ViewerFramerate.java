@@ -42,7 +42,7 @@ public final class ViewerFramerate {
     private static int nativeRefresh;
 
     /**
-     * Record representing a 2D window bounding box.
+     * The desktop position and size of a viewer window.
      *
      * @param x window x position
      * @param y window y position
@@ -53,7 +53,7 @@ public final class ViewerFramerate {
     }
 
     /**
-     * Record representing a sampled monitor refresh rate associated with window coordinates.
+     * A monitor refresh-rate measurement for a particular window position.
      *
      * @param window window position bounds
      * @param rate refresh rate frequency
@@ -62,6 +62,12 @@ public final class ViewerFramerate {
     }
 
     private ViewerFramerate() {}
+
+    /** Uses the in-game viewer limit when the desktop window has no override. */
+    static int offscreenLimit() {
+        int configured = Config.OFFSCREEN_FPS.get();
+        return configured == 0 ? limit() : configured;
+    }
 
     /**
      * Checks whether the viewer framerate limiter is currently active.

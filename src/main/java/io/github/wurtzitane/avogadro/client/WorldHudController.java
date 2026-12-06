@@ -12,6 +12,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
@@ -37,9 +38,6 @@ public final class WorldHudController {
     /** Toggle state flag for HUD visibility. */
     private static boolean toggled;
 
-    /** Previous frame key press state. */
-    private static boolean wasDown;
-
     /** Previous HUD mode configuration setting. */
     private static Config.HudMode previousMode;
 
@@ -61,21 +59,21 @@ public final class WorldHudController {
         Minecraft minecraft = Minecraft.getMinecraft();
         Config.HudMode mode = Config.WORLD_HUD_MODE.get();
         int key = AvogadroKeys.WORLD_HUD.getKeyCode();
+        boolean pressed = false;
+        // A complete tap can arrive between ticks, after the held state has already cleared.
+        while (AvogadroKeys.WORLD_HUD.isPressed())
+            pressed = !pressed;
         if (mode != previousMode || key != previousKey) {
             toggled = false;
-            wasDown = false;
             previousMode = mode;
             previousKey = key;
         }
         if (world == null || !focused() || minecraft.currentScreen != null || !Config.WORLD_HUD_ENABLED.get()) {
             toggled = false;
-            wasDown = false;
             return;
         }
-        boolean down = key != 0 && AvogadroKeys.isWorldHudDown();
-        if (mode == Config.HudMode.TOGGLE && down && !wasDown)
+        if (mode == Config.HudMode.TOGGLE && key != 0 && pressed)
             toggled = !toggled;
-        wasDown = down;
     }
 
     /**
@@ -104,7 +102,7 @@ public final class WorldHudController {
     /**
      * Returns the current world generation revision counter.
      *
-     * @return generation long value
+     * @return revision that changes when the client world or connection changes
      */
     public static long generation() {
         refreshWorld();
@@ -131,7 +129,6 @@ public final class WorldHudController {
         connection = minecraft.getConnection();
         generation++;
         toggled = false;
-        wasDown = false;
     }
 
     /** Existing item/container matching, or a fluid identified directly by the world block. */
@@ -140,13 +137,7 @@ public final class WorldHudController {
             return null;
         IBlockState state = world.getBlockState(pos);
         Block block = state.getBlock();
-        Fluid fluid = block instanceof IFluidBlock fluidBlock
-                ? fluidBlock.getFluid()
-                : FluidRegistry.lookupFluidForBlock(block);
-        if (fluid == null && block == Blocks.FLOWING_WATER)
-            fluid = FluidRegistry.WATER;
-        if (fluid == null && block == Blocks.FLOWING_LAVA)
-            fluid = FluidRegistry.LAVA;
+        Fluid fluid = fluid(state);
         ResourceLocation id = fluid == null ? null : MoleculeStore.lookup(fluid);
         if (id == null) {
             ItemStack stack = pick;
@@ -157,6 +148,86 @@ public final class WorldHudController {
             }
             id = MoleculeStore.lookup(stack);
         }
-        return id == null ? null : MoleculeStore.get(id);
+        MoleculeDef definition = id == null ? null : MoleculeStore.get(id);
+        return definition;
+    }
+
+    /**
+     * Finds the fluid surface before the host's current target without changing its block information.
+     *
+     * @param world current client world
+     * @param hit host ray trace target
+     * @return matching fluid molecule, or {@code null}
+     */
+    public static MoleculeDef matchAimedFluid(World world, RayTraceResult hit) {
+        Minecraft minecraft = Minecraft.getMinecraft();
+        if (world == null || world != minecraft.world || !world.isRemote || hit == null || hit.hitVec == null
+                || hit.typeOfHit != RayTraceResult.Type.BLOCK)
+            return null;
+        var camera = minecraft.getRenderViewEntity();
+        if (camera == null || camera.world != world)
+            return null;
+        var start = camera.getPositionEyes(minecraft.getRenderPartialTicks());
+        FluidTarget surface = matchedFluid(world, start, hit);
+        return surface == null ? null : surface.definition;
+    }
+
+    /**
+     * Supplies a matched fluid target only when the active host has no block or entity target.
+     *
+     * @param world host client world
+     * @param start host ray origin
+     * @param end host ray endpoint, including its reach limit
+     * @param hit original host target
+     * @param provider host HUD provider
+     * @return original target, or a matched fluid surface within the same ray
+     */
+    public static RayTraceResult targetWithFluid(World world, Vec3d start, Vec3d end, RayTraceResult hit,
+            Config.HudProvider provider) {
+        Minecraft minecraft = Minecraft.getMinecraft();
+        if (minecraft == null)
+            return hit;
+        refreshWorld();
+        if ((hit != null && hit.typeOfHit != RayTraceResult.Type.MISS) || world == null || world != minecraft.world
+                || !world.isRemote || !active(provider))
+            return hit;
+        FluidTarget surface = matchedFluid(world, start, end);
+        return surface == null ? hit : surface.hit;
+    }
+
+    private static FluidTarget matchedFluid(World world, Vec3d start, Vec3d end) {
+        RayTraceResult surface = world.rayTraceBlocks(start, end, true, false, false);
+        return matchedSurface(world, surface);
+    }
+
+    private static FluidTarget matchedFluid(World world, Vec3d start, RayTraceResult hit) {
+        // A surface endpoint can lie in the adjacent air block when traced again.
+        FluidTarget direct = matchedSurface(world, hit);
+        return direct != null ? direct : matchedFluid(world, start, hit.hitVec);
+    }
+
+    private static FluidTarget matchedSurface(World world, RayTraceResult surface) {
+        if (surface == null || surface.typeOfHit != RayTraceResult.Type.BLOCK
+                || !world.isBlockLoaded(surface.getBlockPos()))
+            return null;
+        Fluid fluid = fluid(world.getBlockState(surface.getBlockPos()));
+        ResourceLocation id = fluid == null ? null : MoleculeStore.lookup(fluid);
+        MoleculeDef definition = id == null ? null : MoleculeStore.get(id);
+        return definition == null ? null : new FluidTarget(surface, definition);
+    }
+
+    private record FluidTarget(RayTraceResult hit, MoleculeDef definition) {
+    }
+
+    private static Fluid fluid(IBlockState state) {
+        Block block = state.getBlock();
+        Fluid fluid = block instanceof IFluidBlock fluidBlock
+                ? fluidBlock.getFluid()
+                : FluidRegistry.lookupFluidForBlock(block);
+        if (fluid == null && block == Blocks.FLOWING_WATER)
+            fluid = FluidRegistry.WATER;
+        if (fluid == null && block == Blocks.FLOWING_LAVA)
+            fluid = FluidRegistry.LAVA;
+        return fluid;
     }
 }

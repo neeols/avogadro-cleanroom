@@ -6,7 +6,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.system.MemoryStack;
 
 /**
- * Record representing a pixel grid capture for aligning and snapping pixel font text rendering.
+ * Captures the pixel grid used to align text with the framebuffer.
  *
  * @param xScale horizontal scale factor
  * @param yScale vertical scale factor

@@ -91,6 +91,10 @@ public record AtomicConfiguration(int atomicNumber, int neutrons, int charge, Li
      * @throws IllegalArgumentException if required fields are missing, invalid, or malformed
      */
     public static AtomicConfiguration fromJson(JsonObject value) {
+        for (String field : value.keySet()) {
+            if (!List.of("atomic_number", "neutrons", "charge", "electron_shells").contains(field))
+                throw new IllegalArgumentException("Unknown atomic configuration field: " + field);
+        }
         for (String field : List.of("atomic_number", "neutrons", "electron_shells")) {
             if (!value.has(field) || value.get(field).isJsonNull()) {
                 throw new IllegalArgumentException("Missing required atomic configuration field '" + field + "'");
@@ -111,17 +115,17 @@ public record AtomicConfiguration(int atomicNumber, int neutrons, int charge, Li
      * Validates and extracts an integer value from a JSON element.
      *
      * @param value the JSON element to check
-     * @return the parsed integer value
+     * @return exact integer encoded by the JSON number
      * @throws IllegalArgumentException if the element is not a valid finite integer number
      */
     private static int integer(com.google.gson.JsonElement value) {
         if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
             throw new IllegalArgumentException("Atomic populations must be integers");
         }
-        double n = value.getAsDouble();
-        if (!Double.isFinite(n) || n != Math.rint(n) || n < Integer.MIN_VALUE || n > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException("Atomic populations must be integers");
+        try {
+            return value.getAsBigDecimal().intValueExact();
+        } catch (ArithmeticException invalid) {
+            throw new IllegalArgumentException("Atomic populations must be integers", invalid);
         }
-        return (int) n;
     }
 }

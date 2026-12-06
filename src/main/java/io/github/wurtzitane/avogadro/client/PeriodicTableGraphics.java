@@ -62,6 +62,10 @@ final class PeriodicTableGraphics implements AutoCloseable {
     /** Stored blending enabled state flag. */
     private final boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
 
+    // Lightmap coordinates also live in Minecraft's cache and optional shader state, outside glPushAttrib.
+    private final float lightmapX = OpenGlHelper.lastBrightnessX;
+    private final float lightmapY = OpenGlHelper.lastBrightnessY;
+
     /** Stored current RGBA color state array. */
     private final float[] color = new float[4];
 
@@ -86,6 +90,7 @@ final class PeriodicTableGraphics implements AutoCloseable {
      */
     PeriodicTableGraphics() {
         GL11.glGetFloatv(GL11.GL_CURRENT_COLOR, color);
+        io.github.wurtzitane.avogadro.client.compat.DemonicaRenderScope.synchronizeDrawBuffer();
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushClientAttrib(GL11.GL_CLIENT_ALL_ATTRIB_BITS);
         activeTexture(GL13.GL_TEXTURE0);
@@ -157,12 +162,15 @@ final class PeriodicTableGraphics implements AutoCloseable {
         GlStateManager.tryBlendFuncSeparate(blendSourceRgb, blendDestinationRgb, blendSourceAlpha,
                 blendDestinationAlpha);
         GlStateManager.color(color[0], color[1], color[2], color[3]);
-        GL11.glMatrixMode(GL11.GL_MODELVIEW);
-        GL11.glLoadMatrixf(modelViewMatrix);
-        GL11.glMatrixMode(GL11.GL_TEXTURE);
-        GL11.glLoadMatrixf(textureMatrix);
-        GL11.glMatrixMode(GL11.GL_PROJECTION);
-        GL11.glLoadMatrixf(projectionMatrix);
+        try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
+            var matrix = stack.mallocFloat(16);
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glLoadMatrixf(matrix.put(modelViewMatrix).flip());
+            GL11.glMatrixMode(GL11.GL_TEXTURE);
+            GL11.glLoadMatrixf(matrix.clear().put(textureMatrix).flip());
+            GL11.glMatrixMode(GL11.GL_PROJECTION);
+            GL11.glLoadMatrixf(matrix.clear().put(projectionMatrix).flip());
+        }
         GL11.glMatrixMode(matrixMode);
         if (separateFramebuffers) {
             OpenGlHelper.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFramebuffer);
@@ -172,6 +180,7 @@ final class PeriodicTableGraphics implements AutoCloseable {
         OpenGlHelper.glBindRenderbuffer(OpenGlHelper.GL_RENDERBUFFER, renderbuffer);
         GL11.glPopClientAttrib();
         GL11.glPopAttrib();
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, lightmapX, lightmapY);
         GL20.glUseProgram(program);
         GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, arrayBuffer);

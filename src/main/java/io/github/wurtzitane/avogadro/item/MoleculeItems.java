@@ -3,6 +3,7 @@ package io.github.wurtzitane.avogadro.item;
 import java.util.*;
 
 import io.github.wurtzitane.avogadro.Avogadro;
+import io.github.wurtzitane.avogadro.Config;
 import io.github.wurtzitane.avogadro.api.MoleculeClassification;
 import io.github.wurtzitane.avogadro.api.MoleculeView;
 import io.github.wurtzitane.avogadro.molecule.MoleculeDef;
@@ -47,7 +48,8 @@ public final class MoleculeItems {
 
         @Override
         public void displayAllRelevantItems(NonNullList<ItemStack> items) {
-            if (ELEMENTS_TAB == null && io.github.wurtzitane.avogadro.Config.PERIODIC_TABLE_CRAFTING.get())
+            if (ELEMENTS_TAB == null && io.github.wurtzitane.avogadro.Config.PERIODIC_TABLE_CRAFTING.get()
+                    && io.github.wurtzitane.avogadro.Config.AUTO_LOAD_ELEMENTS.get())
                 items.add(PeriodicTableItem.stack());
             variants(Avogadro.proxy.moleculeItemView(), MoleculeClassification.MOLECULE).forEach(items::add);
         }
@@ -96,7 +98,8 @@ public final class MoleculeItems {
                 }
             };
         }
-        if (ELEMENTS_TAB != null || !io.github.wurtzitane.avogadro.Config.SPLIT_CREATIVE_TABS.get())
+        if (ELEMENTS_TAB != null || !io.github.wurtzitane.avogadro.Config.SPLIT_CREATIVE_TABS.get()
+                || !io.github.wurtzitane.avogadro.Config.AUTO_LOAD_ELEMENTS.get())
             return;
         ELEMENTS_TAB = new CreativeTabs("avogadro.elements") {
 
@@ -108,7 +111,8 @@ public final class MoleculeItems {
 
             @Override
             public void displayAllRelevantItems(NonNullList<ItemStack> items) {
-                if (io.github.wurtzitane.avogadro.Config.PERIODIC_TABLE_CRAFTING.get())
+                if (io.github.wurtzitane.avogadro.Config.PERIODIC_TABLE_CRAFTING.get()
+                        && io.github.wurtzitane.avogadro.Config.AUTO_LOAD_ELEMENTS.get())
                     items.add(PeriodicTableItem.stack());
                 variants(Avogadro.proxy.moleculeItemView(), MoleculeClassification.ELEMENT).forEach(items::add);
             }
@@ -130,7 +134,7 @@ public final class MoleculeItems {
     /**
      * Returns the resource location identifier stored on a molecule item stack.
      *
-     * @param stack item stack instance
+     * @param stack item stack
      * @return resource location identifier, or {@code null}
      */
     public static ResourceLocation id(ItemStack stack) {
@@ -142,8 +146,8 @@ public final class MoleculeItems {
     /**
      * Resolves a molecule definition from an item stack and view.
      *
-     * @param stack item stack instance
-     * @param view molecule view instance
+     * @param stack item stack
+     * @param view molecule view
      * @return resolved {@link MoleculeDef}, or {@code null}
      */
     public static MoleculeDef resolve(ItemStack stack, MoleculeView view) {
@@ -156,7 +160,7 @@ public final class MoleculeItems {
      * Creates an item stack corresponding to a given molecule definition.
      *
      * @param definition molecule definition
-     * @return constructed item stack instance
+     * @return molecule sample carrying its saved molecule ID
      */
     public static ItemStack stack(MoleculeDef definition) {
         if (definition == null || !definition.generateItem())
@@ -171,30 +175,34 @@ public final class MoleculeItems {
     /**
      * Returns all sorted item stack variants for a molecule view.
      *
-     * @param view molecule view instance
+     * @param view molecule view
      * @return list of item stacks
      */
     public static List<ItemStack> variants(MoleculeView view) {
-        return MoleculeItemOrder.sort(view.generatedItemDefinitions(),
-                io.github.wurtzitane.avogadro.Config.CREATIVE_SORT.get(), Avogadro.proxy::moleculeItemName).stream()
-                .map(MoleculeItems::stack).toList();
+        return MoleculeItemOrder
+                .sort(view.generatedItemDefinitions(), io.github.wurtzitane.avogadro.Config.CREATIVE_SORT.get(),
+                        Avogadro.proxy::moleculeItemName)
+                .stream().filter(definition -> definition.presentation().creativeVisible()).map(MoleculeItems::stack)
+                .toList();
     }
 
     /**
      * Returns filtered and sorted item stack variants for a specific classification tab.
      *
-     * @param view molecule view instance
+     * @param view molecule view
      * @param tab molecule classification tab
      * @return list of item stacks
      */
     private static List<ItemStack> variants(MoleculeView view, MoleculeClassification tab) {
-        return MoleculeItemOrder.sort(
-                MoleculeItemOrder.group(view.all(), ELEMENTS_TAB != null, CRYSTALS_TAB != null, POLYMERS_TAB != null,
-                        tab),
-                (tab == MoleculeClassification.ELEMENT
-                        ? io.github.wurtzitane.avogadro.Config.ELEMENT_SORT.get()
-                        : io.github.wurtzitane.avogadro.Config.CREATIVE_SORT.get()),
-                Avogadro.proxy::moleculeItemName).stream().map(MoleculeItems::stack).toList();
+        return MoleculeItemOrder
+                .sort(MoleculeItemOrder.group(view.all(), ELEMENTS_TAB != null, CRYSTALS_TAB != null,
+                        POLYMERS_TAB != null, tab),
+                        (tab == MoleculeClassification.ELEMENT
+                                ? io.github.wurtzitane.avogadro.Config.ELEMENT_SORT.get()
+                                : io.github.wurtzitane.avogadro.Config.CREATIVE_SORT.get()),
+                        Avogadro.proxy::moleculeItemName)
+                .stream().filter(definition -> definition.presentation().creativeVisible()).map(MoleculeItems::stack)
+                .toList();
     }
 
     /**
@@ -218,9 +226,16 @@ public final class MoleculeItems {
         return MoleculeItemMetadata.displayName(definition);
     }
 
-    /** Finite network formulas describe the registered default preview. */
+    /**
+     * Returns a fixed-composition formula label. Networks with a chance below 100% return an empty string.
+     *
+     * @param definition molecule whose item or recipe card is being drawn
+     * @return formatted formula, or an empty string for a variable network
+     */
     @SideOnly(Side.CLIENT)
     public static String displayFormula(MoleculeDef definition) {
+        if (io.github.wurtzitane.avogadro.api.PolymerNetworkDefinition.variableComposition(definition))
+            return "";
         String formula = io.github.wurtzitane.avogadro.api.ChemicalFormula.display(definition.formula());
         return definition.inspection().metadata()
                 .containsKey(io.github.wurtzitane.avogadro.api.PolymerNetworkDefinition.METADATA_KEY)
@@ -234,7 +249,7 @@ public final class MoleculeItems {
         /**
          * Returns the item stack display name.
          *
-         * @param stack item stack instance
+         * @param stack item stack
          * @return display name string
          */
         @Override
@@ -286,11 +301,11 @@ public final class MoleculeItems {
         /**
          * Adds tooltip information lines to item stacks.
          *
-         * 5 * @param stack item stack instance
+         * @param stack item stack
          *
-         * @param world world instance
+         * @param world world
          * @param lines tooltip lines list
-         * @param flag tooltip flag instance
+         * @param flag tooltip flag
          */
         @SideOnly(Side.CLIENT)
         @Override
@@ -304,25 +319,24 @@ public final class MoleculeItems {
                     lines.add(id.toString());
                 return;
             }
-            lines.add(displayFormula(definition));
+            String formula = displayFormula(definition);
+            if (!formula.isEmpty())
+                lines.add(formula);
+            if (io.github.wurtzitane.avogadro.api.PolymerNetworkDefinition.variableComposition(definition))
+                return;
             var classification = io.github.wurtzitane.avogadro.api.MoleculeClassification.of(definition);
             if (classification == io.github.wurtzitane.avogadro.api.MoleculeClassification.MIXTURE) {
                 lines.add(net.minecraft.client.resources.I18n.format("avogadro.item.variable_composition"));
                 return;
             }
+            if (!Config.SHOW_TOOLTIP_MASS.get())
+                return;
             Optional<String> result = MoleculeItemMetadata.weightText(definition);
             if (result.isPresent()) {
-                lines.add(net.minecraft.client.resources.I18n.format(definition.inspection().metadata()
-                        .containsKey(io.github.wurtzitane.avogadro.api.PolymerNetworkDefinition.METADATA_KEY)
-                                ? "avogadro.network.default_mass"
-                                : classification == io.github.wurtzitane.avogadro.api.MoleculeClassification.POLYMER
-                                        ? "avogadro.polymer.repeat_unit_molar_mass"
-                                        : classification == io.github.wurtzitane.avogadro.api.MoleculeClassification.CRYSTAL
-                                                ? "avogadro.crystal.molar_mass"
-                                                : "avogadro.item.entity_mass",
-                        result.get()));
+                lines.add(net.minecraft.client.resources.I18n.format("avogadro.item.entity_mass", result.get()));
             } else
-                lines.add(net.minecraft.client.resources.I18n.format("avogadro.item.mass_unavailable"));
+                lines.add(net.minecraft.client.resources.I18n.format("avogadro.item.mass_unavailable",
+                        MoleculeItemMetadata.weightFailure(definition)));
         }
     }
 }

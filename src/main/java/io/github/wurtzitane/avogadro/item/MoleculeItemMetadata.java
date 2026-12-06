@@ -91,7 +91,7 @@ final class MoleculeItemMetadata {
             for (String word : words)
                 if (!word.isEmpty())
                     result.add(Character.toUpperCase(word.charAt(0)) + word.substring(1));
-            return result.toString();
+            return result.length() == 0 ? value.id().toString() : result.toString();
         });
     }
 
@@ -101,26 +101,47 @@ final class MoleculeItemMetadata {
      * @param definition molecule definition
      * @return optional weight text string
      */
-    static Optional<String> weightText(MoleculeDef definition) {
+    /** Catalog revision used by both positive and unavailable mass results. */
+    private static final Map<MoleculeDef, String> WEIGHT_FAILURES = new WeakHashMap<>();
+
+    private static long weightRevision = Long.MIN_VALUE;
+
+    /** Returns per-entity mass text, invalidating unavailable results when the element catalog changes. */
+    static synchronized Optional<String> weightText(MoleculeDef definition) {
+        if (io.github.wurtzitane.avogadro.api.PolymerNetworkDefinition.variableComposition(definition))
+            return Optional.empty();
+        long revision = io.github.wurtzitane.avogadro.api.ElementCatalog.revision();
+        if (weightRevision != revision) {
+            WEIGHT_TEXT.clear();
+            WEIGHT_FAILURES.clear();
+            weightRevision = revision;
+        }
         return WEIGHT_TEXT.computeIfAbsent(definition, value -> {
             try {
                 if (value.inspection().metadata()
                         .containsKey(io.github.wurtzitane.avogadro.api.PolymerNetworkDefinition.METADATA_KEY))
-                    return Optional.of(MoleculeWeight.calculate(value.structure()).molarMassText());
+                    return Optional.of(MoleculeWeight.calculate(value.structure()).entityMassText());
                 if (io.github.wurtzitane.avogadro.api.MoleculeClassification
                         .of(value) == io.github.wurtzitane.avogadro.api.MoleculeClassification.POLYMER)
                     return Optional.of(MoleculeWeight
                             .calculate(
                                     io.github.wurtzitane.avogadro.api.PolymerDefinition.of(value).repeatUnitFormula())
-                            .molarMassText());
+                            .entityMassText());
                 return Optional.of((io.github.wurtzitane.avogadro.api.MoleculeClassification
                         .of(value) == io.github.wurtzitane.avogadro.api.MoleculeClassification.CRYSTAL
-                                ? MoleculeWeight.calculate(value).molarMassText()
+                                ? MoleculeWeight.calculate(value).entityMassText()
                                 : MoleculeWeight.calculate(value).entityMassText()));
             } catch (IllegalArgumentException unsupported) {
+                WEIGHT_FAILURES.put(value, unsupported.getMessage());
                 return Optional.empty();
             }
         });
+    }
+
+    /** Returns the cached reason when this definition has no computable mass. */
+    static synchronized String weightFailure(MoleculeDef definition) {
+        weightText(definition);
+        return WEIGHT_FAILURES.getOrDefault(definition, "No unique molecular mass");
     }
 
     /**

@@ -75,7 +75,7 @@ public final class GTCompat {
     /**
      * Returns the GregTech material identifier associated with an item stack.
      *
-     * @param stack item stack instance
+     * @param stack item stack
      * @return material resource location, or {@code null} if unavailable
      */
     public static ResourceLocation materialId(ItemStack stack) {
@@ -96,7 +96,7 @@ public final class GTCompat {
     /**
      * Returns the GregTech material identifier associated with a fluid.
      *
-     * @param fluid fluid instance
+     * @param fluid fluid
      * @return material resource location, or {@code null} if unavailable
      */
     public static ResourceLocation materialId(Fluid fluid) {
@@ -110,6 +110,46 @@ public final class GTCompat {
         } catch (ReflectiveOperationException | LinkageError ex) {
             disable(ex);
             return null;
+        }
+    }
+
+    /**
+     * Lists registered item forms for a material using GTCEu's unification registry. Every returned stack is a copy.
+     * Missing integrations and unknown materials return an empty list.
+     *
+     * @param materialId namespaced material ID; gtceu aliases are accepted
+     * @return all matching prefix forms and registered material-info stacks
+     */
+    public static java.util.List<ItemStack> associatedItems(ResourceLocation materialId) {
+        Adapter active = activeAdapter();
+        if (active == null)
+            return java.util.List.of();
+        ResourceLocation wanted = normalizeMaterialId(materialId);
+        try {
+            Object manager = active.materialManager.get(null);
+            if (manager == null)
+                return java.util.List.of();
+            Object material = active.findMaterial.invoke(manager, wanted.toString());
+            if (material == null)
+                return java.util.List.of();
+            var result = new java.util.ArrayList<ItemStack>();
+            for (Object prefix : (java.util.Collection<?>) active.prefixes.invoke(null)) {
+                Object entry = active.entryConstructor.newInstance(prefix, material);
+                for (Object value : (java.util.List<?>) active.allItems.invoke(null, entry)) {
+                    ItemStack stack = (ItemStack) value;
+                    if (!stack.isEmpty() && wanted.equals(materialId(stack)))
+                        result.add(stack.copy());
+                }
+            }
+            for (Object value : (java.util.List<?>) active.itemInfos.invoke(null)) {
+                ItemStack stack = (ItemStack) ((java.util.Map.Entry<?, ?>) value).getKey();
+                if (!stack.isEmpty() && wanted.equals(materialId(stack)))
+                    result.add(stack.copy());
+            }
+            return java.util.List.copyOf(result);
+        } catch (ReflectiveOperationException | LinkageError failure) {
+            disable(failure);
+            return java.util.List.of();
         }
     }
 
@@ -160,7 +200,16 @@ public final class GTCompat {
         Class<?> material = Class.forName("gregtech.api.unification.material.Material", false, loader);
         Adapter discovered = new Adapter(unifier.getMethod("getMaterial", ItemStack.class),
                 fluidUnifier.getMethod("getMaterialFromFluid", Fluid.class), stack.getField("material"),
-                material.getMethod("getResourceLocation"));
+                material.getMethod("getResourceLocation"),
+                Class.forName("gregtech.api.GregTechAPI", false, loader).getField("materialManager"),
+                Class.forName("gregtech.api.unification.material.registry.IMaterialRegistryManager", false, loader)
+                        .getMethod("getMaterial", String.class),
+                Class.forName("gregtech.api.unification.ore.OrePrefix", false, loader).getMethod("values"),
+                Class.forName("gregtech.api.unification.stack.UnificationEntry", false, loader).getConstructor(
+                        Class.forName("gregtech.api.unification.ore.OrePrefix", false, loader), material),
+                unifier.getMethod("getAll",
+                        Class.forName("gregtech.api.unification.stack.UnificationEntry", false, loader)),
+                unifier.getMethod("getAllItemInfos"));
         LOG.info("Enabled optional GregTechCEu {} material adapter (gtceu:* aliases gregtech:*).", SUPPORTED_VERSION);
         return discovered;
     }
@@ -186,13 +235,21 @@ public final class GTCompat {
      * @param fluidMaterial reflected method to get material from fluid
      * @param materialField reflected field for material stack material reference
      * @param resourceLocation reflected method to get resource location from material
+     * @param materialManager GTCEu material registry manager
+     * @param findMaterial material lookup by namespaced ID
+     * @param prefixes registered unification prefixes
+     * @param entryConstructor creates a prefix/material lookup key
+     * @param allItems lists stacks for a unification key
+     * @param itemInfos lists stacks with explicit material information
      */
-    private record Adapter(Method itemMaterial, Method fluidMaterial, Field materialField, Method resourceLocation) {
+    private record Adapter(Method itemMaterial, Method fluidMaterial, Field materialField, Method resourceLocation,
+            Field materialManager, Method findMaterial, Method prefixes,
+            java.lang.reflect.Constructor<?> entryConstructor, Method allItems, Method itemInfos) {
 
         /**
          * Invokes the resource location method on a material object.
          *
-         * @param material material object instance
+         * @param material material object
          * @return material resource location, or {@code null}
          * @throws ReflectiveOperationException if invocation fails
          */

@@ -53,6 +53,8 @@ public final class PeriodicTableItem extends Item {
      */
     @SubscribeEvent
     public static void register(RegistryEvent.Register<Item> event) {
+        if (!Config.AUTO_LOAD_ELEMENTS.get())
+            return;
         INSTANCE.setCreativeTab(MoleculeItems.ELEMENTS_TAB == null ? MoleculeItems.TAB : MoleculeItems.ELEMENTS_TAB);
         event.getRegistry().register(INSTANCE);
     }
@@ -80,8 +82,8 @@ public final class PeriodicTableItem extends Item {
     /**
      * Returns the poster width from an item stack.
      *
-     * @param stack item stack instance
-     * @return width integer value
+     * @param stack item stack
+     * @return table width in blocks
      */
     public static int width(ItemStack stack) {
         if (stack == null || stack.isEmpty() || !stack.hasTagCompound()
@@ -93,8 +95,8 @@ public final class PeriodicTableItem extends Item {
     /**
      * Returns the poster height in blocks from an item stack.
      *
-     * @param stack item stack instance
-     * @return height integer value
+     * @param stack item stack
+     * @return table height in blocks
      */
     public static int height(ItemStack stack) {
         return heightForWidth(width(stack));
@@ -103,8 +105,8 @@ public final class PeriodicTableItem extends Item {
     /**
      * Sets the poster width on an item stack.
      *
-     * @param stack item stack instance
-     * @param width width integer value
+     * @param stack item stack
+     * @param width table width in blocks
      */
     public static void setWidth(ItemStack stack, int width) {
         if (stack == null || stack.isEmpty() || stack.getItem() != INSTANCE)
@@ -120,7 +122,7 @@ public final class PeriodicTableItem extends Item {
     /**
      * Creates a default periodic table item stack.
      *
-     * @return constructed item stack instance
+     * @return molecule sample carrying its saved molecule ID
      */
     public static ItemStack stack() {
         return stack(DEFAULT_WIDTH);
@@ -130,7 +132,7 @@ public final class PeriodicTableItem extends Item {
      * Creates a periodic table item stack with a specified width.
      *
      * @param width poster width in blocks
-     * @return constructed item stack instance
+     * @return molecule sample carrying its saved molecule ID
      */
     public static ItemStack stack(int width) {
         ItemStack result = new ItemStack(INSTANCE);
@@ -169,7 +171,7 @@ public final class PeriodicTableItem extends Item {
      * Handles initial item use interactions prior to block interaction, supporting sneak-clicks.
      *
      * @param player interacting player
-     * @param world world instance
+     * @param world world
      * @param pos block position
      * @param side facing side
      * @param hitX hit X coordinate
@@ -192,7 +194,7 @@ public final class PeriodicTableItem extends Item {
     /**
      * Handles right-click air interaction for opening the reference table interface when sneaking.
      *
-     * @param world world instance
+     * @param world world
      * @param player interacting player
      * @param hand interaction hand
      * @return action result with item stack
@@ -211,7 +213,7 @@ public final class PeriodicTableItem extends Item {
      * Handles block use interactions for placing periodic table posters or opening the viewer when sneaking.
      *
      * @param player interacting player
-     * @param world world instance
+     * @param world world
      * @param pos block position
      * @param hand interaction hand
      * @param facing facing direction

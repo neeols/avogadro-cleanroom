@@ -7,14 +7,14 @@ import java.util.regex.Pattern;
 import com.actelion.research.chem.Canonizer;
 import com.actelion.research.chem.Molecule;
 import com.actelion.research.chem.StereoMolecule;
+
 import org.openmolecules.chem.conf.gen.ConformerGenerator;
 
 /**
- * Load-time bridge to OpenChemLib's ordered SMILES parser and conformer generator.
- * No chemistry toolkit objects escape into rendering. A canonical representative of an
- * enantiomeric pair is generated once deterministically; its partner is reflected in X.
- * Every specified center is checked again from the final float coordinates, with all
- * inherited stereo flags removed, before the structure can enter the geometry cache.
+ * Load-time bridge to OpenChemLib's ordered SMILES parser and conformer generator. No chemistry toolkit objects escape
+ * into rendering. A canonical representative of an enantiomeric pair is generated once deterministically; its partner
+ * is reflected in X. Every specified center is checked again from the final float coordinates, with all inherited
+ * stereo flags removed, before the structure can enter the geometry cache.
  */
 final class StereoGeometry {
     /** Bracket atoms containing a chirality annotation; SMARTS and extended stereo classes are excluded. */
@@ -28,6 +28,7 @@ final class StereoGeometry {
 
     /**
      * Parses, canonicalizes, generates and validates a tetrahedral structure.
+     *
      * @param id definition identifier for diagnostics
      * @param smiles SMILES containing at least one explicit tetrahedral annotation
      * @return full geometry with explicit hydrogen and immutable absolute assignments
@@ -43,14 +44,16 @@ final class StereoGeometry {
             parser.setRandomSeed(SEED);
             parser.parse(molecule, smiles);
         } catch (Exception invalid) {
-            throw new IllegalArgumentException("Invalid stereochemical SMILES for " + id + ": " + invalid.getMessage(), invalid);
+            throw new IllegalArgumentException("Invalid stereochemical SMILES for " + id + ": " + invalid.getMessage(),
+                    invalid);
         }
         molecule.ensureHelperArrays(Molecule.cHelperParities);
         validateCenters(molecule, marked);
         // Do not let the backend silently discard specified isotopic/explicit hydrogen neighbors.
         ConformerGenerator.addHydrogenAtoms(molecule);
         if (molecule.getAllAtoms() > MAX_ATOMS)
-            throw new IllegalArgumentException("Stereochemical SMILES exceeds " + MAX_ATOMS + " atoms including hydrogen; use explicit geometry");
+            throw new IllegalArgumentException(
+                    "Stereochemical SMILES exceeds " + MAX_ATOMS + " atoms including hydrogen; use explicit geometry");
 
         StereoMolecule mirror = new StereoMolecule(molecule);
         for (int atom = 0; atom < mirror.getAllAtoms(); atom++)
@@ -70,7 +73,8 @@ final class StereoGeometry {
         generator.setTimeOut(5000);
         MoleculeTasks.checkCancelled();
         if (generator.getOneConformerAsMolecule(molecule) == null)
-            throw new IllegalArgumentException("Could not generate stereochemistry-preserving coordinates within the bounded conformer search; use explicit geometry");
+            throw new IllegalArgumentException(
+                    "Could not generate stereochemistry-preserving coordinates within the bounded conformer search; use explicit geometry");
         MoleculeTasks.checkCancelled();
         // Round to the actual renderer's representation before validating: near-planar centers must not pass in doubles only.
         for (int atom = 0; atom < molecule.getAllAtoms(); atom++) {
@@ -82,6 +86,10 @@ final class StereoGeometry {
             expected.replaceAll((atom, parity) -> 3 - parity);
         verifyCoordinates(molecule, expected);
         Map<Integer, StereoConfiguration> assignments = CipAssignment.assign(molecule, expected);
+        Map<Integer, Integer> isotopeMasses = new HashMap<>();
+        for (int atom = 0; atom < molecule.getAllAtoms(); atom++)
+            if (molecule.getAtomMass(atom) != 0)
+                isotopeMasses.put(atom, molecule.getAtomMass(atom));
         var builder = MoleculeStructure.builder(id, "", molecule.getAllAtoms(), molecule.getAllBonds());
         for (int atom = 0; atom < molecule.getAllAtoms(); atom++)
             builder.addAtom(AtomElement.bySymbol(molecule.getAtomLabel(atom)), (float) molecule.getAtomX(atom),
@@ -95,11 +103,47 @@ final class StereoGeometry {
             };
             builder.bond(molecule.getBondAtom(0, bond), molecule.getBondAtom(1, bond), type);
         }
-        return builder.build().withStereochemistry(assignments);
+        return builder.build().withIsotopeMasses(isotopeMasses).withStereochemistry(assignments);
+    }
+
+    /** Verifies serialized absolute labels against the supplied explicit coordinates and complete graph. */
+    static void validateAssignments(MoleculeStructure structure, Map<Integer, StereoConfiguration> expected) {
+        if (expected.isEmpty())
+            return;
+        StereoMolecule molecule = new StereoMolecule();
+        for (var atom : structure.atoms()) {
+            int index = molecule.addAtom(
+                    io.github.wurtzitane.avogadro.api.ElementCatalog.bySymbol(atom.element().symbol()).atomicNumber());
+            molecule.setAtomMass(index, structure.isotopeMasses().getOrDefault(index, 0));
+            molecule.setAtomX(index, atom.x());
+            molecule.setAtomY(index, atom.y());
+            molecule.setAtomZ(index, atom.z());
+        }
+        for (var bond : structure.bonds()) {
+            int type = switch (bond.type()) {
+                case SINGLE -> Molecule.cBondTypeSingle;
+                case DOUBLE -> Molecule.cBondTypeDouble;
+                case TRIPLE -> Molecule.cBondTypeTriple;
+                default -> throw new IllegalArgumentException("Unsupported stereochemical bond type");
+            };
+            molecule.addBond(bond.from(), bond.to(), type);
+        }
+        molecule.ensureHelperArrays(Molecule.cHelperParities);
+        var actualParities = parities(molecule);
+        Map<Integer, Integer> specified = new HashMap<>();
+        for (int center : expected.keySet()) {
+            Integer parity = actualParities.get(center);
+            if (parity == null || Math.abs(volume(molecule, center)) < .01)
+                throw new IllegalArgumentException("Serialized stereocenter is flat or unresolved: " + center);
+            specified.put(center, parity);
+        }
+        if (!CipAssignment.assign(molecule, specified).equals(expected))
+            throw new IllegalArgumentException("Serialized stereochemistry disagrees with coordinates");
     }
 
     /**
      * Counts supported annotations and rejects syntax that the old parser silently discarded.
+     *
      * @param smiles source notation
      * @return number of explicitly annotated bracket atoms
      */
@@ -108,43 +152,51 @@ final class StereoGeometry {
             throw new IllegalArgumentException("Stereochemical SMILES is limited to 8192 characters");
         if (smiles.indexOf('/') >= 0 || smiles.indexOf('\\') >= 0 || smiles.indexOf('>') >= 0
                 || smiles.indexOf('|') >= 0 || smiles.indexOf('*') >= 0)
-            throw new IllegalArgumentException("Only absolute tetrahedral @/@@ stereochemistry is supported; directional bonds, reactions, wildcards and CXSMILES require explicit geometry");
+            throw new IllegalArgumentException(
+                    "Only absolute tetrahedral @/@@ stereochemistry is supported; directional bonds, reactions, wildcards and CXSMILES require explicit geometry");
         int count = 0, tokens = 0;
         var matcher = MARKED.matcher(smiles);
         while (matcher.find()) {
             String atom = matcher.group();
             int at = atom.indexOf('@'), end = at + 1;
-            if (atom.charAt(end) == '@') end++;
+            if (atom.charAt(end) == '@')
+                end++;
             char next = atom.charAt(end);
             if (next != 'H' && next != ']' && next != '+' && next != '-' && next != ':')
-                throw new IllegalArgumentException("Unsupported chirality annotation: " + atom + "; use tetrahedral @ or @@");
+                throw new IllegalArgumentException(
+                        "Unsupported chirality annotation: " + atom + "; use tetrahedral @ or @@");
             tokens += end - at;
             count++;
         }
         if (count == 0 || smiles.chars().filter(c -> c == '@').count() != tokens)
-            throw new IllegalArgumentException("Chirality must be a single @ or @@ annotation inside each bracket atom");
+            throw new IllegalArgumentException(
+                    "Chirality must be a single @ or @@ annotation inside each bracket atom");
         return count;
     }
 
     /**
      * Ensures every annotation actually identifies a supported four-ligand tetrahedron.
+     *
      * @param molecule parsed graph with ordered parities
      * @param marked number of source annotations
      */
     private static void validateCenters(StereoMolecule molecule, int marked) {
         Map<Integer, Integer> centers = parities(molecule);
         if (centers.size() != marked)
-            throw new IllegalArgumentException("A chirality annotation is invalid, non-stereogenic or unsupported; no specified center may be ignored");
+            throw new IllegalArgumentException(
+                    "A chirality annotation is invalid, non-stereogenic or unsupported; no specified center may be ignored");
         for (int atom : centers.keySet()) {
             if (molecule.isAtomParityPseudo(atom) || molecule.getAtomESRType(atom) != Molecule.cESRTypeAbs
                     || molecule.getAllConnAtoms(atom) + molecule.getImplicitHydrogens(atom) != 4
                     || molecule.getAtomPi(atom) != 0)
-                throw new IllegalArgumentException("Atom " + atom + " is not a supported absolute tetrahedral center; lone-pair, axial and pseudoasymmetric cases require explicit geometry");
+                throw new IllegalArgumentException("Atom " + atom
+                        + " is not a supported absolute tetrahedral center; lone-pair, axial and pseudoasymmetric cases require explicit geometry");
         }
     }
 
     /**
      * Records only specified atom-index parities; unknown centers are deliberately absent.
+     *
      * @param molecule parsed or canonical graph
      * @return specified atom indices and backend parity values
      */
@@ -160,12 +212,14 @@ final class StereoGeometry {
 
     /**
      * Reconstructs parities solely from stored coordinates, rejecting inversions and flat centers.
+     *
      * @param molecule generated molecule, mutated to remove stale depiction stereo flags
      * @param expected explicitly requested atom-index parities
      */
     private static void verifyCoordinates(StereoMolecule molecule, Map<Integer, Integer> expected) {
         for (int bond = 0; bond < molecule.getAllBonds(); bond++)
-            if (molecule.isStereoBond(bond)) molecule.setBondType(bond, Molecule.cBondTypeSingle);
+            if (molecule.isStereoBond(bond))
+                molecule.setBondType(bond, Molecule.cBondTypeSingle);
         for (int atom = 0; atom < molecule.getAllAtoms(); atom++) {
             if (!Double.isFinite(molecule.getAtomX(atom)) || !Double.isFinite(molecule.getAtomY(atom))
                     || !Double.isFinite(molecule.getAtomZ(atom)))
@@ -177,18 +231,21 @@ final class StereoGeometry {
         for (var entry : expected.entrySet()) {
             int atom = entry.getKey();
             if (molecule.getAtomParity(atom) != entry.getValue() || Math.abs(volume(molecule, atom)) < 0.01)
-                throw new IllegalArgumentException("Generated geometry does not preserve tetrahedral configuration at atom " + atom);
+                throw new IllegalArgumentException(
+                        "Generated geometry does not preserve tetrahedral configuration at atom " + atom);
         }
     }
 
     /**
      * Computes six times the signed tetrahedron volume of the four explicit ligands.
+     *
      * @param molecule complete coordinates and neighbors
      * @param atom center index
      * @return signed volume, or zero when a ligand is missing
      */
     private static double volume(StereoMolecule molecule, int atom) {
-        if (molecule.getAllConnAtoms(atom) != 4) return 0;
+        if (molecule.getAllConnAtoms(atom) != 4)
+            return 0;
         var origin = molecule.getAtomCoordinates(molecule.getConnAtom(atom, 3));
         var a = molecule.getAtomCoordinates(molecule.getConnAtom(atom, 0)).subC(origin);
         var b = molecule.getAtomCoordinates(molecule.getConnAtom(atom, 1)).subC(origin);

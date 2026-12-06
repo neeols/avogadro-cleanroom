@@ -408,7 +408,15 @@ public final class GifMediaEncoder implements MediaEncoder {
             int protectedStart = firstColor;
             firstColor += protectedColors.length;
             int protectedMatte = protectedIndex(matte);
-            int matteIndex = !reserveMatte ? -1 : protectedMatte >= 0 ? protectedStart + protectedMatte : firstColor++;
+            int matteIndex = -1;
+            if (reserveMatte) {
+                if (protectedMatte >= 0) {
+                    matteIndex = protectedStart + protectedMatte;
+                } else {
+                    matteIndex = firstColor;
+                    firstColor++;
+                }
+            }
             if (firstColor > maximumColors || firstColor == maximumColors && occupied != 0) {
                 throw new IllegalArgumentException("Protected GIF colors leave no space to quantize the static UI");
             }
@@ -680,13 +688,15 @@ public final class GifMediaEncoder implements MediaEncoder {
                 for (int i = start; i < end; i++) {
                     int bin = bins[i];
                     total += counts[bin];
-                    int r = bin >> 10, g = bin >> 5 & 31, b = bin & 31;
-                    minR = Math.min(minR, r);
-                    maxR = Math.max(maxR, r);
-                    minG = Math.min(minG, g);
-                    maxG = Math.max(maxG, g);
-                    minB = Math.min(minB, b);
-                    maxB = Math.max(maxB, b);
+                    int red = bin >> 10;
+                    int green = (bin >> 5) & 31;
+                    int blue = bin & 31;
+                    minR = Math.min(minR, red);
+                    maxR = Math.max(maxR, red);
+                    minG = Math.min(minG, green);
+                    maxG = Math.max(maxG, green);
+                    minB = Math.min(minB, blue);
+                    maxB = Math.max(maxB, blue);
                 }
                 weight = total;
                 channel = 0;

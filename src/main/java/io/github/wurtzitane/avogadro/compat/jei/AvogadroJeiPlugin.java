@@ -82,7 +82,7 @@ public final class AvogadroJeiPlugin implements IModPlugin {
     /**
      * Registers recipe categories for Avogadro.
      *
-     * @param registry recipe category registration instance
+     * @param registry recipe category registration
      */
     @Override
     public void registerCategories(IRecipeCategoryRegistration registry) {
@@ -93,7 +93,7 @@ public final class AvogadroJeiPlugin implements IModPlugin {
     /**
      * Registers mod plugins, entries, and recipes with JEI.
      *
-     * @param registry mod registry instance
+     * @param registry mod registry
      */
     @Override
     public void register(IModRegistry registry) {
@@ -141,18 +141,33 @@ public final class AvogadroJeiPlugin implements IModPlugin {
         if (tab == null)
             return;
         NonNullList<ItemStack> stacks = NonNullList.create();
-        MoleculeItems.MODEL.getSubItems(tab, stacks);
+        for (MoleculeDef definition : MoleculeStore.view().generatedItemDefinitions())
+            if (definition.presentation().heiVisible() && io.github.wurtzitane.avogadro.api.MoleculeClassification
+                    .of(definition).name()
+                    .equalsIgnoreCase(name.equals("molecules")
+                            ? "molecule"
+                            : name.equals("elements") ? "element" : name.equals("crystals") ? "crystal" : "polymer"))
+                stacks.add(MoleculeItems.stack(definition));
         Set<ResourceLocation> ids = stacks.stream().map(MoleculeItems::id).collect(Collectors.toSet());
         if (ids.equals(groupedIds.get(name)))
             return;
+        var groupRegistry = mezz.jei.Internal.getCollapsedGroupRegistry();
+        var previous = groupRegistry.getAllGroups().get("avogadro:" + name);
+        boolean enabled = previous == null || previous.isEnabled();
+        boolean expanded = previous != null && previous.getIngredient().isExpanded();
         collapsibleGroups.newGroup("avogadro:" + name, "itemGroup.avogadro." + name).add(stacks.toArray()).build();
+        var replacement = groupRegistry.getAllGroups().get("avogadro:" + name);
+        if (replacement != null) {
+            replacement.setEnabled(enabled);
+            replacement.getIngredient().setExpanded(expanded);
+        }
         groupedIds.put(name, ids);
     }
 
     /**
      * Callback invoked when the JEI runtime becomes available.
      *
-     * @param runtime JEI runtime instance
+     * @param runtime JEI runtime
      */
     @Override
     public void onRuntimeAvailable(IJeiRuntime runtime) {
@@ -275,6 +290,8 @@ public final class AvogadroJeiPlugin implements IModPlugin {
         Map<ResourceLocation, MoleculeDef> updated = new LinkedHashMap<>();
         List<ItemStack> added = new ArrayList<>();
         for (MoleculeDef definition : MoleculeStore.view().generatedItemDefinitions()) {
+            if (!definition.presentation().heiVisible())
+                continue;
             updated.put(definition.id(), definition);
             MoleculeDef old = ingredientDefinitions.get(definition.id());
             if (old != null && equivalent(old, definition))
@@ -292,8 +309,12 @@ public final class AvogadroJeiPlugin implements IModPlugin {
             refreshGroups();
         // Removing the old UID first also refreshes search metadata when only name/formula
         // changes. Recipe and usage indexes are refreshed independently by refreshRecipes().
-        if (!removed.isEmpty())
+        if (!removed.isEmpty()) {
+            var ids = removed.stream().map(MoleculeItems::id).filter(Objects::nonNull).collect(Collectors.toSet());
+            mezz.jei.Internal.getIngredientFilter().delegateAfterBlock(
+                    () -> ((OwnedHeiState) (Object) mezz.jei.Internal.getIngredientFilter()).purgeMolecules(ids));
             ingredients.removeIngredientsAtRuntime(type, removed);
+        }
         if (!added.isEmpty())
             ingredients.addIngredientsAtRuntime(type, added);
         ingredientStacks.keySet().retainAll(updated.keySet());
@@ -310,22 +331,17 @@ public final class AvogadroJeiPlugin implements IModPlugin {
         Map<ResourceLocation, MoleculeCategory.Entry> updated = new LinkedHashMap<>();
         for (MoleculeDef definition : MoleculeCategory.sortedDefinitions()) {
             MoleculeCategory.Entry old = entries.get(definition.id());
-            if (old != null && equivalent(old.definition(), definition)) {
-                updated.put(old.id(), old);
-            } else {
-                if (old != null)
-                    registry.hideRecipe(old, MoleculeCategory.UID);
-                // Resolve associated ItemStacks only when the displayed recipe actually changes.
-                MoleculeCategory.Entry candidate = new MoleculeCategory.Entry(definition);
-                // The 1.12 API is deprecated for vanilla crafting changes, but remains the public
-                // mechanism for adding these display-only wrappers. It rebuilds the usage index.
-                registry.addRecipe(candidate, MoleculeCategory.UID);
-                updated.put(candidate.id(), candidate);
-            }
+            // Resolved item/fluid tag contents can change while the immutable definition object is reused.
+            // Rebuild these owned wrappers once per snapshot revision and detach every obsolete index entry.
+            if (old != null)
+                ((OwnedHeiState) (Object) registry).removeMolecule(old);
+            MoleculeCategory.Entry candidate = new MoleculeCategory.Entry(definition);
+            registry.addRecipe(candidate, MoleculeCategory.UID);
+            updated.put(candidate.id(), candidate);
         }
         for (MoleculeCategory.Entry old : entries.values()) {
             if (!updated.containsKey(old.id()))
-                registry.hideRecipe(old, MoleculeCategory.UID);
+                ((OwnedHeiState) (Object) registry).removeMolecule(old);
         }
         entries.clear();
         entries.putAll(updated);
@@ -345,7 +361,7 @@ public final class AvogadroJeiPlugin implements IModPlugin {
                 && left.generateItem() == right.generateItem() && Objects.equals(left.name(), right.name())
                 && left.items().equals(right.items()) && left.fluids().equals(right.fluids())
                 && left.itemTags().equals(right.itemTags()) && left.fluidTags().equals(right.fluidTags())
-                && left.inspection().equals(right.inspection())
+                && left.inspection().equals(right.inspection()) && left.presentation().equals(right.presentation())
                 && (left.structure() == right.structure() || left.structure().atoms().equals(right.structure().atoms())
                         && left.structure().bonds().equals(right.structure().bonds()));
     }

@@ -68,14 +68,17 @@ public final class ElementPalette implements IResourceManagerReloadListener {
     public static Snapshot snapshot() {
         var overrides = io.github.wurtzitane.avogadro.api.ElementColors.snapshot();
         if (overrides != appliedOverrides) {
-            synchronized (INSTANCE) { compose(io.github.wurtzitane.avogadro.api.ElementColors.snapshot()); }
+            synchronized (INSTANCE) {
+                compose(io.github.wurtzitane.avogadro.api.ElementColors.snapshot());
+            }
         }
         return current;
     }
 
     /**
-     * Composes a complete palette only when a resource layer or registration changes.
-     * Called under the listener lock; existing snapshots remain immutable for exports and cached draw options.
+     * Composes a complete palette only when a resource layer or registration changes. Called under the listener lock;
+     * existing snapshots remain immutable for exports and cached draw options.
+     *
      * @param overrides atomic programmatic contributions
      * @return resulting palette snapshot
      */
@@ -83,7 +86,8 @@ public final class ElementPalette implements IResourceManagerReloadListener {
         Map<String, Integer> colors = new LinkedHashMap<>(resourceColors);
         overrides.colors().forEach((symbol, rgb) -> colors.put(symbol, rgb | 0xFF000000));
         colors.putAll(localColors);
-        if (!colors.equals(current.colors)) current = new Snapshot(colors, REVISIONS.incrementAndGet());
+        if (!colors.equals(current.colors))
+            current = new Snapshot(colors, REVISIONS.incrementAndGet());
         appliedOverrides = overrides;
         return current;
     }
@@ -106,24 +110,42 @@ public final class ElementPalette implements IResourceManagerReloadListener {
             }
             colors.put(symbol, color | 0xFF000000);
         });
-        return colors.equals(base.colors) ? base : new Snapshot(colors, REVISIONS.incrementAndGet());
+        if (colors.equals(base.colors))
+            return base;
+        // Script callbacks may rebuild identical draw options every frame. Keep their
+        // geometry identity stable so asynchronous preparation can finish and be reused.
+        synchronized (DRAW_PALETTES) {
+            Snapshot existing = DRAW_PALETTES.get(colors);
+            if (existing != null)
+                return existing;
+            Snapshot created = new Snapshot(colors, REVISIONS.incrementAndGet());
+            DRAW_PALETTES.put(created.colors, created);
+            if (DRAW_PALETTES.size() > 64)
+                DRAW_PALETTES.remove(DRAW_PALETTES.keySet().iterator().next());
+            return created;
+        }
     }
+
+    /** Bounded, access-ordered identities for complete per-draw palettes; no graphics resources are retained. */
+    private static final Map<Map<String, Integer>, Snapshot> DRAW_PALETTES = new LinkedHashMap<>(16, .75f, true);
 
     /** Reloads F3+T resources atomically; malformed files keep the previous palette and log their cause. */
     @Override
     public void onResourceManagerReload(IResourceManager manager) {
-        try { reload(manager); }
-        catch (Exception failure) {
-            Avogadro.LOGGER.warn("Cannot reload element colors from {} or config/avogadro/element-colors.json; keeping the previous palette: {}",
+        try {
+            reload(manager);
+        } catch (Exception failure) {
+            Avogadro.LOGGER.warn(
+                    "Cannot reload element colors from {} or config/avogadro/element-colors.json; keeping the previous palette: {}",
                     RESOURCE, failure.getMessage());
         }
     }
 
     /**
-     * Reads resource packs and the local partial override, then publishes a complete valid palette.
-     * Call on the client thread; external callers should use the scheduled client API. No graphics
-     * handles are created here. Palette revisions select fresh bounded GPU/animation-cache entries;
-     * already-started exports retain their old snapshot.
+     * Reads resource packs and the local partial override, then publishes a complete valid palette. Call on the client
+     * thread; external callers should use the scheduled client API. No graphics handles are created here. Palette
+     * revisions select fresh bounded GPU/animation-cache entries; already-started exports retain their old snapshot.
+     *
      * @param manager active Minecraft resource manager
      * @return effective colors after resource/API/local precedence
      * @throws IOException if any layer is malformed or unreadable; previous valid layers remain active
@@ -138,16 +160,26 @@ public final class ElementPalette implements IResourceManagerReloadListener {
                     resources.putAll(parse(reader));
                 }
         } finally {
-            for (IResource resource : layers) try { resource.close(); } catch (IOException ignored) { }
+            for (IResource resource : layers)
+                try {
+                    resource.close();
+                } catch (IOException ignored) {
+                }
         }
         if (local != null) {
             Files.createDirectories(local.getParent());
             if (!Files.exists(local)) {
-                try { Files.writeString(local, "{}\n", StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.CREATE_NEW); }
-                catch (java.nio.file.FileAlreadyExistsException ignored) { }
+                try {
+                    Files.writeString(local, "{}\n", StandardCharsets.UTF_8,
+                            java.nio.file.StandardOpenOption.CREATE_NEW);
+                } catch (java.nio.file.FileAlreadyExistsException ignored) {
+                }
             }
-            if (Files.size(local) > MAX_FILE_BYTES) throw new IOException("Palette file exceeds 32 KiB: " + local);
-            try (Reader reader = Files.newBufferedReader(local, StandardCharsets.UTF_8)) { user = parse(reader); }
+            if (Files.size(local) > MAX_FILE_BYTES)
+                throw new IOException("Palette file exceeds 32 KiB: " + local);
+            try (Reader reader = Files.newBufferedReader(local, StandardCharsets.UTF_8)) {
+                user = parse(reader);
+            }
         }
         resourceColors = Map.copyOf(resources);
         localColors = Map.copyOf(user);

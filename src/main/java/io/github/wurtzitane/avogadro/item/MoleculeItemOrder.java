@@ -68,7 +68,7 @@ final class MoleculeItemOrder {
      * Returns the atomic number for an elemental molecule definition, or max integer value if non-elemental.
      *
      * @param definition molecule definition
-     * @return atomic number integer value
+     * @return atomic number, or {@link Integer#MAX_VALUE} when no element number is available
      */
     static int atomicNumber(MoleculeDef definition) {
         if (io.github.wurtzitane.avogadro.api.MoleculeClassification

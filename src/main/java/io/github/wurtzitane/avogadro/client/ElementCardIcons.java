@@ -15,6 +15,10 @@ public final class ElementCardIcons {
 
     /** Current stroke thickness value. */
     private static float stroke = STROKE;
+    /** Active icon ink, restored after coverage fringes. */
+    private static int ink;
+    /** Width of one physical pixel in icon coordinates. */
+    private static float fringe;
 
     private ElementCardIcons() {}
 
@@ -38,8 +42,7 @@ public final class ElementCardIcons {
                     arc(0.5f, 0.5f, 0.36f, 0, Math.PI * 2);
                 }
                 case "wa" -> {
-                    arc(0.5f, 0.5f, 0.36f, Math.PI / 2, Math.PI * 1.5);
-                    line(0.5f, 0.14f, 0.5f, 0.86f);
+                    polygon(circle(.5f, .5f, .36f, Math.PI / 2, Math.PI * 1.5));
                 }
                 case "sa" -> arc(0.5f, 0.5f, 0.36f, 0, Math.PI * 2);
                 case "none" -> {
@@ -64,10 +67,13 @@ public final class ElementCardIcons {
      * @param color ARGB color integer
      */
     public static void drawCrystal(String code, float x, float y, float size, int color) {
+        // Older callers may use the packing abbreviation; the reference cards share one hexagonal emblem.
+        if ("hcp".equals(code))
+            code = "hex";
         begin(x, y, size, color);
         try {
             switch (code) {
-                case "hex", "hcp", "rhomb" -> {
+                case "hex", "rhomb" -> {
                     float[][] vertices = {{0.5f, 0.05f}, {0.89f, 0.275f}, {0.89f, 0.725f}, {0.5f, 0.95f},
                             {0.11f, 0.725f}, {0.11f, 0.275f}};
                     polygon(vertices);
@@ -89,8 +95,11 @@ public final class ElementCardIcons {
                         line(vertex[0], vertex[1], 0.58f, 0.68f);
                     }
                 }
-                case "mono" -> polygon(new float[][]{{0.34f, 0.06f}, {0.66f, 0.06f}, {0.82f, 0.5f}, {0.66f, 0.94f},
-                        {0.34f, 0.94f}, {0.18f, 0.5f}});
+                case "mono" -> {
+                    float height = (float) (Math.sqrt(3) * .225);
+                    polygon(new float[][]{{.05f, .5f}, {.275f, .5f - height}, {.725f, .5f - height}, {.95f, .5f},
+                            {.725f, .5f + height}, {.275f, .5f + height}});
+                }
                 case "bcc", "neutron-cluster" -> bodyCentredCube();
                 case "fcc" -> {
                     visibleCube(0.07f, 0.07f, 0.23f, 0.23f, 0.70f, 0.70f);
@@ -120,24 +129,24 @@ public final class ElementCardIcons {
         begin(x, y, size, color);
         try {
             switch (code) {
-                case "solid" -> line(0.10f, 0.5f, 0.90f, 0.5f);
+                case "solid" -> horizontal(.10f, .90f, .5f);
                 case "synthetic" -> {
-                    line(0.10f, 0.43f, 0.90f, 0.43f);
-                    line(0.10f, 0.57f, 0.90f, 0.57f);
+                    horizontal(.10f, .90f, .43f);
+                    horizontal(.10f, .90f, .57f);
                 }
                 case "gas" -> {
+                    // One integer pitch keeps every dash and gap equal at small UI sizes.
+                    float dash = grid == null ? .10f : pixelLength(.10f);
+                    float gap = grid == null ? .07f : pixelLength(.07f);
+                    float left = (1 - (5 * dash + 4 * gap)) / 2;
+                    if (grid != null)
+                        left = grid.snapX(left);
+                    float top = grid == null ? .5f - stroke / 2 : grid.snapY(.5f - stroke / 2);
                     for (int i = 0; i < 5; i++) {
-                        float left = 0.10f + i * 0.17f;
-                        line(left, 0.5f, left + 0.10f, 0.5f);
+                        rectangle(left + i * (dash + gap), top, dash, stroke);
                     }
                 }
-                case "liquid" -> {
-                    for (int i = 0; i < 64; i++) {
-                        float left = 0.1f + 0.8f * i / 64;
-                        float right = 0.1f + 0.8f * (i + 1) / 64;
-                        line(left, wave(i / 64.0), right, wave((i + 1) / 64.0));
-                    }
-                }
+                case "liquid" -> liquid();
                 default -> {
                 }
             }
@@ -146,24 +155,45 @@ public final class ElementCardIcons {
         }
     }
 
-    /** Calculates wave height for liquid state icons. */
-    private static float wave(double position) {
-        return 0.5f + (float) Math.sin(position * Math.PI * 6) * 0.035f;
+    /** Draws two smooth liquid waves with shared tangent normals at every sample. */
+    private static void liquid() {
+        float core = Math.max(0, (stroke - fringe) / 2), outside = (stroke + fringe) / 2;
+        for (int i = 0; i < 64; i++) {
+            float t = i / 64f, next = (i + 1) / 64f;
+            float[] a = wavePoint(t), b = wavePoint(next), an = waveNormal(t), bn = waveNormal(next);
+            band(a, an, b, bn, -outside, -core, 0, 1);
+            band(a, an, b, bn, -core, core, 1, 1);
+            band(a, an, b, bn, core, outside, 1, 0);
+        }
+        coverage(1);
+    }
+
+    /** Returns a point along the liquid marker, in icon coordinates. */
+    private static float[] wavePoint(float t) {
+        return new float[]{.1f + .8f * t, .5f + .06f * (float) Math.sin(t * Math.PI * 4)};
+    }
+
+    /** Returns the unit normal to the liquid marker's analytic tangent. */
+    private static float[] waveNormal(float t) {
+        float slope = .06f * (float) (Math.PI * 4 * Math.cos(t * Math.PI * 4));
+        float length = (float) Math.hypot(.8f, slope);
+        return new float[]{-slope / length, .8f / length};
     }
 
     /** Draws a 3D wireframe visible cube structure. */
     private static void visibleCube(float backX, float backY, float frontX, float frontY, float width, float height) {
-        polygon(new float[][]{{frontX, frontY}, {frontX + width, frontY}, {frontX + width, frontY + height},
-                {frontX, frontY + height}});
-        line(frontX, frontY, backX, backY);
-        line(backX, backY, backX + width, backY);
-        line(backX + width, backY, frontX + width, frontY);
         if (backX < frontX) {
-            line(backX, backY, backX, backY + height);
-            line(backX, backY + height, frontX, frontY + height);
+            polygon(new float[][]{{backX, backY}, {backX + width, backY}, {frontX + width, frontY},
+                    {frontX + width, frontY + height}, {frontX, frontY + height}, {backX, backY + height}});
+            line(frontX, frontY, backX, backY);
+            line(frontX, frontY, frontX + width, frontY);
+            line(frontX, frontY, frontX, frontY + height);
         } else {
-            line(backX + width, backY, backX + width, backY + height);
-            line(backX + width, backY + height, frontX + width, frontY + height);
+            polygon(new float[][]{{frontX, frontY}, {backX, backY}, {backX + width, backY},
+                    {backX + width, backY + height}, {frontX + width, frontY + height}, {frontX, frontY + height}});
+            line(frontX + width, frontY, backX + width, backY);
+            line(frontX + width, frontY, frontX, frontY);
+            line(frontX + width, frontY, frontX + width, frontY + height);
         }
     }
 
@@ -181,11 +211,54 @@ public final class ElementCardIcons {
         disc(0.5f, 0.5f, 0.09f, 0, Math.PI * 2);
     }
 
-    /** Draws a closed polygon from an array of vertices. */
+    /**
+     * Draws a convex closed outline with shared mitered corners. All edges use the same centreline and coverage width;
+     * snapping individual edges would break their joins.
+     */
     private static void polygon(float[][] vertices) {
+        float[][] miters = miters(vertices);
+        float core = Math.max(0, (stroke - fringe) / 2), outside = (stroke + fringe) / 2;
         for (int i = 0; i < vertices.length; i++) {
-            line(vertices[i], vertices[(i + 1) % vertices.length]);
+            int next = (i + 1) % vertices.length;
+            band(vertices[i], miters[i], vertices[next], miters[next], -outside, -core, 0, 1);
+            band(vertices[i], miters[i], vertices[next], miters[next], -core, core, 1, 1);
+            band(vertices[i], miters[i], vertices[next], miters[next], core, outside, 1, 0);
         }
+        coverage(1);
+    }
+
+    /** Calculates shared offsets for a convex contour's inner and outer edges. */
+    private static float[][] miters(float[][] vertices) {
+        float[][] normals = new float[vertices.length][2];
+        for (int i = 0; i < vertices.length; i++) {
+            float[] a = vertices[i], b = vertices[(i + 1) % vertices.length];
+            float length = (float) Math.hypot(b[0] - a[0], b[1] - a[1]);
+            normals[i][0] = -(b[1] - a[1]) / length;
+            normals[i][1] = (b[0] - a[0]) / length;
+        }
+        float[][] miters = new float[vertices.length][2];
+        for (int i = 0; i < vertices.length; i++) {
+            float[] a = normals[(i + vertices.length - 1) % vertices.length], b = normals[i];
+            float divisor = 1 + a[0] * b[0] + a[1] * b[1];
+            miters[i][0] = (a[0] + b[0]) / divisor;
+            miters[i][1] = (a[1] + b[1]) / divisor;
+        }
+        return miters;
+    }
+
+    /** Emits one coverage strip between two offset edges, with no overlapping corner caps. */
+    private static void band(float[] a, float[] an, float[] b, float[] bn, float inner, float outer, float innerAlpha,
+            float outerAlpha) {
+        coverage(innerAlpha);
+        vertex(a[0] + an[0] * inner, a[1] + an[1] * inner);
+        vertex(b[0] + bn[0] * inner, b[1] + bn[1] * inner);
+        coverage(outerAlpha);
+        vertex(b[0] + bn[0] * outer, b[1] + bn[1] * outer);
+        coverage(innerAlpha);
+        vertex(a[0] + an[0] * inner, a[1] + an[1] * inner);
+        coverage(outerAlpha);
+        vertex(b[0] + bn[0] * outer, b[1] + bn[1] * outer);
+        vertex(a[0] + an[0] * outer, a[1] + an[1] * outer);
     }
 
     /** Draws a line between two point arrays. */
@@ -199,24 +272,23 @@ public final class ElementCardIcons {
         if (length == 0) {
             return;
         }
-        if (grid != null && y1 == y2) {
-            float left = grid.snapX(Math.min(x1, x2)), top = grid.snapY(y1 - stroke / 2);
-            rectangle(left, top, pixelLength(length), stroke);
-            return;
+        float normalX = -(y2 - y1) / length, normalY = (x2 - x1) / length;
+        float[] a = {x1, y1}, b = {x2, y2}, normal = {normalX, normalY};
+        float core = Math.max(0, (stroke - fringe) / 2), outside = (stroke + fringe) / 2;
+        band(a, normal, b, normal, -outside, -core, 0, 1);
+        band(a, normal, b, normal, -core, core, 1, 1);
+        band(a, normal, b, normal, core, outside, 1, 0);
+        coverage(1);
+    }
+
+    /** Aligns an isolated state marker to whole pixels; connected outlines retain shared endpoints. */
+    private static void horizontal(float left, float right, float y) {
+        float top = y - stroke / 2, length = right - left;
+        if (grid != null) {
+            left = grid.snapX(left);
+            top = grid.snapY(top);
         }
-        if (grid != null && x1 == x2) {
-            float left = grid.snapX(x1 - stroke / 2), top = grid.snapY(Math.min(y1, y2));
-            rectangle(left, top, stroke, pixelLength(length));
-            return;
-        }
-        float normalX = -(y2 - y1) / length * stroke / 2;
-        float normalY = (x2 - x1) / length * stroke / 2;
-        vertex(x1 + normalX, y1 + normalY);
-        vertex(x1 - normalX, y1 - normalY);
-        vertex(x2 - normalX, y2 - normalY);
-        vertex(x1 + normalX, y1 + normalY);
-        vertex(x2 - normalX, y2 - normalY);
-        vertex(x2 + normalX, y2 + normalY);
+        rectangle(left, top, grid == null ? length : pixelLength(length), stroke);
     }
 
     /** Computes pixel-snapped length. */
@@ -234,25 +306,60 @@ public final class ElementCardIcons {
         vertex(x + width, y);
     }
 
-    /** Draws a filled circular disc segment. */
-    private static void disc(float x, float y, float radius, double start, double finish) {
-        for (int i = 0; i < 64; i++) {
-            double a = start + (finish - start) * i / 64;
-            double b = start + (finish - start) * (i + 1) / 64;
-            vertex(x, y);
-            vertex(x + (float) Math.cos(a) * radius, y + (float) Math.sin(a) * radius);
-            vertex(x + (float) Math.cos(b) * radius, y + (float) Math.sin(b) * radius);
+    /** Samples a complete circle or a semicircle whose closing edge is its diameter. */
+    private static float[][] circle(float x, float y, float radius, double start, double finish) {
+        boolean full = finish - start > Math.PI * 1.99;
+        int count = full ? 96 : 49;
+        float[][] vertices = new float[count][2];
+        for (int i = 0; i < count; i++) {
+            double angle = start + (finish - start) * i / (full ? count : count - 1);
+            vertices[i][0] = x + radius * (float) Math.cos(angle);
+            vertices[i][1] = y + radius * (float) Math.sin(angle);
         }
+        return vertices;
     }
 
-    /** Draws an arc outline segment. */
-    private static void arc(float x, float y, float radius, double start, double finish) {
-        for (int i = 0; i < 64; i++) {
-            double a = start + (finish - start) * i / 64;
-            double b = start + (finish - start) * (i + 1) / 64;
-            line(x + (float) Math.cos(a) * radius, y + (float) Math.sin(a) * radius, x + (float) Math.cos(b) * radius,
-                    y + (float) Math.sin(b) * radius);
+    /** Fills a circular contour with one continuous coverage edge, including a half-disc's diameter. */
+    private static void disc(float x, float y, float radius, double start, double finish) {
+        float[][] vertices = circle(x, y, radius, start, finish), miters = miters(vertices);
+        float half = fringe / 2;
+        float centreX = 0, centreY = 0;
+        for (float[] point : vertices) {
+            centreX += point[0] / vertices.length;
+            centreY += point[1] / vertices.length;
         }
+        for (int i = 0; i < vertices.length; i++) {
+            int next = (i + 1) % vertices.length;
+            float[] a = vertices[i], b = vertices[next], an = miters[i], bn = miters[next];
+            coverage(1);
+            vertex(centreX, centreY);
+            vertex(a[0] + an[0] * half, a[1] + an[1] * half);
+            vertex(b[0] + bn[0] * half, b[1] + bn[1] * half);
+            band(a, an, b, bn, -half, half, 0, 1);
+        }
+        coverage(1);
+    }
+
+    /** Sets coverage alpha without changing the selected icon ink. */
+    private static void coverage(float alpha) {
+        GL11.glColor4f((ink >>> 16 & 255) / 255f, (ink >>> 8 & 255) / 255f, (ink & 255) / 255f,
+                (ink >>> 24) / 255f * alpha);
+    }
+
+    /** Draws an annular arc with continuous inner and outer coverage edges. */
+    private static void arc(float x, float y, float radius, double start, double finish) {
+        float core = Math.max(0, (stroke - fringe) / 2), outside = (stroke + fringe) / 2;
+        float[] centre = {x, y};
+        for (int i = 0; i < 96; i++) {
+            double a = start + (finish - start) * i / 96;
+            double b = start + (finish - start) * (i + 1) / 96;
+            float[] an = {(float) Math.cos(a), (float) Math.sin(a)};
+            float[] bn = {(float) Math.cos(b), (float) Math.sin(b)};
+            band(centre, an, centre, bn, radius - outside, radius - core, 0, 1);
+            band(centre, an, centre, bn, radius - core, radius + core, 1, 1);
+            band(centre, an, centre, bn, radius + core, radius + outside, 1, 0);
+        }
+        coverage(1);
     }
 
     /** Emits a 2D vertex. */
@@ -262,6 +369,7 @@ public final class ElementCardIcons {
 
     /** Initializes rendering states before drawing an icon. */
     private static void begin(float x, float y, float size, int color) {
+        ink = (color & 0xff000000) == 0 ? color | 0xff000000 : color;
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glDisable(GL11.GL_DEPTH_TEST);
@@ -269,11 +377,15 @@ public final class ElementCardIcons {
         GL11.glDisable(GL11.GL_ALPHA_TEST);
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glDisable(GL11.GL_POLYGON_SMOOTH);
-        GL11.glColor4f(((color >> 16) & 255) / 255f, ((color >> 8) & 255) / 255f, (color & 255) / 255f, 1);
+        coverage(1);
         GL11.glPushMatrix();
         GL11.glTranslatef(x, y, 0);
         GL11.glScalef(size, size, 1);
         grid = PixelGrid.capture();
+        fringe = grid == null ? 1 / Math.max(1, size) : 1 / grid.scale();
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glShadeModel(GL11.GL_SMOOTH);
         stroke = grid == null ? STROKE : pixelLength(STROKE);
         // Use one whole-pixel width for every stroke in this icon.
         GL11.glBegin(GL11.GL_TRIANGLES);

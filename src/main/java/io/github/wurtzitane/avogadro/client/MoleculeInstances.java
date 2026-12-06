@@ -60,7 +60,8 @@ final class MoleculeInstances {
             var b = molecule.atoms().get(bond.to());
             float dx = b.x() - a.x(), dy = b.y() - a.y(), dz = b.z() - a.z();
             if ((float) Math.sqrt(dx * dx + dy * dy + dz * dz) >= 0.0001f) {
-                cylinders += bond.type().order() <= 1 ? 1 : bond.type().order() == 2 ? 2 : 3;
+                int bondOrder = bond.type().order();
+                cylinders += Math.clamp(bondOrder, 1, 3);
             }
         }
 

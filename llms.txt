@@ -1,70 +1,74 @@
-# Avogadro integration and API reference
+# Avogadro 1.1.0 developer reference
 
-Read the section for the task at hand. The source declarations and build files
-are authoritative for signatures and dependency requirements. This reference
-covers Minecraft 1.12.2 on Cleanroom with Java 25; keep client-only classes out of
-common code and dedicated-server entry points.
+Avogadro is a molecule definition, visualization and media library for Minecraft
+1.12.2 on Cleanroom with Java 25. It provides common-side chemistry and registration
+APIs, client-only viewers and exports, JSON molecule packs, and optional scripting
+integrations. ModularUI is required. Chemistry definitions are supplied by host mods,
+packs or scripts; the library does not bundle a catalog of ordinary molecules.
+
+This reference describes the 1.1.0 API and protocol 6. Source declarations define
+exact signatures. The browsable Javadocs include guides, executable language
+examples and render previews. Client classes belong only in client handlers, never
+in common initialization or dedicated-server entry points.
 
 ## Navigation
 
-| Task | Start with |
+| Task | Reference sections |
 | --- | --- |
-| Add or query definitions | Registration, ownership and query APIs; discovery; JSON schema |
-| Author geometry | Fragments; attachments and editing; assemblies; polymers; crystals |
-| Describe chemistry | Stereochemistry and constraints; atomic configuration |
-| Match existing content | Item and fluid matching; tag dictionaries; GregTech integration |
-| Draw or inspect models | Client entry points; rendering options; viewers; themes |
-| Export media | Examiner and media API; typed jobs; export commands |
-| Maintain implementation | Preparation/cache lifecycle; optional integrations; build documentation |
+| Publish or query definitions | Registration, ownership and query APIs; definition discovery and reload |
+| Author JSON | Molecule JSON schema; JSON registration examples |
+| Use a scripting language | GroovyScript lifecycle and helpers; native language and CraftTweaker integration |
+| Build geometry | Fragments; named attachments and editing; assemblies and networks; polymers; crystals |
+| Describe chemistry | Formula and mass; stereochemistry, external groups and constraints; atomic configuration |
+| Associate host content | Item and fluid matching; tag dictionaries; GregTech integration |
+| Display models | Client entry points; world HUDs; rendering; themes and palettes |
+| Save images or video | Examiner entry points and media API; export commands and settings |
+| Manage asynchronous work | Registration lifetimes; background preparation and cache lifecycle |
+| Build the library and documentation | Build and documentation maintenance |
 
-## Authoring rules
+## Definition conventions
 
-- Give complete code and the destination path. JSON files contain strict JSON;
-  do not put comments or Java/Groovy expressions inside them.
-- Use lowercase namespaced IDs, such as `example:water`. File paths determine
-  JSON molecule IDs; Java/Groovy builders take the ID as an argument.
-- Use SMILES for a small conventional molecule, explicit atoms/bonds for a
-  precise arrangement, and structure operations for repeated or lattice models.
-  Explicit atom lists contain every atom that should appear, including hydrogen.
-- Choose one geometry source. `structure` cannot coexist with `copy`, `atoms`,
-  `bonds`, or `smiles`. For legacy combinations, `copy` wins over `atoms`, which
-  wins over `smiles`; avoid those combinations in new definitions.
-- Do not assume an existing water, benzene, or any other molecule definition.
-  The library ships without chemistry definitions; the category icon is artwork.
-  A copy/component target must be supplied by the pack or mod.
-- Use exact signatures from this document. Do not invent convenience methods,
-  modern registry APIs, Groovy aliases, or client calls on a dedicated server.
-- Distinguish shape from chemistry: SMILES layout and electron paths are
-  schematic. Use explicit coordinates for exact geometry and explicit atomic
-  configurations for proton/neutron/electron data.
+- IDs are lowercase and namespaced, for example `example:water`. JSON paths
+  determine IDs; Java and script builders receive IDs explicitly.
+- Files contain strict JSON with no comments or embedded language expressions.
+- Select exactly one geometry source: `copy`, `atoms`, `smiles`, `structure`,
+  `polymer` or `polymer_network`. Conflicting sources are rejected.
+- Explicit atom lists include every visible atom, including hydrogen. A formula
+  is a label and does not create geometry.
+- Copy and component targets must be supplied by the host or pack.
+- SMILES layout and electron paths are schematic. Exact arrangements need
+  coordinates; nuclear and electron displays need explicit atomic configurations.
+- Minecraft 1.12.2 integrations use `net.minecraftforge.fml.common` lifecycle
+  events and `net.minecraft.util.ResourceLocation`.
 
 ## Choose an integration approach
 
-- A few molecule definitions for a pack: use instance/world JSON.
-- A personal visual override: use client asset/local JSON and F3+T.
-- Reusable mod integration: use AvogadroApi owners, builders, batches, and views.
-- Reloadable pack scripting: use mods.avogadro.molecules in Groovy postInit.
-- Repeated cells, fragments, or shaped arrays: use StructureBuilder/Fragment or
-  the equivalent JSON structure operations. Connectivity must be explicit.
-- Custom widgets: use the client render facade from a client drawing callback.
-- Export or examine: use the UI/commands, or the supported client entry
-  points above from a client-only handler.
-
-When generating a new result, include the complete imports or script location,
-required dependencies, all referenced definitions, and how the user reloads or
-registers it. Label generic structural meshes honestly: a rolled square grid is
-not a chemically correct carbon nanotube. If a requested feature has no public
-entry point, explain which implementation change would be needed instead of
-inventing an API.
+| Requirement | Entry point |
+| --- | --- |
+| Pack or world definitions | Instance/world JSON or server molecule packs |
+| Client visual overrides | Client asset/local JSON, reloaded with F3+T |
+| Host mod registration | AvogadroApi owners, builders, batches and views |
+| Reloadable pack scripts | GroovyScript `mods.avogadro.molecules` in postInit |
+| Procedural geometry | StructureBuilder, StructureFragment and structure recipes |
+| Custom widgets | Client render facade in an active client drawing callback |
+| Examination and media | Client facade, in-game controls or export commands |
 
 ## Registration, ownership and query APIs
 
-The common API is in `io.github.wurtzitane.avogadro.api`. Geometry and loaded definitions use types in `io.github.wurtzitane.avogadro.molecule`. Client helpers are in `io.github.wurtzitane.avogadro.api.client` and must only be referenced by client code. These are Minecraft 1.12.2/Cleanroom APIs; use `net.minecraftforge.fml.common` lifecycle events and `net.minecraft.util.ResourceLocation`.
+The common API is in `io.github.wurtzitane.avogadro.api`. Geometry and loaded definitions use types
+in `io.github.wurtzitane.avogadro.molecule`. Client helpers are in
+`io.github.wurtzitane.avogadro.api.client` and must only be referenced by client code. These are
+Minecraft 1.12.2/Cleanroom APIs; use `net.minecraftforge.fml.common` lifecycle events and
+`net.minecraft.util.ResourceLocation`.
 
-For a Java host mod, declare `required-after:avogadro` in its `@Mod` dependencies and register definitions during common initialization. Reuse an owner named after the host mod. Registration handles and their source layers survive molecule reloads and server restarts within the same game process. A runtime commit updates the server and synchronizes clients.
+For a Java host mod, declare `required-after:avogadro` in its `@Mod` dependencies and register
+definitions during common initialization. Reuse an owner named after the host mod. Registration
+handles and their source layers survive molecule reloads and server restarts within the same game
+process. A runtime commit updates the server and synchronizes clients.
 
-All signatures below omit repetitive `public` modifiers. `static` is shown where required. Record declarations give their public canonical constructor and accessor types; access them as methods, for example `definition.structure()`.
-
+All signatures below omit repetitive `public` modifiers. `static` is shown where required. Record
+declarations give their public canonical constructor and accessor types; access them as methods, for
+example `definition.structure()`.
 
 For Java host projects, compile against the mapped Avogadro development JAR in
 an existing CleanroomGradle project, for example:
@@ -76,8 +80,9 @@ dependencies {
 }
 ```
 
-This repository does not declare published Maven coordinates; do not invent a
-remote dependency coordinate. Install the matching distributable Avogadro and
+The Maven publication uses group `io.github.neeols` and artifact `avogadro-1.12.2`;
+the mapped development artifact has classifier `mcp`. Availability depends on the
+chosen release repository. A local mapped JAR is sufficient for development. Install the matching distributable Avogadro and
 ModularUI JARs in the game. Development runs need mapped dependencies, and the
 host mod's release JAR must pass through its normal Cleanroom reobfuscation.
 
@@ -88,6 +93,9 @@ package io.github.wurtzitane.avogadro.api;
 
 static MoleculeBuilder AvogadroApi.builder(String id)
 static StructureBuilder AvogadroApi.structureBuilder()
+static StructureAssembly.Builder AvogadroApi.assemblyBuilder()
+static StructureEditor AvogadroApi.edit(MoleculeDef source)
+static StructureEdits.Builder AvogadroApi.edits()
 static MoleculeRegistration AvogadroApi.owner(String owner)
 static MoleculeView AvogadroApi.registeredView()
 static MoleculeView AvogadroApi.serverView()
@@ -98,11 +106,17 @@ static void AvogadroApi.excludeItemTooltip(ResourceLocation itemId)
 static void AvogadroApi.excludeItemTooltipNamespace(String namespace)
 static void AvogadroApi.excludeItemTooltipWhen(java.util.function.Predicate<ItemStack> predicate)
 static boolean AvogadroApi.isItemTooltipExcluded(ResourceLocation itemId)
+static boolean AvogadroApi.isItemTooltipExcluded(ItemStack stack)
 ```
 
-`registeredView()` contains startup resource definitions and retained registrations. It excludes world-specific JSON. `serverView()` is the authoritative server snapshot; it is empty until a server starts and again after it stops. Read client-visible definitions with the client API instead.
+`registeredView()` contains startup resource definitions and retained registrations. It excludes
+world-specific JSON. `serverView()` is the authoritative server snapshot; it is empty until a server
+starts and again after it stops. Read client-visible definitions with the client API instead.
 
-`moleculeItem` returns the generated molecule item stack for a definition that enables `generate_item`; null or disabled definitions throw IllegalArgumentException. Tooltip exclusion only suppresses the automatic item preview and preserves the item's molecule/HEI associations. There is no public method to remove an exclusion.
+`moleculeItem` returns the generated molecule item stack for a definition that enables
+`generate_item`; null or disabled definitions throw IllegalArgumentException. Tooltip exclusion only
+suppresses the automatic item preview and preserves the item's molecule/HEI associations. There is
+no public method to remove an exclusion.
 
 ### MoleculeBuilder
 
@@ -136,30 +150,63 @@ MoleculeBuilder bond(int from, int to, BondType type)
 MoleculeBuilder bond(int from, int to, String type)
 MoleculeBuilder bond(int from, int to, int type)
 MoleculeBuilder noBonds()
+MoleculeBuilder rGroup(int atom, String label)
+MoleculeBuilder radical(int atom, int electrons)
+MoleculeBuilder constraints(StructureConstraints constraints)
+MoleculeBuilder crystalCell(CrystalCell cell)
+MoleculeBuilder polymer(PolymerDefinition polymer)
+MoleculeBuilder polymerNetwork(PolymerNetworkDefinition network)
+MoleculeBuilder structure(StructureAssembly assembly)
+MoleculeBuilder edits(StructureEdits edits)
+MoleculeBuilder materialize(boolean value)
+MoleculeBuilder classification(MoleculeClassification value)
 MoleculeSpec build()
+CompletableFuture<MoleculeSpec> buildAsync()
 ```
 
-`addAtom` returns its zero-based index; `atom` supports fluent chaining. `bond(from, to)` adds a single bond. `noBonds()` writes an explicit empty bond list and disables automatic distance bonding. Each association method replaces that field's previous array. `component` appends a component reference; it does not add that component's geometry.
+`addAtom` returns its zero-based index; `atom` supports fluent chaining. `bond(from, to)` adds a
+single bond. `noBonds()` writes an explicit empty bond list and disables automatic distance bonding.
+Each association method replaces that field's previous array. `component` appends a component
+reference; it does not add that component's geometry.
 
-`items` accepts registry strings, `ResourceLocation`, `Item`, and nonempty `ItemStack`. An ItemStack preserves metadata unless it is the OreDictionary wildcard, and preserves NBT. `fluids` accepts registry strings, `ResourceLocation`, `Fluid`, and `FluidStack`; nonempty FluidStacks retain their NBT requirements, and qualified selector strings are supported. Tags and material references accept strings or `ResourceLocation`. Tags can begin with `#`.
+`items` accepts registry strings, `ResourceLocation`, `Item`, and nonempty `ItemStack`. An ItemStack
+preserves metadata unless it is the OreDictionary wildcard, and preserves NBT. `fluids` accepts
+registry strings, `ResourceLocation`, `Fluid`, and `FluidStack`; nonempty FluidStacks retain their
+NBT requirements, and qualified selector strings are supported. Tags and material references accept
+strings or `ResourceLocation`. Tags can begin with `#`.
 
-`MoleculeBuilder.from` takes JSON field names such as `generate_item`, `match_containers`, and `atom_configurations`. Its association fields must contain a Collection or Object array. Fluent method names are camelCase.
+`MoleculeBuilder.from` takes JSON field names such as `generate_item`, `match_containers`, and
+`atom_configurations`. Its association fields must contain a Collection or Object array. Fluent
+method names are camelCase.
 
-`element` supplies one neutral atomic configuration for all atoms of a symbol. `atomConfiguration` supplies an index-specific override including charge. `structure` imports a finished fragment's atoms and bonds and rejects an already configured geometry source (`copy`, `smiles`, `structure`, `atoms`, or `bonds`). Choose the geometry source before building, and do not add a second source afterward.
+`element` supplies one neutral atomic configuration for all atoms of a symbol. `atomConfiguration`
+supplies an index-specific override including charge. `structure` imports a finished fragment's
+atoms and bonds and rejects an already configured geometry source (`copy`, `smiles`, `structure`,
+`atoms`, or `bonds`). Choose the geometry source before building, and do not add a second source
+afterward.
 
-`build()` validates and returns an immutable MoleculeSpec. For `generateItem(true)`, the formula's element counts must exactly match rendered atoms. A formula is a label, not a request to generate geometry. Every hydrogen that should be part of an explicit structure must appear in the atom list.
+`build()` validates and returns an immutable MoleculeSpec. For `generateItem(true)`, the formula's
+element counts must exactly match rendered atoms. A formula is a label, not a request to generate
+geometry. Every hydrogen that should be part of an explicit structure must appear in the atom list.
 
 ### Immutable source: MoleculeSpec
 
 ```java
 static MoleculeSpec MoleculeSpec.fromJson(String id, String json)
 static MoleculeSpec MoleculeSpec.fromJson(ResourceLocation id, String json)
+static CompletableFuture<MoleculeSpec> MoleculeSpec.fromJsonAsync(String id, String json)
+static CompletableFuture<MoleculeSpec> MoleculeSpec.fromJsonAsync(ResourceLocation id, String json)
+static MoleculeSpec MoleculeSpec.fromDefinition(String id, MoleculeDef source)
 ResourceLocation id()
 String json()
 MoleculeBuilder toBuilder()
 ```
 
-The JSON contains the definition fields; the ID is supplied separately. JSON is normalized and validated before storage. Copy targets resolve after source layers merge. Early validation rejects self-copy and malformed fields, and registration validates against the real merged copy target. Use `toBuilder` to edit a source definition; it preserves existing geometry, so geometry replacement needs a fresh builder or JSON object.
+The JSON contains the definition fields; the ID is supplied separately. JSON is normalized and
+validated before storage. Copy targets resolve after source layers merge. Early validation rejects
+self-copy and malformed fields, and registration validates against the real merged copy target. Use
+`toBuilder` to edit a source definition; it preserves existing geometry, so geometry replacement
+needs a fresh builder or JSON object.
 
 ### Owner-scoped updates: MoleculeRegistration and MoleculeBatch
 
@@ -189,13 +236,25 @@ MoleculeBatch clear()
 MoleculeResources.Data data()
 ```
 
-Owner names must match `[a-z0-9_.-]+`. Java integrations use `AvogadroApi.owner("yourmod")`; GroovyScript owns its own separate script layer. `update` begins with the owner's existing content. `replace` replaces the entire owner contribution. Removing/clearing an owner's entry reveals any lower resource layer; it does not remove that molecule from every source. Use one `update` callback for a dependent set of definitions and tags.
+Owner names must match `[a-z0-9_.-]+`. Java integrations use `AvogadroApi.owner("yourmod")`;
+GroovyScript owns its own separate script layer. `update` begins with the owner's existing content.
+`replace` replaces the entire owner contribution. Removing/clearing an owner's entry reveals any
+lower resource layer; it does not remove that molecule from every source. Use one `update` callback
+for a dependent set of definitions and tags.
 
-Commits validate the complete next snapshot before installing it. A rejected commit completes exceptionally and keeps the previous contribution. During an active server, calls from another thread are scheduled on the server thread. Do not block the server waiting for work that needs that same thread, and do not start another registration update inside an update callback. Handle the returned future to report failures. Before server startup it yields the registered view; during a server it yields the server view.
+Commits validate the complete next snapshot before installing it. A rejected commit completes
+exceptionally and keeps the previous contribution. During an active server, calls from another
+thread are scheduled on the server thread. Do not block the server waiting for work that needs that
+same thread, and do not start another registration update inside an update callback. Handle the
+returned future to report failures. Before server startup it yields the registered view; during a
+server it yields the server view.
 
-Low-to-high server precedence is mod JSON, Java registrations, instance server JSON, world JSON, GroovyScript registrations. The visible client view can add local overrides. Owner handles do not write files or edit another owner's layer.
+Source precedence, including folder/ZIP packs, is defined in Definition discovery and reload. The
+visible client view can add local overrides. Owner handles do not write files or edit another
+owner's layer.
 
-`MoleculeResources.Data` is the immutable source container returned by `MoleculeBatch.data()`. Its package is `io.github.wurtzitane.avogadro.molecule`:
+`MoleculeResources.Data` is the immutable source container returned by `MoleculeBatch.data()`. Its
+package is `io.github.wurtzitane.avogadro.molecule`:
 
 ```java
 record MoleculeResources.Data(
@@ -215,7 +274,8 @@ The String map values are JSON source texts, not parsed definitions. Prefer the 
 
 ### Complete Java registration example
 
-This is a minimal host mod class. Change its mod ID, package, and version for your project. The atoms and bonds deliberately describe the same H2O composition as the generated item formula.
+This is a minimal host mod class. Change its mod ID, package, and version for your project. The
+atoms and bonds deliberately describe the same H2O composition as the generated item formula.
 
 ```java
 package example;
@@ -288,7 +348,11 @@ MoleculeView(Map<ResourceLocation, MoleculeDef> definitions,
 MoleculeView(MoleculeStore.CompiledSnapshot compiled, long revision)
 ```
 
-A view is an immutable snapshot and remains valid after a reload. Read a new view when current content is needed. `get` and `find` return null when unmatched; `find(FluidStack)` also returns null for null/nonpositive stacks. `sortedDefinitions` sorts string IDs, and `generatedItemDefinitions` is the sorted generated-item subset. Constructors are available but ordinary consumers use Avogadro's installed views.
+A view is an immutable snapshot and remains valid after a reload. Read a new view when current
+content is needed. `get` and `find` return null when unmatched; `find(FluidStack)` also returns null
+for null/nonpositive stacks. `sortedDefinitions` sorts string IDs, and `generatedItemDefinitions` is
+the sorted generated-item subset. Constructors are available but ordinary consumers use Avogadro's
+installed views.
 
 Client resource reading, chemical layout and snapshot compilation run on bounded
 background workers. `MoleculeClientStore.applyLocal` and `applyServerData` request
@@ -320,7 +384,12 @@ MoleculeView view()
 String owner()
 ```
 
-Listen on `MinecraftForge.EVENT_BUS` with Forge's `@SubscribeEvent`. Events fire after installation. REGISTRATIONS reports an owner contribution change, SERVER reports authoritative server publication, and CLIENT reports visible client publication. One operation can produce more than one scope; filter the scope needed. Owner is the updating owner's name on REGISTRATIONS and can be empty for reload/synchronization events. Events notify consumers and do not provide a cancellable pre-commit hook.
+Listen on `MinecraftForge.EVENT_BUS` with Forge's `@SubscribeEvent`. Events fire after installation.
+REGISTRATIONS reports an owner contribution change, SERVER reports authoritative server publication,
+and CLIENT reports visible client publication. One operation can produce more than one scope; filter
+the scope needed. Owner is the updating owner's name on REGISTRATIONS and can be empty for
+reload/synchronization events. Events notify consumers and do not provide a cancellable pre-commit
+hook.
 
 ```java
 import io.github.wurtzitane.avogadro.api.MoleculesChangedEvent;
@@ -349,8 +418,13 @@ record MoleculeDef(
     ResourceLocation id, MoleculeStructure structure, String formula,
     List<String> items, List<String> itemTags, List<String> fluids,
     List<String> fluidTags, List<String> materials, boolean matchContainers,
-    String name, boolean generateItem, MoleculeInspection inspection)
+    String name, boolean generateItem, MoleculeInspection inspection,
+    MoleculePresentation presentation)
 
+MoleculeDef(ResourceLocation id, MoleculeStructure structure, String formula,
+            List<String> items, List<String> itemTags, List<String> fluids,
+            List<String> fluidTags, List<String> materials, boolean matchContainers,
+            String name, boolean generateItem, MoleculeInspection inspection)
 MoleculeDef(ResourceLocation id, MoleculeStructure structure, String formula,
             List<String> items, List<String> itemTags, List<String> fluids,
             List<String> fluidTags, List<String> materials, boolean matchContainers,
@@ -360,7 +434,10 @@ MoleculeDef(ResourceLocation id, MoleculeStructure structure, String formula,
             List<String> fluidTags, List<String> materials, boolean matchContainers)
 ```
 
-The shorter constructors default inspection to EMPTY and name/generateItem to null/false. `name()` can be null. Direct definitions still enforce generated-item composition matching. Prefer MoleculeBuilder/MoleculeSpec for registered content so validation and layer merging follow normal loading.
+The shorter constructors default presentation to DEFAULT, inspection to EMPTY, and name/generateItem
+to null/false as appropriate. `name()` can be null. Direct definitions still enforce generated-item
+composition matching. Prefer MoleculeBuilder/MoleculeSpec for registered content so validation and
+layer merging follow normal loading.
 
 `MoleculeStructure`, `AtomElement`, and `BondType` are in the same molecule package:
 
@@ -376,7 +453,8 @@ float MoleculeStructure.centerZ()
 float MoleculeStructure.radius()
 static MoleculeStructure.Builder MoleculeStructure.builder(String id, String formula)
 
-record MoleculeStructure.Atom(AtomElement element, org.joml.Vector3f position)
+record MoleculeStructure.Atom(AtomElement element, org.joml.Vector3f position, AtomAnnotation annotation)
+MoleculeStructure.Atom(AtomElement element, org.joml.Vector3f position)
 float MoleculeStructure.Atom.x()
 float MoleculeStructure.Atom.y()
 float MoleculeStructure.Atom.z()
@@ -395,11 +473,28 @@ int BondType.order()
 float BondType.radius()
 ```
 
-Use MoleculeDef.formula() for a loaded molecule's display formula; its geometry's formula() can be empty. Position and center accessors return vector copies. Structure builders require at least one atom; coordinates must be finite, bond endpoints valid, and self-bonds are rejected. Low-level `autoBond()` adds single bonds according to distance and rendered radii. It does not solve chemical valence and should not replace explicit bonds when chemistry matters. This low-level builder creates render geometry; use the separate StructureBuilder API for procedural fragment composition and MoleculeBuilder for registration.
+Use MoleculeDef.formula() for a loaded molecule's display formula; its geometry's formula() can be
+empty. Position and center accessors return vector copies. Structure builders require at least one
+atom; coordinates must be finite, bond endpoints valid, and self-bonds are rejected. Low-level
+`autoBond()` adds single bonds according to distance and rendered radii. It does not solve chemical
+valence and should not replace explicit bonds when chemistry matters. This low-level builder creates
+render geometry; use the separate StructureBuilder API for procedural fragment composition and
+MoleculeBuilder for registration.
 
-AtomElement includes these public static constants: HYDROGEN, CARBON, NITROGEN, OXYGEN, FLUORINE, CHLORINE, BROMINE, IODINE, SULFUR, SELENIUM, PHOSPHORUS, BORON, SILICON, SODIUM, POTASSIUM, LITHIUM, CALCIUM, MAGNESIUM, ALUMINIUM, IRON, COPPER, ZINC, TIN, LEAD, SILVER, GOLD, MANGANESE, CHROMIUM, NICKEL, COBALT, TITANIUM, TUNGSTEN, OSMIUM, URANIUM, PLUTONIUM, POLONIUM, ARGON, KRYPTON, HELIUM, NEON, XENON. `bySymbol` returns a default pink visual element for symbols without predefined styling; a custom AtomElement controls color/radius in direct geometry, while molecule JSON does not set per-atom render colors or radii. Global element colors use the separate palette file documented below.
+AtomElement includes these public static constants: HYDROGEN, CARBON, NITROGEN, OXYGEN, FLUORINE,
+CHLORINE, BROMINE, IODINE, SULFUR, SELENIUM, PHOSPHORUS, BORON, SILICON, SODIUM, POTASSIUM, LITHIUM,
+CALCIUM, MAGNESIUM, ALUMINIUM, IRON, COPPER, ZINC, TIN, LEAD, SILVER, GOLD, MANGANESE, CHROMIUM,
+NICKEL, COBALT, TITANIUM, TUNGSTEN, OSMIUM, URANIUM, PLUTONIUM, POLONIUM, ARGON, KRYPTON, HELIUM,
+NEON, XENON. `bySymbol` returns a default pink visual element for symbols without predefined
+styling; a custom AtomElement controls color/radius in direct geometry, while molecule JSON does not
+set per-atom render colors or radii. Global element colors use the separate palette file documented
+below.
 
 ### Formula formatting and mass
+
+External groups in derived formulas use `[R:label]`, separately from real elements.
+Item mass tooltips use `Mass:` and grams per entity for every supported family; unavailable
+mass keeps its actual reason. Disabling generation hides new listings but preserves saved samples.
 
 ```java
 static String ChemicalFormula.display(String formula)
@@ -415,17 +510,47 @@ String MoleculeWeight.Result.molarMassText()
 String MoleculeWeight.Result.entityMassText()
 ```
 
-Mass units are g/mol and g/entity. Calculation from a definition uses its actual atom list, rather than its display formula. Atomic inspection isotope settings do not change these composition-based weights. Unsupported weight symbols throw IllegalArgumentException.
+Mass units are g/mol and g/entity. Ordinary definitions use their atom lists; crystals use
+formula-unit composition. Variable-length polymer and mixture definitions do not have a unique
+entity mass. Atomic inspection isotope settings do not change these composition-based weights.
+Unsupported weight symbols throw IllegalArgumentException.
 
-Formula mass parsing accepts ASCII or subscript counts, nested parentheses/brackets, and dot-separated hydrates such as `CuSO4·5H2O`. It requires 1..4096 characters, at most 32 nested groups, positive counts, and at most 1,000,000,000 atoms per element. It does not parse charges or isotope labels.
+Formula mass parsing accepts ASCII or subscript counts, nested parentheses/brackets, and
+dot-separated hydrates such as `CuSO4·5H2O`. It requires 1..4096 characters, at most 32 nested
+groups, positive counts, and at most 1,000,000,000 atoms per element. It does not parse charges or
+isotope labels.
 
-`ChemicalFormula.display` is presentation only. It makes counts subscript, charge/isotope annotations superscript, recognizes explicit `^`/`^{...}` superscripts, and preserves Minecraft section-sign formatting. Null and empty strings pass through. Keep plain formulas for storage/parsing and format them only for display.
+`ChemicalFormula.display` is presentation only. It makes counts subscript, charge/isotope
+annotations superscript, recognizes explicit `^`/`^{...}` superscripts, and preserves Minecraft
+section-sign formatting. Null and empty strings pass through. Keep plain formulas for
+storage/parsing and format them only for display.
 
 ```java
 String label = ChemicalFormula.display("SO4^{2-}");
 MoleculeWeight.Result hydrate = AvogadroApi.weight("CuSO4·5H2O");
 Map<String, Long> composition = MoleculeWeight.composition("Ca(OH)2");
 ```
+
+### Jobs, snapshots and preparation scopes
+
+MoleculeRegistration.submit returns an observable RegistrationJob for a complete owner layer,
+including definitions and both tag kinds. Pending cancellation prevents publication; APPLYING is
+atomic and cannot be cancelled. Ownership tokens and conditional release comparisons live inside the
+serialized MoleculeRegistrations install operation. Failed validation retains the previous view and
+token. Completion observers cannot change publication outcome. PreparationScope uses existing
+bounded MoleculeTasks workers, never registers or allocates graphics resources, and gates explicit
+Executor deliveries after slot replacement, cancellation or teardown. MoleculeSnapshot captures an
+explicit REGISTERED, SERVER or CLIENT_PRESENTATION view and revision; all matching delegates to that
+retained view. Transactions and realization requests are single-use. The lifecycle guide contains
+task recipes for all five supported languages.
+
+PreparationScope cancellation/completion/delivery callbacks run outside its ownership
+monitor. Reentrant replacement claims its slot before cancelling its predecessor and rechecks
+ownership afterward. Already-running callbacks may finish after close. Each registration
+operation captures its own published view before callbacks. Server/registration notifications
+are queued as one operation and reentrant notifications drain in commit order on the same caller thread.
+MoleculesChangedEvent uses Forge event-bus semantics: subscribers must not throw; Forge
+can stop subsequent listeners when a subscriber fails.
 
 ## Definition discovery and reload
 
@@ -434,12 +559,41 @@ winning when IDs collide:
 
 1. Installed mod JARs/directories: `data/<namespace>/molecules/<path>.json`.
 2. Retained Java registrations through `AvogadroApi.owner(...)`.
-3. Instance JSON: `config/avogadro/server/data/<namespace>/molecules/<path>.json`.
-4. World JSON: `<world>/avogadro/data/<namespace>/molecules/<path>.json`.
-5. GroovyScript registrations.
+3. Instance folder/ZIP packs: `config/avogadro/packs/`.
+4. Instance JSON: `config/avogadro/server/data/<namespace>/molecules/<path>.json`.
+5. World folder/ZIP packs: `<world>/avogadro/packs/`.
+6. World JSON: `<world>/avogadro/data/<namespace>/molecules/<path>.json`.
+7. GroovyScript registrations.
 
 Each path registers `<namespace>:<path>` without the `.json` extension.
 For a standalone pack definition, the instance or world path is usually easiest.
+Molecule packs require root pack.mcmeta with pack.pack_format=3 and a string description.
+Direct child folders and ZIPs load by case-sensitive ascending filename; later packs win.
+Names ending .disabled are ignored. These packs use the full existing molecule/tag schema
+and generated avogadro:molecule NBT variants, not new item registry entries or recipes.
+Invalid enabled packs reject the entire reload and preserve the prior snapshot; removal
+reveals lower sources. Validation includes shadowed pack definitions and resolved copies.
+Each file is capped at 256 KiB, each pack at 16,384 entries / 64 path levels / 32 MiB JSON,
+each root at 128 packs / 64 MiB JSON. ZIPs are never extracted. Symlinks, duplicate ZIP
+paths, absolute/traversal paths are rejected. Server packs do not enable or distribute assets.
+See api/doc-files/packs.html for the full authoring guide.
+Pack root avogadro-settings.json and instance config/avogadro/pack-settings.json /
+world avogadro/pack-settings.json accept defaults and ordered rules (name, match,
+exclude, set). Settings: hei_visible, creative_visible, tooltips, world_hud (true),
+polymer_preview_units (0 = authored examiner count, otherwise 1–64, capped by geometry).
+Selectors: ids, namespaces, classifications (resolved, not auto), molecule_tags.
+Arrays are OR, fields are AND; omitted/empty match matches all, empty exclude excludes all.
+Definition-local presentation values are the baseline; instance packs, world packs,
+instance settings and world settings override in that order. Last assignment wins.
+Molecule JSON molecule_tags are local definition groups, not inherited copy/item/fluid tags.
+Rules affect presentation, not definition existence. Local disabled previews remain disabled.
+/avogadro explain <id> reports installed values and winning rules; diagnostics are not
+part of MoleculePresentation or synchronized JSON. /avogadro check validates current disk
+inputs plus registrations without publishing and reports exact serialized/GZIP sizes.
+MoleculePacks.check(List<Path>, MoleculeResources.Data base) checks author-supplied roots.
+MoleculeSync.measure(Data) returns Budget with byte counts, map counts, problems, fits(),
+summary(). Combined snapshots must fit 8 MiB compressed and uncompressed and 8192 entries
+per map, despite larger pack-reader limits. Protocol 5 requires matching updated clients.
 Minecraft 1.12.2 has no vanilla modern datapack engine here: placing files under
 `<world>/datapacks` does not make Avogadro discover them.
 
@@ -460,6 +614,15 @@ survive a rejected override. Each resource file is limited to 256 KiB.
 Avogadro clients; it requires permission level 2. F3+T reloads client assets and
 local files. Client and server builds must match when both are installed. Java/Groovy registration commits also update the relevant views.
 
+Settings Layer, Rule and Selector constructors validate as strictly as JSON.
+Settings and pack readers reject malformed UTF-8.
+
+The 1.1.0 client and server use protocol 6 and require matching mod versions.
+Partial transfers expire after 30 seconds without a chunk. Failed delivery disconnects the affected client with a reconnect
+message. Decoded publications carry a disconnect generation token. On disconnect the last
+usable local view can remain while local data rebuilds asynchronously; departed-server
+network work cannot republish it. Scheduled registration receipts cancel at server stop.
+
 ## Molecule JSON schema
 
 One JSON object per file. Geometry is required; associations are optional.
@@ -479,16 +642,20 @@ For `config/avogadro/server/data/example/molecules/acetone.json`:
 }
 ```
 
-Registry names above are placeholders for the user's installed content. Unknown
+Registry names above are placeholders for installed host content. Unknown
 registry names do not create items or fluids. In 1.12, a fluid's registry name
 is a String; the unqualified name `water` is normalized to `minecraft:water`
-for matching. Do not invent a separate vanilla flowing-water fluid registration.
+for matching. Vanilla flowing water uses the same fluid identity.
+
+Atomic/cell objects reject unknown fields. Populations, bond indices and orders
+require exact numeric integers. Per-index object keys use canonical nonnegative
+decimal strings. Numeric bond orders are 1..4.
 
 Field reference:
 
 - `smiles`: supported SMILES string. Branches `( )`, disconnected fragments `.`,
-  ring closures `0`–`9` and `%nn`, and bond symbols `-`, `=`, `#`, `:`, `/`, and
-  backslash are accepted. Organic/aromatic symbols, recognized two-letter
+  ring closures `0`–`9` and `%nn`, and bond symbols `-`, `=`, `#` and `:`
+  are accepted. Organic/aromatic symbols, recognized two-letter
   symbols, and bracket atoms are supported. Implicit hydrogens are added using
   the parser's valence rules, then a schematic layout is produced. Examples:
   `O` water, `C` methane, `CCO` ethanol, `O=C=O` carbon dioxide,
@@ -528,11 +695,15 @@ Field reference:
   per-molecule item registry entry. Obtain a stack through `AvogadroApi.moleculeItem`.
 - `elements`, `atom_configurations`, `components`, `inspection`: optional
   examiner data; exact format appears below.
-- `diagram`, `tooltip`: old presentation fields are accepted but ignored.
-  New definitions should use the current client settings instead.
+
 
 Unknown top-level keys and unsupported atom/structure fields are rejected.
 Do not put the molecule ID in an extra `id` key.
+
+Ordinary SMILES accepts at most 4096 atoms including H, with at most 32 million layout
+pair operations (500 * heavyAtoms * (heavyAtoms-1) / 2). Use explicit geometry for larger
+models. Incomplete branches/rings/brackets/bonds, unsupported bracket suffixes, conflicting
+ring orders and oversized H counts are rejected. H0 explicitly adds no H.
 
 ## JSON registration examples
 
@@ -576,7 +747,9 @@ Sulfuric acid definition for a pack's existing acid bottle/fluid tag:
 
 ## GroovyScript lifecycle and helpers
 
-GroovyScript is optional. Place registrations in its reloadable `postInit` loader, for example `groovy/postInit/molecules.groovy`. The entry point is `mods.avogadro.molecules`, an instance of `io.github.wurtzitane.avogadro.compat.groovy.GroovyMolecules`.
+GroovyScript is optional. Place registrations in its reloadable `postInit` loader, for example
+`groovy/postInit/molecules.groovy`. The entry point is `mods.avogadro.molecules`, an instance of
+`io.github.wurtzitane.avogadro.compat.groovy.GroovyMolecules`.
 
 ```java
 MoleculeBuilder builder(String id)
@@ -604,11 +777,23 @@ List<MoleculeDef> all()
 void batch(groovy.lang.Closure<?> changes)
 ```
 
-Builder/closure syntax uses the Java builder methods. Map syntax uses JSON field names. Closures delegate to their builder or registry with DELEGATE_FIRST and can instead accept the delegate as a parameter. Tag collections contain registry IDs or `#tag` references. `item(id)` obtains the generated molecule item; missing/disabled definitions throw IllegalArgumentException. Java's equivalent is `AvogadroApi.moleculeItem(definition)`.
+Builder/closure syntax uses the Java builder methods. Map syntax uses JSON field names. Closures
+delegate to their builder or registry with DELEGATE_FIRST and can instead accept the delegate as a
+parameter. Tag collections contain registry IDs or `#tag` references. `item(id)` obtains the
+generated molecule item; missing/disabled definitions throw IllegalArgumentException. Java's
+equivalent is `AvogadroApi.moleculeItem(definition)`.
 
-Each script reload starts with an empty pending script contribution. On success it replaces the previous script contribution as one commit. A failed staged registry operation (register, remove, clear, tags, or batch) rejects the script contribution and retains the previous installed one. Standalone builder, structure, item, or weight helper failures do not themselves mark the run rejected. `batch` restores pending edits if its closure throws; the failed run is still rejected. `view()` previews the pending definitions merged with current resources and `get/all` query that preview. `remove/clear` affect this script contribution and can reveal lower JSON/Java layers.
+Each script reload starts with an empty pending script contribution. On success it replaces the
+previous script contribution as one commit. A failed staged registry operation (register, remove,
+clear, tags, or batch) rejects the script contribution and retains the previous installed one.
+Standalone builder, structure, item, or weight helper failures do not themselves mark the run
+rejected. `batch` restores pending edits if its closure throws; the failed run is still rejected.
+`view()` previews the pending definitions merged with current resources and `get/all` query that
+preview. `remove/clear` affect this script contribution and can reveal lower JSON/Java layers.
 
-Do not call the blacklisted `onReload` and `afterScriptLoad` hooks yourself. Do not bypass this registry with manual Java owner handles in reloadable scripts; that would lose the script lifecycle behavior.
+Do not call the blacklisted `onReload` and `afterScriptLoad` hooks yourself. Do not bypass this
+registry with manual Java owner handles in reloadable scripts; that would lose the script lifecycle
+behavior.
 
 ### Complete Groovy postInit example
 
@@ -650,16 +835,85 @@ def generatedWaterItem = molecules.item('example:water')
 def mass = molecules.weight(water)
 ```
 
-For a fragment closure, call `molecules.structure { ... }` with the StructureBuilder methods and pass its returned StructureFragment to a molecule builder's `.structure(fragment)`. For ordinary hand-authored coordinates, use `atom/bond` directly as above.
+For a fragment closure, call `molecules.structure { ... }` with the StructureBuilder methods and
+pass its returned StructureFragment to a molecule builder's `.structure(fragment)`. For ordinary
+hand-authored coordinates, use `atom/bond` directly as above.
+
+## Native language and CraftTweaker integration
+
+Kotlin imports io.github.wurtzitane.avogadro.kotlin.Avogadro; Scala 3 imports
+io.github.wurtzitane.avogadro.scala.Avogadro. Each offers molecule(id, block),
+fragment(block), assembly(block), edit(source, block), register(owner, definitions),
+and replace(owner, batchBlock), using the actual Java builder types. Kotlin blocks
+use receivers; Scala blocks take a builder parameter and use curried authoring calls.
+Registration returns CompletableFuture<MoleculeView>; do not block game threads.
+Client-only AvogadroClient in each language offers render(structure,x,y,width,height,
+options,elapsedSeconds) and exportMedia(requestBuilder,block), returning ExportJob.
+All typed Java requests and APIs remain directly usable.
+
+The JAR contains native helper bytecode, Kotlin metadata and Scala TASTy, not language
+runtimes. Hosts supply a compatible Kotlin runtime or Scalar Scala 3; Scalar Legacy
+is insufficient. Main Java entry points never load these helper objects.
+
+CraftTweaker imports mods.avogadro.Molecules. molecule(id) yields a fluent Definition
+(name, smiles, formula, copy, generateItem, matchContainers, item, fluid, itemSelector,
+fluidSelector, structure, element, field, register). fragment() yields atom, bond,
+attachment, radical, json. field(key,jsonValue) and registerJson(id,definitionJson)
+use the complete public JSON schema, including assembly/network/edit recipes.
+replaceJson(idToDefinitionObjectJson) installs interdependent definitions atomically;
+itemTag/fluidTag and remove affect only owner crafttweaker in the script layer.
+CraftTweaker actions capture immutable specifications before queueing. Startup errors
+propagate to the action logger; asynchronous failures log without blocking. Scripts
+require a restart; Avogadro reload does not rerun CraftTweaker.
+
+Client events may import mods.avogadro.Client: render, exportMolecule, exportGallery,
+exportAtom, exportItem, exportNetwork. Dedicated-server calls fail before the client
+bridge loads. Rendering takes Java-style option JSON; exports take command-flag JSON.
+Export JSON uses filename for the output name (equivalent to the command's output
+flag); values stay separate when forwarded to the shared parser, including paths
+or filenames containing spaces. The optional render object is not a command flag.
+Network seed is a signed 64-bit decimal string; reproduction uses the shared engine.
+ExportJob exposes state, capturedFrames, encodedFrames, totalFrames, output, failure,
+reproduction, cancel(), onComplete(listener). Java-facing MediaExportJob.Result.outputPath()
+returns the saved path as a string, or an empty string when no file was written.
+GroovyScript callbacks can use this string directly. An optional render object in media options
+uses the shared camera/style builder. Callbacks retain the engine's client-thread/cleanup semantics.
+
+Scala `Avogadro.registerFuture`, `replaceFuture` and `moleculeFuture`
+observe operations as `scala.concurrent.Future`. Import Avogadro.* for
+MoleculeView.getOption/definitionsVector (immutable ID-sorted Vector copy) and
+RegistrationJob.completionFuture. Java-future methods return `CompletableFuture`.
+Kotlin Avogadro.getOrNull gives explicit nullable lookup. Optional AvogadroCoroutines
+registerAwait/replaceAwait/moleculeAwait and CompletionStage.awaitCompletion require
+external kotlinx-coroutines-core (compiled against 1.7.3), never bundled or required
+by ordinary helpers. Cancellation stops waiting only; retain explicit job cancellation
+and release. Caller contexts govern continuations; no helper selects a game executor.
+
+### Geometry and queries
+
+CraftTweaker Molecules.fragment().build() returns immutable Geometry. Geometry supports translate,
+scale, rotate, affine, append, qualified, repeat and wrapCylinder; edit() delegates to
+StructureEditor. GeometryEdit supports moveAtom, replaceAtom, removeAtoms, atom, setBond, removeBond
+and append. Its build() returns EditedGeometry with geometry and remap(originalIndex), returning -1
+for removed atoms. Definition.geometry(Geometry) retains structure metadata. Molecules.structureJson
+accepts the shared structure-recipe schema; geometry(id) snapshots a registered definition.
+ids/serverIds distinguish registered from authoritative queries; findItem/findFluid retain stack/NBT
+matching and return empty text when absent. Kotlin/Scala moleculeAsync use the existing builder
+worker path; Groovy molecules.edit(source, closure) returns StructureEditResult. Language recipes
+use per-code-block dropdowns.
 
 ## Fragments, coordinates and structure recipes
 
-Import `io.github.wurtzitane.avogadro.api.StructureBuilder` and `StructureFragment`. Bond types use `io.github.wurtzitane.avogadro.molecule.BondType`. Atom indices start at zero. Coordinates are Cartesian display coordinates. All bonds are undirected. The structure API preserves the connectivity supplied by the author; it never guesses bonds, hydrogens, valence, chemistry, or nuclear populations.
+Import `io.github.wurtzitane.avogadro.api.StructureBuilder` and `StructureFragment`. Bond types use
+`io.github.wurtzitane.avogadro.molecule.BondType`. Atom indices start at zero. Coordinates are
+Cartesian display coordinates. All bonds are undirected. The structure API preserves the
+connectivity supplied by the author; it never guesses bonds, hydrogens, valence, chemistry, or
+nuclear populations.
 
 `AvogadroApi.structureBuilder()` returns a new `StructureBuilder`. The builder is mutable; its finished `StructureFragment` is immutable.
 
 ```java
-// StructureBuilder core methods; additive attachment methods appear in the .32 section.
+// Core StructureBuilder methods; see Named attachments and editing for attachment operations.
 new StructureBuilder();
 int addAtom(String element, double x, double y, double z);
 StructureBuilder atom(String element, double x, double y, double z);
@@ -673,15 +927,24 @@ StructureBuilder link(int from, int to, int[] offset, BondType type);
 StructureFragment build();
 ```
 
-`addAtom` returns the index of the added atom; `atom` returns the builder. `bond` and `link` default to `BondType.SINGLE`. String bond types are trimmed and case insensitive: `SINGLE`, `DOUBLE`, `TRIPLE`, `QUADRUPLE`, `-`, `=`, `#`, and strings `1` through `4`. StructureBuilder has no integer bond-type overload. MoleculeBuilder does have one.
+`addAtom` returns the index of the added atom; `atom` returns the builder. `bond` and `link` default
+to `BondType.SINGLE`. String bond types are trimmed and case insensitive: `SINGLE`, `DOUBLE`,
+`TRIPLE`, `QUADRUPLE`, `-`, `=`, `#`, and strings `1` through `4`. StructureBuilder has no integer
+bond-type overload. MoleculeBuilder does have one.
 
-`cell` takes one to three lattice vectors, each containing three coordinates. These vectors must be nonzero and linearly independent. Atom coordinates remain Cartesian. `link(from, to, offset)` connects an atom in the current cell to an atom in the cell shifted by the integer offset. The number of offset entries must match the number of lattice vectors. For example, offset `[1, 0]` means one cell along the first vector and none along the second. A link can connect the same basis atom to its counterpart in another cell.
+`cell` takes one to three lattice vectors, each containing three coordinates. These vectors must be
+nonzero and linearly independent. Atom coordinates remain Cartesian. `link(from, to, offset)`
+connects an atom in the current cell to an atom in the cell shifted by the integer offset. The
+number of offset entries must match the number of lattice vectors. For example, offset `[1, 0]`
+means one cell along the first vector and none along the second. A link can connect the same basis
+atom to its counterpart in another cell.
 
 ```java
-// StructureFragment: public constants, records, and every public method.
+// StructureFragment: core constants, records and geometry methods.
 public static final int MAX_ATOMS = 4096;
 public static final int MAX_BONDS = 8192;
-public record Atom(String element, double x, double y, double z) {}
+public record Atom(String element, double x, double y, double z, AtomAnnotation annotation) {}
+public Atom(String element, double x, double y, double z);
 public record Bond(int from, int to, BondType type) {}
 public record CellLink(int from, int to, List<Integer> offset, BondType type) {}
 List<Atom> atoms();
@@ -701,7 +964,9 @@ com.google.gson.JsonObject toJson();
 io.github.wurtzitane.avogadro.molecule.MoleculeStructure toStructure(String id);
 ```
 
-Records expose public constructors and their named accessors. Build fragments with StructureBuilder or the public StructureFragment constructors; additive constructors and attachment/edit APIs appear in the .32 section.
+Records expose public constructors and their named accessors. Build fragments with StructureBuilder
+or the public StructureFragment constructors; attachment constructors and editing methods are listed
+in Named attachments and editing.
 
 | Operation | Behavior |
 | --- | --- |
@@ -716,13 +981,31 @@ Records expose public constructors and their named accessors. Build fragments wi
 | `toJson` | Returns a JSON object with finished `atoms` and `bonds`, suitable for a molecule definition; no metadata or `structure` wrapper. |
 | `toStructure` | Compiles finished geometry into a renderable MoleculeStructure with the supplied ID. |
 
-Unit cells can be translated, scaled, rotated, or transformed before repetition. Call `repeat` before `append`, `instances`, `wrapCylinder`, `toJson`, or `toStructure`. `repeat` returns a finished fragment, so a second repeat cannot apply to that result.
+Unit cells can be translated, scaled, rotated, or transformed before repetition. Call `repeat`
+before `append`, `instances`, `wrapCylinder`, `toJson`, or `toStructure`. `repeat` returns a
+finished fragment, so a second repeat cannot apply to that result.
 
-Repeat counts and wrap flags must have exactly one entry per lattice vector. Counts are positive integers. An open axis (`false`) omits links that leave the repeated region. A wrapped axis (`true`) maps destination cells modulo that axis's count. It connects the opposing boundaries without changing atom coordinates. Cell order varies the last axis fastest; atom order within each cell follows the original basis order. Small wrapped repeats can create invalid self-bonds or duplicate undirected bonds. For a one-site basis with a positive nearest-cell link, use at least three cells along a wrapped axis.
+Repeat counts and wrap flags must have exactly one entry per lattice vector. Counts are positive
+integers. An open axis (`false`) omits links that leave the repeated region. A wrapped axis (`true`)
+maps destination cells modulo that axis's count. It connects the opposing boundaries without
+changing atom coordinates. Cell order varies the last axis fastest; atom order within each cell
+follows the original basis order. Small wrapped repeats can create invalid self-bonds or duplicate
+undirected bonds. For a one-site basis with a positive nearest-cell link, use at least three cells
+along a wrapped axis.
 
-For `wrapCylinder`, supply three-coordinate arrays for origin, circumference direction, and axial direction. Directions are normalized and must be nonzero and perpendicular. The scalar circumference must be positive and finite; radius is circumference divided by `2*pi`. Displacement along the normal (circumference direction crossed with axial direction) changes radial distance and must leave it positive. Create any seam connections using explicit links and wrapped repetition before rolling the coordinates.
+For `wrapCylinder`, supply three-coordinate arrays for origin, circumference direction, and axial
+direction. Directions are normalized and must be nonzero and perpendicular. The scalar circumference
+must be positive and finite; radius is circumference divided by `2*pi`. Displacement along the
+normal (circumference direction crossed with axial direction) changes radial distance and must leave
+it positive. Create any seam connections using explicit links and wrapped repetition before rolling
+the coordinates.
 
-Every fragment and intermediate operation must contain 1–4096 atoms and at most 8192 bonds. Bonds must use existing indices, connect different atoms, and occur only once per undirected pair. Relative cell links also have an 8192-entry limit and cannot duplicate a link or its reversed equivalent. Element symbols match `[A-Z][a-z]?`; unknown symbols use the fallback render style. Coordinates must be finite and fit the renderer's float range, including the resulting center and radius. A transform that collapses cell vectors into dependent vectors is rejected.
+Every fragment and intermediate operation must contain 1–4096 atoms and at most 8192 bonds. Bonds
+must use existing indices, connect different atoms, and occur only once per undirected pair.
+Relative cell links also have an 8192-entry limit and cannot duplicate a link or its reversed
+equivalent. Element symbols match `[A-Z][a-z]?`; unknown symbols use the fallback render style.
+Coordinates must be finite and fit the renderer's float range, including the resulting center and
+radius. A transform that collapses cell vectors into dependent vectors is rejected.
 
 ### Java example: a finite chain
 
@@ -748,7 +1031,9 @@ MoleculeSpec definition = AvogadroApi.builder("mypack:carbon_chain")
 AvogadroApi.owner("mypack").register(definition);
 ```
 
-`MoleculeBuilder.structure(StructureFragment)` writes flattened `atoms` and `bonds`. It rejects an existing `copy`, `smiles`, `structure`, `atoms`, or `bonds` field. `structure(StructureBuilder)` builds immediately, so repeat a unit cell into a fragment before passing it to MoleculeBuilder.
+`MoleculeBuilder.structure(StructureFragment)` writes flattened `atoms` and `bonds`. It rejects an
+existing `copy`, `smiles`, `structure`, `atoms`, or `bonds` field. `structure(StructureBuilder)`
+builds immediately, so repeat a unit cell into a fragment before passing it to MoleculeBuilder.
 
 ### GroovyScript example: a finite chain
 
@@ -771,11 +1056,21 @@ molecules.register('mypack:carbon_chain') {
 
 ### JSON structure recipes
 
-`io.github.wurtzitane.avogadro.molecule.StructureRecipe.parse(JsonObject recipe)` parses the object inside a molecule's `structure` field and returns a finished StructureFragment.
+`io.github.wurtzitane.avogadro.molecule.StructureRecipe.parse(JsonObject recipe)` parses the object
+inside a molecule's `structure` field and returns a finished StructureFragment.
 
-A root `structure` field cannot be combined with root `copy`, `smiles`, `atoms`, or `bonds`. Its allowed fields are `atoms`, `bonds`, `cell`, and `operations`. Unknown fields are rejected. `atoms` is required and contains 1–4096 objects, each with exactly `e`, `x`, `y`, `z`. Atom coordinates are required finite numbers. Inside a structure recipe, omitted `bonds` means no bonds. This differs from root explicit `atoms`, where omitting `bonds` enables automatic bonding; root `"bonds": []` disables it.
+A root `structure` field cannot be combined with root `copy`, `smiles`, `atoms`, or `bonds`. Its
+allowed fields are `atoms`, `bonds`, `cell`, and `operations`. Unknown fields are rejected. `atoms`
+is required and contains 1–4096 objects, each with exactly `e`, `x`, `y`, `z`. Atom coordinates are
+required finite numbers. Inside a structure recipe, omitted `bonds` means no bonds. This differs
+from root explicit `atoms`, where omitting `bonds` enables automatic bonding; root `"bonds": []`
+disables it.
 
-Recipe `bonds` entries are `[from,to]` or `[from,to,type]`. Type defaults to SINGLE and accepts the string aliases above or integer numbers 1–4. `cell` accepts only required `vectors` and optional `links`. Vectors are one to three arrays of three numbers. Links are `[from,to,[offsets]]` or `[from,to,[offsets],type]`; offset length must match the cell dimension. A recipe with a cell must execute a repeat operation before completion.
+Recipe `bonds` entries are `[from,to]` or `[from,to,type]`. Type defaults to SINGLE and accepts the
+string aliases above or integer numbers 1–4. `cell` accepts only required `vectors` and optional
+`links`. Vectors are one to three arrays of three numbers. Links are `[from,to,[offsets]]` or
+`[from,to,[offsets],type]`; offset length must match the cell dimension. A recipe with a cell must
+execute a repeat operation before completion.
 
 This complete molecule definition makes the same finite chain:
 
@@ -797,7 +1092,11 @@ This complete molecule definition makes the same finite chain:
 }
 ```
 
-Operations run in array order. Each structure accepts at most 64 operations. Appended child structures may nest up to depth 16. The following reference lists every supported operation with concrete valid field shapes; repeat requires a unit cell, while instances, append, and wrapCylinder require a finished fragment. This is a menu of operation examples, not one sequence to paste into a recipe:
+Operations run in array order. Each structure accepts at most 64 operations. Appended child
+structures may nest up to depth 16. The following reference lists every supported operation with
+concrete valid field shapes; repeat requires a unit cell, while instances, append, and wrapCylinder
+require a finished fragment. This is a menu of operation examples, not one sequence to paste into a
+recipe:
 
 ```json
 [
@@ -819,11 +1118,17 @@ Operations run in array order. Each structure accepts at most 64 operations. App
 ]
 ```
 
-For repeat, `wrap` is optional and defaults to all false. In wrapCylinder, `origin` is optional and defaults to `[0,0,0]`. Its `circumference` field is a direction vector, while `length` is the scalar circumference length. Every other shown field is required. Operation names are case sensitive. Affine and instance matrices contain exactly three rows of four finite numbers. `instances.transforms` must be nonempty and fit the total atom/bond limits. Nested append structures follow the same schema.
+For repeat, `wrap` is optional and defaults to all false. In wrapCylinder, `origin` is optional and
+defaults to `[0,0,0]`. Its `circumference` field is a direction vector, while `length` is the scalar
+circumference length. Every other shown field is required. Operation names are case sensitive.
+Affine and instance matrices contain exactly three rows of four finite numbers.
+`instances.transforms` must be nonempty and fit the total atom/bond limits. Nested append structures
+follow the same schema.
 
 ### Example: roll a repeated mesh
 
-This is a generic square mesh rolled into a cylinder. It is a geometry example, not a carbon nanotube model, because nanotubes need a different basis and connectivity.
+This is a generic square mesh rolled into a cylinder. It is a geometry example, not a carbon
+nanotube model, because nanotubes need a different basis and connectivity.
 
 ```json
 {
@@ -1119,11 +1424,23 @@ Groovy's `mods.avogadro.molecules` adds `assemblyBuilder()`, `assembly(Closure)`
 Use the Java network constructors from Groovy and pass the result to the molecule
 builder's `polymerNetwork(...)`; JSON maps use the same schema.
 
+Use MoleculeEdits.preparePreview(definition, geometry) when rebuilding an adjustable
+template. Root constraints and atom annotation overrides address the selected finite
+expansion's indices. Incompatible indices/topology reject that request and keep the last
+successful viewer geometry. PolymerPreview.withPostprocessing(definition) also retains
+request/seed/configurations/attachments and saves `realized_structure` in reproduction
+JSON for the adjusted finite graph. Template previews must preserve their recipe's indexed
+element/bond graph; positions and annotations may be adjusted. Materialize before changing topology.
+
+Exact assembly
+attachment selectors use direct lookup; wildcard matching is capped at two million
+comparisons, reported as `selector_comparisons` in expansion diagnostics.
+
 ## Linear polymers
 
 `MoleculeBuilder.polymer(PolymerDefinition)` supplies a separate geometry source;
 `polymer` cannot coexist with root `copy`, `atoms`, `bonds`, `smiles`, `structure`
-or `crystal`. Existing definitions without `polymer` keep their previous behavior.
+or `crystal`. Definitions without `polymer` use their selected geometry source.
 The host authors the repeat fragment, two connection atoms, a displacement between
 units and both terminal groups. No monomer conversion, bond inference or termination
 chemistry is guessed. The bulk formula is `(repeat-unit-formula)n`; the displayed
@@ -1177,7 +1494,8 @@ ships no polymer chemistry: host mods supply the units, caps and source metadata
 ## Crystal structures and viewers
 
 Crystals have a separate creative tab by default (`appearance.separateCrystalTab`, restart required).
-Existing sample IDs and `avogadro:molecule` item identities are unchanged. Mixture examiners show constituent identities without misleading atom-count ratios. Shift+N routes a
+Existing sample IDs and `avogadro:molecule` item identities are unchanged. Mixture examiners show
+constituent identities without misleading atom-count ratios. Shift+N routes a
 crystalline definition to the crystal examiner: cell outlines, 1–5 repeats along each
 axis, optional authored local bonds and pan/zoom/rotation. The preview
 is capped at 65,536 atoms; neighbours/bonds across cells are never guessed.
@@ -1195,27 +1513,62 @@ A molecular crystal can retain a molecular formula such as H2O2, rather than red
 it to HO. Cell geometry remains separate from the formula unit. Definition mass is
 formula-unit mass, and crystal item tooltips label its molar mass explicitly.
 
-`MoleculeClassification` now includes CRYSTAL and MIXTURE. MIXTURE describes variable
+`MoleculeClassification` includes CRYSTAL and MIXTURE. MIXTURE describes variable
 constituents: no generated molecule item or unique molecular mass is permitted.
-Saved sample items still resolve their stable IDs even if generation is now disabled.
+Saved sample items still resolve their stable IDs even if generation is disabled.
 `CrystalGeometry.repeat(structure,cell,count,bonds)` returns a bounded finite preview.
 `CrystalCell.of(definition)` returns its cell or null; `toJson()/fromJson(JsonObject)`
 round-trip the common cell format. Client `CrystalExaminer.open(MoleculeDef)` opens the
-crystal view; its overload `open(MoleculeDef, Runnable onReturn)` runs the callback after closing, enabling parent-phase navigation. Ordinary `MoleculeExaminer.open` routes automatically. Generic Avogadro ships
+crystal view; its overload `open(MoleculeDef, Runnable onReturn)` runs the callback after closing,
+enabling parent-phase navigation. Ordinary `MoleculeExaminer.open` routes automatically. Generic
+Avogadro ships
 no GT or other pack-specific chemistry or crystal definitions.
 
 ### Element inspector presentation
 
 The element inspector uses a neutral surface with a small square of category
 color behind the element symbol. Reference symbols keep their proportions and
-use the saved oxide, crystal and state facts. The in-game page and exports share
+use the saved oxide, crystal and state facts. Wall posters use normal world lighting by default, including per-vertex lightmap coordinates and the shader pack's
+ordinary entity/shadow passes. The frame and artwork use the same world samples. `periodictable.posterBrightness` scales
+wall material before lighting (0.25–1.0, default 0.75). `tableItemBrightness` is independent (default 0.85).
+Client-only `shaderBrightnessProfiles` defaults true: `bslWallBrightness`/`bslItemBrightness` default to 1.0/1.0; `reimaginedWallBrightness`/`reimaginedItemBrightness`
+default to 0.60/0.80; `unboundWallBrightness`/`unboundItemBrightness` default to 0.65/0.80. Family matching
+includes Euphoria ZIPs and folders. Disabled shaders, unknown packs or disabled profiles use the general values.
+These are local presentation settings, never synchronized chemistry or server policy. GUI colors are unchanged. Optional full-bright mode is explicitly
+unlit and uses the deferred display path after shader post-processing; it does not receive world shadows.
+Pulsar RGB is supplied by the shader engine in shader mode and sampled per vertex with scalar lightmap brightness
+in fixed-function mode. SCALAR remains the ordinary lightmap path. GUI artwork is never world-tinted.
+
+Poster lightmaps interpolate exposed-side samples continuously. With Pulsar RGB, supported BSL
+and Complementary entity programs also interpolate the provider's RGB block and sky samples
+along the exposed face. Where a level-15 colored emitter directly backs the poster, its
+hue supplies the block-light contribution at that point. The sampled brightness, sky
+light, and shadows still come from the scene. Items and other entities use the provider's
+regular sampling.
+The entity programs use perspective-correct surface coordinates independently of raster depth bias. Wall shadow receivers project along the view ray onto the support plane;
+the printed surface receives shadows without adding a second coplanar caster. Items retain
+their own physical receiving position. Draw-scoped uniforms distinguish wall and item artwork
+and are restored on the opening thread, including failure and nested draws.
+Magnified labels use exact source texels; minification retains mipmaps and anisotropic filtering.
+BSL 10.1.8 uses its existing entity-mask channel to preserve printed text through TAA, FXAA and
+bloom while keeping normal exposure, color grading and world lighting. Other pixels retain
+the pack's processing. Pack files remain unchanged. BSL 10.1.8 is recommended for Pulsar RGB.
+Complementary Reimagined and Unbound, including Euphoria variants, can render colored lighting
+incorrectly on the painting. See api/doc-files/start.html#start-shaders for tested versions.
+
+Reference captions use the preceding readable physical text size, clamped to a one-pixel glyph cell at 1x.
+Sneak-right-click a generated molecule item to open its viewer; single real atoms open atomic inspection directly,
+retaining their authored isotope and charge. Ordinary item use and bound third-party items are unchanged. The in-game page and exports share
 the same renderer and resource-pack font. Configuration occupancies are measured
 and raised as digits rather than relying on a separate Unicode font. Long
-configurations wrap between complete orbitals. The compact in-game reference card fits the full column without scrolling.
+configurations wrap between complete orbitals. The in-game reference card measures its full content before opening. It does not scroll.
+The inspector uses a two-pixel grid, 3:2 model/card columns, equal-height controls,
+and integer button-width ratios. Translucent tables keep their theme alpha; table borders are outlines, not opaque backing fills. When a window is too small it reports the required
+GUI dimensions; enlarge the window or select a smaller UI scale.
 
 Export card text responds to --text-scale and the saved atom text preference;
 rows grow and wrap so enlarged text remains inside the card. The inspector keeps
-its normal readable text size. 
+its normal readable text size.
 
 Additional client presentation signatures:
 - ElementCard.WIDTH = 188, HEIGHT = 270 (default logical units), PAPER (ARGB).
@@ -1237,16 +1590,43 @@ Additional client presentation signatures:
 ## Stereochemistry, external groups and constraints
 
 See the rendered Javadoc guides `api/doc-files/chirality.html` and `api/doc-files/smiles.html`.
-`MoleculeStructure.stereochemistry()` returns immutable atom-index → StereoConfiguration (R/S) assignments; unspecified centers have no entry. Canonical atom order is used for stereo SMILES.
-`MoleculeBuilder.rGroup(int, String)` labels an existing `*` placeholder; `radical(int, int)` declares 0–4 unpaired electrons. JSON uses `atom_annotations` keyed by index, with `label` and `radical_electrons`. Inline explicit atoms accept these same fields.
+`MoleculeStructure.stereochemistry()` returns immutable atom-index → StereoConfiguration (R/S)
+assignments; unspecified centers have no entry. Canonical atom order is used for stereo SMILES.
+`MoleculeBuilder.rGroup(int, String)` labels an existing `*` placeholder; `radical(int, int)`
+declares 0–4 unpaired electrons. JSON uses `atom_annotations` keyed by index, with `label` and
+`radical_electrons`. Inline explicit atoms accept these same fields.
 `StructureBuilder.addRGroup(String,double,double,double)` returns the new placeholder index; `radical(int,int)` annotates a real atom.
-`StructureConstraints.builder().bondLength(a,b,length).dihedral(a,b,c,d,degrees).build()` creates up to 64 ordered targets. Use `MoleculeBuilder.constraints(...)`, `apply(MoleculeStructure)`, `apply(StructureFragment)`, top-level JSON `constraints`, or a structure operation `{"op":"constrain","constraints":[...]}`. Each constraint has `type`, `atoms`, and `length` or `degrees`. Ring cuts, degenerate torsions and conflicting targets fail.
-Unresolved external groups have no unique molecular mass. `MoleculeWeight.calculate` rejects them; composition excludes placeholders. Radical counts do not infer shell populations, charge or spin multiplicity.
-Tetrahedral parsing uses bundled OpenChemLib 2026.10.3 and CIP assignment uses Centres 1.5, with BSD notices included. Geometry is verified after float rounding, generated at load time and cached with assignments. Raw JSON synchronization uses protocol 3; install the same build on both sides. 
+`StructureConstraints.builder().bondLength(a,b,length).dihedral(a,b,c,d,degrees).build()` creates up
+to 64 ordered targets. Use `MoleculeBuilder.constraints(...)`, `apply(MoleculeStructure)`,
+`apply(StructureFragment)`, top-level JSON `constraints`, or a structure operation
+`{"op":"constrain","constraints":[...]}`. Each constraint has `type`, `atoms`, and `length` or
+`degrees`. Ring cuts, degenerate torsions and conflicting targets fail.
+Unresolved external groups have no unique molecular mass. `MoleculeWeight.calculate` rejects them;
+composition excludes placeholders. Radical counts do not infer shell populations, charge or spin
+multiplicity.
+Tetrahedral parsing uses bundled OpenChemLib 2026.10.3 and CIP assignment uses Centres 1.5, with BSD
+notices included. Geometry is verified after float rounding, generated at load time and cached with
+assignments. Raw JSON synchronization uses protocol 6; client and server versions must match.
+
+Use MoleculeEdits.snapshot / MoleculeSpec.fromDefinition to retain presentation,
+molecule_tags, template annotations, geometry targets and verified stereochemistry.
+`stereochemistry` is an optional root object mapping canonical zero-based atom index
+strings to `R` or `S`. It is checked against the complete explicit graph and coordinates;
+it does not assign arbitrary labels. Generic topology edits continue to discard labels
+rather than guessing new priorities. Crystal copies with bonds retain translated stereo.
+
+`atom_isotopes` is an optional root object mapping canonical atom indices to exact
+positive integer mass numbers (1..10000, not below the element proton count). Stereo
+SMILES retains these inputs so isotope-dependent R/S labels survive explicit snapshots
+and translated crystal repetition. It does not infer nuclear/electron inspection data
+or replace average atomic-weight calculations. Generic topology edits continue to drop
+stereo labels and their validation inputs rather than guessing a new configuration.
 
 ## Atomic configuration and inspection metadata
 
-Atomic examination is optional and host-authored. The mod does not guess isotopes, electron populations, or provenance. Shell orbits are schematic drawings. AtomicConfiguration allows synthetic nuclei within its resource limits.
+Atomic examination is optional and host-authored. The mod does not guess isotopes, electron
+populations, or provenance. Shell orbits are schematic drawings. AtomicConfiguration allows
+synthetic nuclei within its resource limits.
 
 ```java
 // io.github.wurtzitane.avogadro.api.AtomicConfiguration
@@ -1275,9 +1655,17 @@ MoleculeBuilder component(String id);
 MoleculeBuilder inspectionMetadata(String key, String value);
 ```
 
-Records expose their public constructors and named accessors. Collection inputs are defensively copied. `element` defines a neutral configuration for all atoms with that symbol; use `atomConfiguration` for per-index isotope or charge overrides. `MoleculeInspection.atom` returns an index override, otherwise the configuration for that atom's symbol, otherwise null. Access inspection data through `MoleculeDef.inspection()`.
+Records expose their public constructors and named accessors. Collection inputs are defensively
+copied. `element` defines a neutral configuration for all atoms with that symbol; use
+`atomConfiguration` for per-index isotope or charge overrides. `MoleculeInspection.atom` returns an
+index override, otherwise the configuration for that atom's symbol, otherwise null. Access
+inspection data through `MoleculeDef.inspection()`.
 
-Atomic JSON requires integer `atomic_number`, `neutrons`, and an integer array `electron_shells`; `charge` defaults to zero. Atomic number must be 1–1000, neutron count 0–10000, and charge -1000 through atomic number. At most 32 shells are allowed. Shell populations must be nonnegative; shell n (counting from 1) holds at most `2*n*n` electrons. Their total must equal atomic number minus charge.
+Atomic JSON requires integer `atomic_number`, `neutrons`, and an integer array `electron_shells`;
+`charge` defaults to zero. Atomic number must be 0–1000, neutron count 0–10000, and charge -1000
+through atomic number. A zero-proton nucleus requires positive neutrons, zero charge and no
+electrons. At most 32 shells are allowed. Shell populations must be nonnegative; shell n (counting
+from 1) holds at most `2*n*n` electrons. Their total must equal atomic number minus charge.
 
 The following complete definition supplies neutral carbon-12 by symbol and carbon-13 for atom index zero:
 
@@ -1299,9 +1687,21 @@ The following complete definition supplies neutral carbon-12 by symbol and carbo
 }
 ```
 
-`components` is a root array of molecule resource IDs used by the examiner to navigate constituent definitions, for example `"components": ["mypack:water", "mypack:salt"]` when both definitions exist. It does not compose geometry. MIXTURE definitions open with their constituent phase list visible. Selecting a crystalline phase opens its full referenced unit cell in the crystal examiner; overview fragments never replace that source geometry. Back returns to the parent mixture. The crystal examiner's Atoms action inspects the full source cell and returns to its crystal view. No phase proportions or combined molecular formula are inferred. `inspection` is a root object of string-valued metadata, without a fixed chemistry schema.
+`components` is a root array of molecule resource IDs used by the examiner to navigate constituent
+definitions, for example `"components": ["mypack:water", "mypack:salt"]` when both definitions
+exist. It does not compose geometry. MIXTURE definitions open with their constituent phase list
+visible. Selecting a crystalline phase opens its full referenced unit cell in the crystal examiner;
+overview fragments never replace that source geometry. Back returns to the parent mixture. The
+crystal examiner's Atoms action inspects the full source cell and returns to its crystal view. No
+phase proportions or combined molecular formula are inferred. `inspection` is a root object of
+string-valued metadata, without a fixed chemistry schema.
 
-For root explicit `atoms`, an atom object can include `"nuclear": {"atomic_number": 6, "neutrons": 7, "electron_shells": [2,4]}`. That inline configuration takes precedence over `atom_configurations`, which takes precedence over `elements`. Inline nuclear is not allowed inside `structure.atoms`; use root `elements` or root `atom_configurations` for structure recipes. Per-index keys refer to the final expanded structure's zero-based atom order. Copy definitions inherit and merge atomic maps and metadata; component lists are combined without duplicates.
+For root explicit `atoms`, an atom object can include `"nuclear": {"atomic_number": 6, "neutrons":
+7, "electron_shells": [2,4]}`. Top-level `atom_configurations` overrides inline nuclear data in both
+root `atoms` and nested `structure.atoms`; inline nuclear data overrides `elements` defaults.
+Fragment/copy nuclear data is inherited and explicit top-level per-index values win. Per-index keys
+refer to the final expanded structure's zero-based atom order. Copy definitions inherit and merge
+atomic maps and metadata; component lists are combined without duplicates.
 
 Java configuration example:
 
@@ -1318,12 +1718,18 @@ var definition = AvogadroApi.builder("mypack:carbon_pair")
 ```
 
 Elemental samples can be classified with `MoleculeBuilder.classification(MoleculeClassification.ELEMENT)`
-or `MOLECULE`; `AUTO` groups structures containing one element symbol as elemental, even when they
-contain multiple atoms. JSON stores this as `"inspection":{"classification":"element"}`.
+or `MOLECULE`; `AUTO` puts only single real atoms in Elements. Multi-atom structures such as
+C60, O2, and S8 belong to Molecules even when they contain just one element symbol. An authored
+ELEMENT choice still supports multi-atom element samples. R-group placeholders are not elements.
+JSON stores this as `"inspection":{"classification":"element"}`.
 Classification affects creative tabs and their matching HEI collapsible groups. The host chooses the actual sample geometry.
 Dynamic tooltip predicates receive the current stack and must remain fast and read-only; they do not
 remove the structure or any HEI associations. Number sorting reads configured atomic data, not a
 built-in chemistry catalog. Equal/missing proton counts use stable molecule IDs as a tie-breaker.
+
+Atomic nuclear-detail requests preflight at most one million particle records before buffer
+growth; an unaffordable request shows a notice and asks the user to focus one atom. The full
+authored graph remains intact.
 
 ## Atomic viewers and media
 
@@ -1334,7 +1740,7 @@ atom even when atoms overlap. Space (or the rebound pause key) pauses animation.
 `/avogadro export 3d namespace:molecule --atom 1 --details true --format gif`
 exports a rotating atom with its card. Atom numbers start at 1. Use
 `--details false --background none` for a transparent atom-only GIF. The default
-canvas is 1000 x 640 with details or 640 x 640 without. Existing media flags for
+canvas is 1000 x 640, with or without details. Existing media flags for
 size, frame rate, rotation speed, output filename, direction and MP4 encoding
 apply. Files are saved in the instance's avogadro-exports folder.
 Atomic rendering requires host-supplied elements or atom_configurations; nuclear
@@ -1351,10 +1757,10 @@ neutral-element facts when inspecting ions. The particle count follows the host.
 Basic element facts come from [PubChem's periodic table](https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON).
 Icon facts were transcribed from the saved [Britannica element cards](https://www.britannica.com/science/periodic-table).
 Cards and icons are drawn by the mod; source images are not bundled. The ten
-category colors use the requested palette. B, Si, Ge, As, Sb and Te use the
+category colors use the reference palette. B, Si, Ge, As, Sb and Te use the
 metalloid category; Sc and Y share rare-earth coloring with the lanthanoids.
 
-Client-only additions (package io.github.wurtzitane.avogadro.client):
+Client-only presentation API (package io.github.wurtzitane.avogadro.client):
 ElementCard.fact(String symbol, String key): String; keys number, name, mass,
 configuration, state, category, color, crystal, oxide, reference_state. Missing
 keys return an empty string. color(String symbol): int (ARGB).
@@ -1375,19 +1781,19 @@ call on the client render thread. Existing status/cancel/output APIs apply.
 The examiner's Settings button opens saved atom-view and export preferences.
 Cloud, electron paths, nuclei and electrons can be toggled separately. Nucleons
 form a packed nucleus with its own soft cloud. The viewer frame limit offers
-60, 120, 240 or Unlimited; Unlimited follows the active monitor refresh rate.
+60, 120, 240 or Automatic; Automatic follows the active monitor refresh rate.
 `atoms.viewerFps=0` is the default; export FPS remains a separate setting. Export
 preferences include details, text size, resolution and frame rate. Rotation speed
 uses the existing Appearance setting. Restore atom defaults restores the atom
 preferences; it leaves the shared Appearance rotation speed unchanged.
 These preferences are also under Mods > Avogadro > Config > Atom viewer and exports.
 3D exports default to 1000 x 640 at 24 fps with the same native element
-card renderer and font as the examiner. Atom-only defaults to 640 x 640. Explicit command
+card renderer and font as the examiner. Atom-only exports use the same canvas defaults. Explicit command
 flags override the saved defaults. --text-scale controls export card lettering.
 In-game and exported element-card fonts follow the same resource-pack font.
 Particle visibility is captured for each 3D export and does not change mid-job.
 
-Config public additions: ATOMS category (atoms); ATOM_CLOUD, ATOM_ORBITS,
+Public configuration fields: ATOMS category (atoms); ATOM_CLOUD, ATOM_ORBITS,
 ATOM_NUCLEUS, ATOM_ELECTRONS, ATOM_DETAILS (Value<Boolean>); ATOM_WIDTH,
 ATOM_HEIGHT, ATOM_FPS, VIEWER_FPS (Value<Integer>); ATOM_TEXT_SCALE (Value<Double>).
 Saved keys in atoms: atomCloud, atomOrbits, atomNucleus, atomElectrons,
@@ -1395,11 +1801,18 @@ atomDetails, atomWidth, atomHeight, atomFps, viewerFps, atomTextScale.
 
 ## Periodic table and reference samples
 
+Click a category legend row to pulse the matching element symbols red twice over
+440 ms. Category rows have no hover outline. Pointing at a wall-poster legend row
+shows its translated category name in HWYLA, TOP, TOP Community Edition or Smeagle.
+TOP variants share the `theoneprobe` mod ID and are alternatives; either may coexist
+with HWYLA. Detached viewers use the creative tab's benzene icon and an undistorted,
+integer-pixel GUI projection, including at odd desktop window sizes.
+
 One permanent `avogadro:periodic_table` item opens the code-drawn table with
 Shift + right-click and places a hanging wall poster with ordinary right-click.
 Crouch + scroll resizes the held item only: width 3–12 blocks, height rounded from
 `width * 2 / 3`, default 4 × 3. Size survives placement, breaking and saving.
-Right-click or Shift + right-click a placed poster to open the table. The survival recipe is eight
+Right-click a placed poster to inspect the aimed element; Shift + right-click opens the whole table. The survival recipe is eight
 sticks around paper; `periodictable.enableCrafting=false` disables it after a
 restart without removing the item. Creative access uses the Elements tab when
 split, otherwise the main Avogadro tab.
@@ -1467,11 +1880,11 @@ license in `META-INF/avogadro-data-sources.txt`.
 
 ### Reference samples and creative organization
 
-
-
 The reference catalog remains available independently of generated sample items.
 Restart-required config category `elements` contains `autoLoadElements` and
-`autoLoadIsotopes`, both false by default. Public fields are
+`autoLoadIsotopes`. Elements default to true and isotopes to false. Disabling elements
+requires a restart, omits periodic-table item/entity registration, and hides atomic
+examination. Public fields are
 `Config.ELEMENTS`, `Config.AUTO_LOAD_ELEMENTS` and `Config.AUTO_LOAD_ISOTOPES`.
 Enabling only elements generates 118 representative neutral samples; isotopes
 alone generate 3,339 samples; enabling both deliberately generates 3,457 IDs.
@@ -1481,7 +1894,7 @@ AtomicConfiguration data, not new per-element registry entries.
 
 `MoleculeResources.readCommonDefaults(): MoleculeResources.Data` combines the
 optional generated references before mod-provided common resources. This is
-now the lowest-priority common source at initial load and reload; installed mod
+the lowest-priority common source at initial load and reload; installed mod
 resources and all existing later layers can override the same IDs. Connected
 clients use the server snapshot rather than reinjecting locally enabled samples.
 The library includes no GT:wurtzitane chemistry catalog.
@@ -1493,9 +1906,9 @@ Molecules, without duplicate entries. `generate_item` remains explicit for user
 content. Changes to definitions regroup the existing stable IDs after reload.
 Known bare element symbols use the catalog atomic number when sorting by proton
 count; an authored AtomicConfiguration takes priority. Unknown custom symbols
-retain their prior fallback behavior.
+use the custom-symbol fallback.
 
-New creative API: `MoleculeItems.POLYMERS_TAB` (CreativeTabs, null when disabled),
+Creative API: `MoleculeItems.POLYMERS_TAB` (CreativeTabs, null when disabled),
 `Config.SPLIT_POLYMER_TAB` (Value<Boolean>, default true), corresponding to the
 restart-required `appearance.separatePolymerTab` preference.
 
@@ -1519,13 +1932,11 @@ property sheets wrap and scroll without moving their preview controls. Changing
 crystal or polymer preview size preserves the camera and animation pause state.
 Element-card font measurements are cached and invalidated on resource reload.
 
-
-
 ### Host-defined catalog entries
 
 `ElementCatalog.register(ElementCatalog.Element, Map<String,String>)` registers
 additional elements above atomic number 118, or a neutral neutron-only reference at atomic number zero. Register on both sides during mod
-initialization. The original `elements()` list remains the bundled 118-element
+initialization. The `elements()` list contains the 118-element
 reference. `additionalElements()` lists host entries in atomic-number order;
 `bySymbol`, `byAtomicNumber`, `fact`, `color`, and `configuration` also resolve them.
 Registration validates the isotope list, nuclear configuration, and symbol/number
@@ -1536,15 +1947,33 @@ Additional entries appear in a separate row on the table, poster and held item.
 Poster artwork refreshes when registrations change. Custom atoms without a palette
 entry use their registered color, or the neutral fallback for unregistered symbols.
 
-MoleculeWeight uses a positive finite numeric mass supplied by a host-defined element at atomic number zero or above 118 when no bundled standard weight exists. Built-in element weights retain precedence, and unknown or invalid custom masses remain rejected. Host registrations are resolved at calculation time.
+MoleculeWeight uses a positive finite numeric mass supplied by a host-defined element at atomic
+number zero or above 118 when no bundled standard weight exists. Built-in element weights retain
+precedence, and unknown or invalid custom masses remain rejected. Host registrations are resolved at
+calculation time.
 
-AtomicConfiguration also accepts atomic number zero only for a nonempty, neutral neutron cluster: positive neutrons, zero charge and zero electrons. Such a host reference may use an empty electron-shell list. Neutron-only inspection draws the nucleus without electron orbits, particles or cloud envelopes; it does not describe an ordinary chemical atom.
+AtomicConfiguration also accepts atomic number zero only for a nonempty, neutral neutron cluster:
+positive neutrons, zero charge and zero electrons. Such a host reference may use an empty
+electron-shell list. Neutron-only inspection draws the nucleus without electron orbits, particles or
+cloud envelopes; it does not describe an ordinary chemical atom.
 
 Host element facts may include `isotope_name_<massNumber>` to append a human-readable name to that isotope in the examiner and isotope list.
 
-`atoms.predictNeutralElectronConfigs` is a client presentation setting, disabled by default. It controls display of predicted, calculated and host-authored neutral configurations; atomic inventories remain unchanged. `-Davogadro.predictNeutralElectronConfigs=true` seeds the startup value for a development session without locking its in-game toggle.
+`atoms.predictNeutralElectronConfigs` is a client presentation setting, disabled by default. It
+controls display of predicted, calculated and host-authored neutral configurations; atomic
+inventories remain unchanged. `-Davogadro.predictNeutralElectronConfigs=true` seeds the startup
+value for a development session without locking its in-game toggle.
 
-Client hosts may call `ElementActions.registerMaterialForms(Predicate<String>, BiConsumer<String, Runnable>)` to expose a Material forms button for supported element symbols. Invoke the supplied Runnable to return to the examiner. `ElementActions.closeAll()` closes the navigation chain without return callbacks. These hooks are client-only and optional.
+Client hosts may call `ElementActions.registerMaterialForms(Predicate<String>, BiConsumer<String,
+Runnable>)` to expose a Material forms button for supported element symbols. Invoke the supplied
+Runnable to return to the examiner. `ElementActions.closeAll()` closes the navigation chain without
+return callbacks. These hooks are client-only and optional.
+
+Generated full-size table artwork uses a complete mipmap chain with trilinear
+minification and linear magnification. The chain is generated after artwork
+rendering within the existing offscreen state scope, and rebuilt on the same
+element/theme/resource invalidation. This reduces undersampling of fine table
+text in held and wall views; shader motion depends on the render provider.
 
 ## Item and fluid matching
 
@@ -1584,6 +2013,13 @@ associations retain tags. Associated examples keep distinct NBT variants and are
 returned as independent stacks. Source selectors and their tags survive reload and
 synchronization. Empty/null fluid stacks do not match.
 
+Resolved association lists have at most 1024 entries each and a combined 8 MiB accounting
+budget per snapshot. Copy-dependent definitions are not retained through strong cache keys.
+
+Missing optional association
+tags produce bounded diagnostics; they remain legal to support absent integrations.
+Foreign fluid capability failures fall through to other matching paths with rate-limited logs.
+
 ## Tag dictionaries
 
 Use `data/<namespace>/tags/items/<path>.json` and
@@ -1621,8 +2057,6 @@ is logged; ordinary item/fluid bindings and rendering still work.
 
 ### AvogadroClientApi
 
-
-
 ```java
 package io.github.wurtzitane.avogadro.api.client;
 
@@ -1632,7 +2066,11 @@ static float AvogadroClientApi.rotationAngle()
 static void AvogadroClientApi.withFluidTooltip(FluidStack fluid, Runnable draw)
 ```
 
-Use these methods only in client setup or client GUI/render code. The view contains the client's visible molecule data. `render` draws a structure with the existing renderer; `rotationAngle` supplies its normal angle. `withFluidTooltip` supplies fluid context while the callback draws a tooltip, so Avogadro can match that fluid. Keep client classes out of common initialization and dedicated-server code.
+Use these methods only in client setup or client GUI/render code. The view contains the client's
+visible molecule data. `render` draws a structure with the existing renderer; `rotationAngle`
+supplies its normal angle. `withFluidTooltip` supplies fluid context while the callback draws a
+tooltip, so Avogadro can match that fluid. Keep client classes out of common initialization and
+dedicated-server code.
 
 ```java
 // Inside an existing client GUI's draw method, with an active render context:
@@ -1643,7 +2081,10 @@ if (visible != null) {
 }
 ```
 
-There is no public `AvogadroApi` method to open arbitrary molecule screens, edit player settings, or start media exports. Use the documented UI and `/avogadro export` commands for those actions rather than inventing API calls. `/avogadro reload` is the operator command for authoritative file reloads; ordinary owner updates use MoleculeRegistration directly.
+The common `AvogadroApi` does not access client screens or exports. Client code
+uses `AvogadroClientApi.exports()` and the documented viewer entry points.
+`/avogadro reload` reloads authoritative files; owner updates use
+`MoleculeRegistration` directly.
 
 Configuration is Forge 1.12 `config/avogadro.cfg`, not a modern TOML file. Use
 the mod's configuration screen or edit the file while the game is closed.
@@ -1662,6 +2103,11 @@ Settings are grouped by category:
 | appearance | elementSort | ATOMIC_NUMBER; same modes as creativeSort; configured proton count, missing data last |
 | appearance | splitCreativeTabs | true; separate Elements/Molecules tabs; restart to change |
 | recipebrowser | jeiCategory | true; controls the HEI Molecules category |
+| recipebrowser | cardWidth | 220; 180–300 GUI pixels |
+| recipebrowser | cardModelHeight | 88; 48–128 GUI pixels |
+| recipebrowser | cardNameLines | 3; 1–4 visible wrapped rows |
+| recipebrowser | cardFormulaLines | 2; 1–4 visible wrapped rows |
+| recipebrowser | cardNameScale / cardFormulaScale | 1.0; 1–1.5, independent of appearance.textScale |
 | worldhud | enabled | true |
 | worldhud | mode | HOLD; HOLD or TOGGLE |
 | worldhud | provider | AUTO; AUTO, PROBE, or WAILA |
@@ -1670,22 +2116,72 @@ Tooltips, the HEI page, and world HUDs are independently enabled. PRERENDERED
 uses a cached rotation with a fixed camera; large previews may fall back to
 live geometry. Molecule-item rendering and media exports use live geometry.
 
-CPU model and examiner preparation uses bounded workers; opened viewers take
-priority over queued thumbnails. Immutable inspection data is reused by definition
+CPU model and examiner preparation uses bounded FIFO workers. Immutable inspection data is reused by definition
 identity. Prepared molecule-buffer payloads upload in chunks of at most 256 KiB, at most 1 MiB per frame,
 and share a time allowance with at most one animation-cache capture per frame.
 The allowance follows the target frame period, up to 2 ms. An indivisible driver
 operation can exceed its estimate; the remaining work is deferred. Exports wait
 for complete geometry rather than capturing a partially prepared model.
 
+### Model quality
+
+Appearance controls `meshMinSegments` (16), `meshMaxSegments` (64), `meshPixelError` (0.25 physical
+pixels), `previewAntialiasing` (true), and `previewSamples` (4). Detail tiers are 8/16/32/64/128,
+rounded down; maximum overrides minimum. Mesh detail keys cached primitives and prepared geometry,
+including persistent disk payloads; source atoms/bonds, camera transforms and reveal thresholds are
+unchanged. Exports freeze their detail ceiling and multisample target. Context-owned antialias
+targets are bounded to 256 MiB, reduce sample count when needed, and preserve output dimensions.
+Small previews (<96 framebuffer pixels) and unsupported hardware retain ordinary rendering. See
+`rendering.html#rendering-quality`.
+
+Network display policy: PolymerNetworkDefinition.controls() excludes probability parameters with default 1.
+parameters() and the authoring schema retain every parameter. variableComposition(request) checks resolved
+and constant assembly chances below 1. Family items, HEI formulas and viewer labels omit mass/formula
+in that case; chemistry, realized structures and serialized metadata are preserved.
+Periodic-table item pixels use the periodic_table frame.background and exact element colors, including alpha.
+
+HEI cards place a wide name header beside the associated item, a full-width formula
+below it, and the model centered in the card. At the default nine-pixel font,
+the default card is 220 x 157 GUI pixels. Names and formulas wrap at their configured
+size; length never shrinks the font or adds ellipses. Overflow retains every row:
+hover and scroll in either text region to read more, or use its complete tooltip.
+The name and formula have independent scroll positions and scrollbars. Only the model
+region captures camera input. Save layout options under Mod Options > Avogadro >
+Recipe browser, then reopen HEI to recalculate native category paging. Custom item
+fonts and resource-pack metrics remain authoritative. Recipe card text sizes are
+independent of the general appearance textScale, which still controls other labels.
+The native HEI panel expands with the molecule drawable, including navigation and
+search controls, and restores its normal width on other categories. On short or
+narrow screens, the card fits the available native content area by reducing model
+space and visible rows, preserving font size, complete scrollable text and saved options.
+
+HEI item slots: Recipe browser `showItemSlots` defaults true. `MoleculeBuilder.heiItemSlot(boolean)`
+and CraftTweaker `Definition.heiItemSlot(boolean)` write `presentation.hei_item_slot`;
+Java/Kotlin/Scala/Groovy use the shared builder. Omitted values inherit the player preference;
+explicit true/false override it. Empty item lists never create a slot. Ingredient discovery remains
+unchanged. `MoleculeCardLayout.withItemSlot(false)` moves the title left/formula up while preserving
+total height and model center. Copy, edit, pack rules and protocol-6 sync retain the optional field.
+See Rendering → Readable HEI molecule cards.
+
+Dropped molecule items use Appearance `droppedItemTilt` (degrees, default 0). `randomDroppedItemTilt`
+(default false) selects a stable angle for each dropped stack between `droppedItemTiltMin` (-15) and
+`droppedItemTiltMax` (15). Reversed endpoints are sorted; held and framed poses are unchanged.
+Changed configuration labels use a leading * rather than italics. Theme 15 uses translucent dark
+panels with white labels.
+Atomic reveal keeps the 60-atom calibration and advances sooner for smaller atom counts.
+
 HEI models: left-drag rotates, right-drag pans, wheel zooms, middle-click resets,
 Space pauses/resumes, and Shift+N opens the examiner while the preview is
 hovered. Keys can be rebound under Controls → Avogadro. The examiner supports
 atom selection, component navigation, camera reset, and Back. Escape closes
-it and returns to the world. The examiner has its own Pause/Resume button and uses the same rebindable pause key; it freezes electron motion and automatic rotation together. Back is shown only for an atom focus or component history. Components opens a list of valid supplied child definitions and is hidden when there are none. Atomic details require supplied inspection data;
+it and returns to the world. The examiner has its own Pause/Resume button and uses the same
+rebindable pause key; it freezes electron motion and automatic rotation together. Back is shown only
+for an atom focus or component history. Components opens a list of valid supplied child definitions
+and is hidden when there are none. Atomic details require supplied inspection data;
 the library does not guess isotopes or exact electron configurations.
 
-The World HUD Molecule key starts unbound. Assign it and install a supported
+The World HUD Molecule key defaults to Left Alt and can be rebound under Controls.
+Existing saved key preferences remain authoritative. Install a supported
 HWYLA/Waila or The One Probe provider. AUTO selects one provider; it does not
 draw duplicate models in every installed HUD. Native HUD text is retained.
 
@@ -1720,6 +2216,35 @@ colors in `assets/avogadro/gui/molecules.json`:
 Use ordinary Minecraft resource-pack font overrides for fonts. Do not add
 presentation keys to molecule JSON to change global palette or UI styling.
 
+HEI refreshes detach obsolete owned recipes from category/input/output/hidden indexes,
+rebuild renamed molecule search elements, use HEI visibility independently of creative
+visibility, and preserve expanded/enabled group preferences.
+
+## World HUDs
+
+World HUD adapters can resolve the nearest fluid surface before their native
+block target through WorldHudController.matchAimedFluid(World, RayTraceResult).
+It uses the current client camera/world and preserves a matching direct fluid
+hit, avoiding a second trace that can miss an exact surface boundary. Solid
+hits bound the search for a nearer associated fluid. Both paths reuse the
+shared fluid/molecule lookup. For a native MISS/null target,
+targetWithFluid(World, Vec3d, Vec3d, RayTraceResult, Config.HudProvider) can
+supply a matching fluid surface within the host's own ray/reach. The selected
+PROBE or WAILA adapter must be active; native block/entity targets are preserved.
+Each adapter keeps its host's single native target, text, icons and add-ons. Avogadro
+adds only a temporary client-side molecule element; it never requests a second HUD
+or combines panels. The element is removed after drawing and is never serialized.
+The TOP adapter accepts original TOP, Smeagle and TOP:CE under the same mod ID.
+Original TOP/Smeagle use the five-argument renderElements wrapper. TOP:CE adds the
+molecule in its six-argument draw before native measurement and animation, including
+the host's last-reply closing draw. A weak reply-keyed cache retains only that model
+and clears on world generation changes. No native animation fields are overwritten.
+ProbeMoleculeReveal borrows TOP:CE's animated rectangle for model clipping and growth;
+there is no independent animation timer, HUD framebuffer or custom frame renderer.
+`worldhud.allowTopCeHeaderCentering=false` keeps the native header left-aligned,
+including HUDs without molecules. This option is visible only with TOP:CE installed.
+HWYLA's new configuration default is left-aligned; saved positions remain unchanged.
+
 ## Rendering options
 
 Client code uses `io.github.wurtzitane.avogadro.api.client.AvogadroClientApi`.
@@ -1737,6 +2262,8 @@ User files in config/avogadro/themes are discovered in Mod Options > Appearance 
 Theme; F3+T reloads edits. Invalid files retain their last valid loaded version.
 Source themes in src/main/resources/assets/avogadro/themes/*.json are indexed and
 shipped automatically. theme_02.json is the bundled charcoal theme.
+Theme 15 (theme_15.json) has translucent dark panels and light text/outlines.
+Use #00RRGGBB for fully transparent fills; border alpha is independent of fill alpha.
 
 The pure theme package shares ThemeDefinition and ThemeStore between Minecraft
 and tools/theme-creator. The standalone tool uses native menu captures, semantic
@@ -1751,20 +2278,57 @@ keyed by presentation revision, while camera/geometry caches remain independent.
 Build the portable desktop tool with themeCreatorJar. See the native Javadoc
 Themes and Theme Creator guide for the complete role list and file examples.
 
+Palette references allow at most 128 levels. A last-valid theme is recompiled against a new base when possible;
+if incompatible, its last complete compiled appearance remains available.
+
 ### Reloadable element palettes
 
-`ElementColors.replace(owner, priority, Map<String,Integer>)`, `patch(owner, map)`, `remove(owner)` and `replaceJson(owner, priority, json)` publish process-local RGB layers atomically. Higher priorities then lexicographically later owner IDs win. Precedence: defaults, resource packs, API owners, local `config/avogadro/element-colors.json`. Layers are not server-synchronized. `AvogadroClientApi.elementColors()` reads effective ARGB; `reloadElementColors()` returns a future for a palette-only client-thread reload. Invalid updates retain prior values. Existing draw options/exports keep immutable snapshots. See `api/doc-files/colors.html` for Java, Groovy and JSON.
+`ElementColors.replace(owner, priority, Map<String,Integer>)`, `patch(owner, map)`, `remove(owner)`
+and `replaceJson(owner, priority, json)` publish process-local RGB layers atomically. Higher
+priorities then lexicographically later owner IDs win. Precedence: defaults, resource packs, API
+owners, local `config/avogadro/element-colors.json`. Layers are not server-synchronized.
+`AvogadroClientApi.elementColors()` reads effective ARGB; `reloadElementColors()` returns a future
+for a palette-only client-thread reload. Invalid updates retain prior values. Existing draw
+options/exports keep immutable snapshots. See `api/doc-files/colors.html` for Java, Groovy and JSON.
 
-Bundled themes are Theme 01 through Theme 14. Theme 01 uses default_theme.json;
-Theme 02 through Theme 14 use theme_02.json through theme_14.json. Filenames are
+Bundled themes are Theme 01 through Theme 15. Theme 01 uses default_theme.json;
+Theme 02 through Theme 15 use theme_02.json through theme_15.json. Filenames are
 selector IDs. Edit the name field to retitle a theme without changing its ID.
 Theme selectors use exact filenames without the .json extension.
 Theme selection applies immediately; Reset and Undo do too. The info renderer uses
 info.icon, info.hover.icon, info.symbol and info.hover.symbol consistently.
 
-HEI camera clipping uses the whole 180 x 96 card while retaining the original model fit and zoom pivot. Name/formula backings fade independently when projected atoms or bonds overlap them; recipe.label.background controls their ARGB color. Recipe text and background colors have separate theme roles. Element symbols use element.symbol.light/dark, atomic numbers use element.number.light/dark (light ink on dark tiles, dark ink on light tiles). Rules can target element/<symbol> paths. atom.label and atom.radical color external-group labels and radical dots. Unresolved external groups cannot enter atomic focus; real atoms with radical annotations remain inspectable. Theme Creator starts with Theme 01, the bundled light theme unless an explicit --theme file is supplied. periodictable.enableCrafting also controls poster visibility in creative/search/HEI; its registered item ID and existing stacks remain valid.
+HEI camera clipping uses the whole configured card; model fitting, zoom pivot, help
+and input bounds follow the same layout. Name/formula backings fade independently
+when projected atoms or bonds overlap them; recipe.label.background controls their
+ARGB color. Recipe text and background colors have separate theme roles. Element
+symbols use element.symbol.light/dark, atomic numbers use element.number.light/dark
+(light ink on dark tiles, dark ink on light tiles). Rules can target element/<symbol>
+paths. atom.label and atom.radical color external-group labels and radical dots.
+Unresolved external groups cannot enter atomic focus; real atoms with radical
+annotations remain inspectable. Theme Creator starts with Theme 01, the bundled
+light theme unless an explicit --theme file is supplied. periodictable.enableCrafting
+also controls poster visibility in creative/search/HEI; its registered item ID and
+existing stacks remain valid. Periodic-table legend hitboxes fill each category row,
+including the gaps between labels. Both mouse buttons pulse matching symbols in
+the table screen; the detached lanthanoid and actinoid row labels also select their
+categories. Wall posters pulse existing rasterized labels through matching artwork
+textures, with the same glyph positions, mipmaps and world lighting. A bounded
+four-entry cache includes category and flash color and clears with the base artwork.
+Each poster has independent local timing. `periodictable.categoryFlashColor` accepts
+#RRGGBB (default #FF0000), `categoryFlashCount` sets 0-20 pulses (default 2, 0 disables),
+and `categoryFlashMillis` sets 20-5000 ms per complete pulse (default 220).
+Settings are captured on the next click, keeping in-progress pulses consistent. Table draws restore lightmap brightness through Minecraft's
+helper as well as OpenGL, keeping optional shader caches consistent.
+Italic bitmap text shears gradually across its glyph
+rows so changed settings retain connected stems.
 
-Avogadro menu and HEI-card tooltip colors use tooltip.text, tooltip.shadow, tooltip.background, tooltip.border.top/bottom, and tooltip.format.0 through tooltip.format.f. Ordinary tooltip text defaults to white independently of light-menu ink. Tooltip paths end in /tooltip beneath their owning control. Color scopes are restored after native Forge, ModularUI, and HEI draws; unrelated host tooltips keep their own styling. The creator includes a native crystal-grid Tooltip preview tab.
+Avogadro menu and HEI-card tooltip colors use tooltip.text, tooltip.shadow, tooltip.background,
+tooltip.border.top/bottom, and tooltip.format.0 through tooltip.format.f. Ordinary tooltip text
+defaults to white independently of light-menu ink. Tooltip paths end in /tooltip beneath their
+owning control. Color scopes are restored after native Forge, ModularUI, and HEI draws; unrelated
+host tooltips keep their own styling. The creator includes a native crystal-grid Tooltip preview
+tab.
 
 Single-atom ELEMENT cards in HEI reuse AtomicPreview and the atomic inspector; a
 click opens MoleculeExaminer.openAtom(MoleculeDef), preserving authored isotope,
@@ -1789,8 +2353,24 @@ cancelled dialogs from discarding edits. Previews remain native captures and mas
 Demonica is optional, never a hard library dependency. Client-only DemonicaRenderScope
 links beginForeignDraw/endForeignDraw through method handles when that API exists;
 standalone calls are inert. Keep molecule, inspection, item and pixel-font scopes
-balanced on failures. Demonica 0.9.1 shader-pack/shared-context rendering acceptance
-is pending; preserve existing graph definitions, standalone modes and geometry.
+balanced on failures. Shader-pack and shared-context behavior depends on the installed provider.
+worldSurface(textured, lightmap) selects Demonica's active world/shadow pass for
+immediate geometry with explicit sampler inputs; absent providers, GUI and offscreen
+targets remain inert. The periodic board uses this shared optional boundary, a
+flat coplanar frame and thinner shared hover/selection outlines. Its reverse is
+solid frame color, with opposing face winding/culling and no separated backing. The wall surface
+and ray target share an offset flush to the support block. Inventory uses a separate
+16x16 pixel canvas containing a centered16x12 rectangular board, with a one-pixel
+white border/background and transparent space above/below. It is authored at inventory resolution. The transition block is
+compressed to six representative columns; the two detached series remain distinct.
+This is a table silhouette, not a legible element map; extra registered elements remain
+in the complete table rather than extending this tiny icon. Icon-only saturation is
+softened to a modest visibility boost while preserving palette hues, brightness and neutral colors;
+the full table palette is unchanged. Palette/element/resource
+revisions invalidate cached, horizontally merged colored quads on Forge's white
+atlas sprite. The GUI perspective returns this ordinary baked model, with no
+shared render flag, custom framebuffer or dynamic icon texture; held/world views
+keep full artwork. Hover/selection outlines use1.75% of cell size, minimum0.5px.
 
 ### Pixel text
 
@@ -1806,19 +2386,22 @@ use the game font.
 Call `PixelFont.registerUiOwner(modId)` from client initialization to use the same
 font in that owner's ModularUI text widgets. Other owners retain their renderer.
 The borrowed Kirino runtime can change on resource reload; never retain its font
-handle independently. These APIs are client-only and require Avogadro .54 or later.
+handle independently. These APIs are client-only.
 
 Element cards choose whole framebuffer-pixel glyph sizes before measuring and wrapping
 labels, including raised orbital counts. Other callers retain their requested size.
 PixelFont.physicalScale() returns framebuffer pixels per GUI unit for an axis-aligned,
-uniform transform, or zero when pixel sizing is not applicable (Avogadro .55+).
+uniform transform, or zero when pixel sizing is not applicable.
 
-Molecule viewers keep atom balls opaque until `atoms.atomRevealZoom` (default 1.5, range 1–16). Over the next zoom unit the balls fade out to reveal atomic components. This threshold is independent of viewport size. Atomic components render in front of bonds. Configure it under Atoms → Atomic detail reveal zoom.
+Molecule viewers keep atom balls opaque until `atoms.atomRevealZoom` (default 1.5, range 1–16). Over
+the next zoom unit the balls fade out to reveal atomic components. This threshold is independent of
+viewport size. Atomic components render in front of bonds. Configure it under Atoms → Atomic detail
+reveal zoom.
 
 ## Examiner entry points and media API
 
 The supported public client facade is `api.client.AvogadroClientApi`, described
-above. The following public implementation entry points also exist in .20.
+above. The following implementation entry points are public.
 They are outside the supported facade. Use them only in
 client code, on the client thread with a running client/world; never import
 them in a common server initializer or ordinary Groovy postInit script.
@@ -1937,8 +2520,6 @@ Exports do not change saved appearance settings. Limits: 8,388,608 pixels,
 
 ### Capture scheduling
 
-
-
 Config > Exports > Performance Mode (`exports.performanceMode`) defaults to
 `SMOOTH_GAMEPLAY`. It cooperatively spreads preparation, uploads, drawing and pixel
 readback across game frames. `FASTEST_EXPORT` prioritizes completion until bounded
@@ -1948,26 +2529,50 @@ Smooth mode is a scheduling allowance, not a hard guarantee against graphics-dri
 stalls. OpenGL work remains on the client thread; pixel processing and encoding run
 in bounded background workers.
 
+Export completion retains published artifact paths even when final resource cleanup fails.
+Cleanup errors append to the original error. Cache-setting invalidation cancels active exports
+before GPU release. Quoted flag-looking filenames remain values. Formula labels wrap at a
+whole-pixel scale; canvases too small for their labels fail with an explicit resize instruction.
+Atomic exports use atomWidth independently of details; oversized default width/height products
+reduce default height to fit the 8,388,608-pixel limit. FPS=0 means Automatic.
+
 ## Optional desktop windows and rendering integrations
 
-OffscreenCleanroom 0.1.1 adds a separate-window action to the molecule, crystal,
-polymer and periodic-table viewers on Cleanroom 0.7.13-alpha. Install its regular
-JAR separately on the client. The optional adapter is client-only; absent-mod
-operation retains the existing in-game viewers. It adds no server channel or
-chemistry data. The compile-only development API is pinned in libs/ and is not
-bundled in Avogadro's runtime JAR.
+The OffscreenCleanroom 0.1.1 build paired with Avogadro 1.1.0 adds **Pop out** to
+the molecule, crystal, polymer and periodic-table viewers on Cleanroom
+0.7.13-alpha. Install the regular Offscreen JAR on the client. Avogadro detects
+the pop-out API before showing the control. The compile-only API is pinned in
+libs/.
 
-The arrow button opens an independent viewer copy without closing the main game
-screen. Detached navigation stays in that window; Back returns to its retained
+Detached viewers use the desktop title bar. On Windows, dragging the native border changes the
+scale in whole steps from 1× to 3×, within the space available on the monitor. The window fits the
+active panel at every step. Avogadro passes the viewer dimensions and allowed
+scales to Offscreen's setResizeScales. Offscreen also shows the window after the
+viewer is installed. Avogadro supplies the theme, icon and viewer navigation.
+
+The Pop out button opens a viewer window and closes its originating in-game menu
+once the window is ready. Failed or cancelled setup leaves the source open, and
+never closes a different menu opened during setup. Detached navigation stays in
+that window; Back returns to its retained
 parent. Escape closes the current detached view (or its local menu first), and
 closing the desktop window disposes its entire viewer stack without main-screen
-return callbacks. Table selections and isotopes are copied when detaching.
+return callbacks.
+The detached content background follows the selected theme, including its alpha. Changing themes updates
+an existing window as well as newly opened windows. Category flashes blend identical cached paper artwork and
+change matching element symbols only; backgrounds, legend, outlines and unrelated text remain unchanged.
+Pulses are blended before world lighting and drawn as one opaque surface. A shared transition texture is reused
+and released with the artwork cache. Cached artwork is baked in a neutral Pulsar scope. World-lit frame strips
+and paper use the same world samples; ordinary item renders retain Pulsar's enclosing held/dropped/framed tint.
+ Table selections and isotopes are copied when detaching.
 
 Demonica is optional and never a common-side dependency. Client-only
 DemonicaRenderScope links beginForeignDraw/endForeignDraw through method handles
-when present, and is inert without that API. Keep molecule, inspection, item and
-pixel-font scopes balanced on failure. Shader-pack/shared-context acceptance is
-pending; preserve graph definitions, standalone rendering and geometry.
+when present, and is inert without that API. Keep molecule, inspection, item,
+periodic-table artwork/poster/UI and pixel-font scopes balanced on failure.
+Periodic-table graphics state is captured inside the foreign-draw scope and
+restored before that scope closes. Capture scopes explicitly preserve native pixel-pack alignment, row length and
+skip offsets; `DemonicaRenderScope.driverInteger` bypasses stale managed getters for these saved values.
+Shader-pack/shared-context compatibility depends on the installed provider.
 
 ## Background preparation and cache lifecycle
 
@@ -1989,12 +2594,93 @@ failures and incompatible entries cause recomputation. Cached layouts retain the
 original solver's exact coordinates, atom order and bond order. No definition is
 registered merely because its layout is cached.
 
+### Client UI cache controls
+
+Mod Options > Avogadro > UI caching exposes completed-result reuse, a shared CPU
+memory budget (default 128 MiB), an entry limit (default 256), optional disk geometry
+(default enabled, 256 MiB), and independent clear-on-world-leave, world-load,
+normal-game-close, and game-open switches (all default off). Config keys live in
+`caching`: `uiCacheEnabled`, `uiCacheMemoryMiB`, `uiCacheEntries`, `uiCachePersist`,
+`uiCacheDiskMiB`, `uiCacheClearWorldLeave`, `uiCacheClearWorldLoad`,
+`uiCacheClearGameClose`, `uiCacheClearGameOpen`. World events include dimension
+changes. Game-close deletion is best effort during normal shutdown; startup deletion
+also handles caches left after a crash. RAM always vanishes when the process exits.
+
+Optional `caching.preloadModels` (default false) prepares the current catalog's authored
+structures, compact atom previews, and inspection data before exposing model menus.
+`preloadMemoryMiB` (default 512, range 128–4096) bounds retained GPU storage; inspection
+data is bounded by `uiCacheMemoryMiB`. Preparation runs through the existing worker
+queue and render-thread upload budget, including on a cold first launch. A progress
+screen gates menus until all catalog entries are ready; failure offers an explicit
+on-demand bypass for that generation. Retained meshes cover every configured automatic
+detail tier without a blank frame or another upload. Instanced tiers share immutable
+atom/bond instance data; exports retain their explicitly selected detail. Snapshot, palette, quality,
+cubic-mode and render-context changes invalidate readiness and release ownership.
+Disabling preloading releases retained catalog resources. Requested chain lengths,
+crystal expansions, seeded network realizations, custom styles and separate-window
+contexts remain distinct preparations; this option does not enumerate infinite variants.
+
+Configuration comments reuse the bundled `avogadro.configuration.*.tooltip`
+entries from `en_us.lang`. The common configuration loader merges matching
+classpath language resources so partial language contributions cannot hide help;
+it never references client I18n. Native option tooltips still use their language keys.
+
+`UiPreviewCache` retains immutable inspection models, nucleus packing, linear-chain
+and seeded-network previews, and prepared vertex/instance buffers. Memory hits in
+viewer preparation bypass the worker queue. Keys include the actual immutable
+source and realization request; random seeds and parameters remain exact. Failures
+and cancelled builds are not retained. Lifecycle generations prevent old workers
+from refilling a cleared cache. The shared memory limit estimates retained CPU data;
+active viewer arrays, the separately bounded crystal cache (at most 16 entries /
+64 MiB, also capped by the selected memory setting), animation textures, and GPU
+storage keep their own safety limits. None is an unlimited allocation promise.
+
+`cache/avogadro/ui` contains disposable, versioned `.geometry` files, not definitions.
+Fingerprint inputs include coordinates, elements/radii, bond connectivity/types,
+render style, actual palette colors, byte order and payload format. There are no
+camera/time, item/fluid association, registration, or authority fields. Disk access
+and cleanup run off the drawing thread. Atomic writes, SHA-256 payload checks and
+allocation bounds turn damaged or obsolete files into misses. Least recently used
+memory entries/files leave at the configured size/count limit. GPU handles are
+never serialized and are released on resource/context teardown. A disk hit can
+still require file reading and GPU upload; it skips CPU mesh construction.
+
+Preparation workers use bounded FIFO scheduling; cache misses
+share immutable work and generation tokens prevent a clear from publishing stale results.
+
 ## Build and documentation maintenance
 
-Run `./gradlew spotlessApply` to apply the Java style, or `./gradlew spotlessCheck`
-to check it without editing files. The formatter settings are in `gradle/eclipse-formatter.xml`.
-`./gradlew check` also validates Javadoc syntax and references, including private members.
+Build tasks: compileKotlinCompat, compileScalaCompat, kdoc, scaladoc. javadoc combines
+the native outputs beneath kotlin/ and scala/ and links the ZenScript guide/reference.
+Native Kotlin and Scala reference headers link back to the overview. The Javadoc header links to Browse, which
+combines the JDK-generated hierarchy, alphabetical index and search. The sidebar starts closed, with collapsed folders and Help last;
+its width persists. Native language references are available through Language APIs.
 
-Run `./gradlew javadoc` to build the browsable API reference at
-`build/docs/javadoc/index.html`. The common and client package pages include short examples.
-`./gradlew javadocJar` creates a separate documentation JAR for distribution.
+Run `./gradlew build` with Java 25 to compile and check the library. The build
+creates the runtime, mapped development, source and Javadoc JARs in `build/libs`.
+
+`./gradlew javadoc` builds the browsable API reference at
+`build/docs/javadoc/index.html`. `./gradlew themeCreatorJavadoc` builds the desktop
+tool reference. `./gradlew validateJavadoc` checks syntax and references, including
+private members, and also runs as part of `check`.
+
+Theme Creator source and preview resources live under `tools/theme-creator`.
+`./gradlew themeCreatorJar` builds its runnable desktop JAR and includes it in the
+mod for the in-game launcher.
+
+Painting category pulses are transient server-validated events sent to clients tracking the painting. Each client uses its own color, repeat count and speed. No pulse appearance is stored on the server.
+
+## CAS Common Chemistry
+
+Wiki guide: `api/doc-files/cas.html` (Commands and imports) covers reload/check/explain, media export commands, and CAS setup, synonyms, batches, output paths and cache management.
+
+`/avogadro cas` is handled locally before server command forwarding. `CasService` is the shared Java command/import owner; `CasCli` and the source-distribution launchers reuse it and `MoleculeBuilder`. `names <CAS RN>` lists primary name at index 0 and distinct synonyms; `import --synonym N` or `--name` selects the display name. See assets/avogadro/cas/README.md for setup, destinations and licensing. Keys come only from CAS_API_KEY or config/avogadro/cas-api-key, never command arguments. CLI classpath preparation requires Java 25 and the source distribution.
+
+The standalone CAS launchers open an interactive console with no arguments: type plain commands such as `import-list '["50-78-2","71-43-2"]'` and `exit`. Import lists accept text files, JSON array files, or inline arrays. Arrays accept CAS number strings and objects with an `rn` string and optional `options` array of command argument strings. Entry options override batch defaults. All entries are parsed before requests start, with identical entries deduplicated in input order. Use distinct output IDs for variants of a single CAS number. `--offline` is available with a single import. `cache clear --yes` removes cached downloads and retains imported definitions.
+
+Sample items are opt-in through `--generate-item`. Use `--no-generate-item` to disable an inherited batch setting. Single imports and JSON entries accept repeatable `--item`, `--fluid`, `--item-tag`, `--fluid-tag`, and `--material` selectors. `--hei-item-slot` and `--match-containers` accept `true` or `false` and can be set as batch defaults.
+
+CAS help has commands/options/files/items/presentation/tools pages shared with the console. The client formats
+separate colored chat rows and clickable help navigation, and suggests commands without executing
+file-changing actions. Help bypasses the CAS worker/busy gate. Tab completion uses CasService.options
+per operation, omits used flags, and offers no flags while a value or initial subject is expected.

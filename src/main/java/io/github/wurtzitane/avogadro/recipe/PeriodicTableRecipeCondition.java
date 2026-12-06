@@ -19,12 +19,12 @@ public final class PeriodicTableRecipeCondition implements IConditionFactory {
      * Parses the condition factory context and JSON object, returning a boolean supplier that evaluates whether
      * periodic table crafting is enabled in the configuration.
      *
-     * @param context JSON context instance
+     * @param context JSON context
      * @param json JSON object defining condition parameters
      * @return a {@link BooleanSupplier} evaluating the periodic table crafting configuration state
      */
     @Override
     public BooleanSupplier parse(JsonContext context, JsonObject json) {
-        return () -> Config.PERIODIC_TABLE_CRAFTING.get();
+        return () -> Config.AUTO_LOAD_ELEMENTS.get() && Config.PERIODIC_TABLE_CRAFTING.get();
     }
 }

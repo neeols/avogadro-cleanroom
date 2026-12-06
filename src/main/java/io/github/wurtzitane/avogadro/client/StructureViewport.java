@@ -30,10 +30,11 @@ abstract class StructureViewport<T extends StructureViewport<T>> extends Widget<
             AutoCloseable {
     /** Camera shared by all input and drawing paths for this viewport. */
     protected final MoleculeCamera camera;
-    /** Animation time stops while paused, rather than jumping on resume. */
+    /** Pausing preserves the animation time for a smooth resume. */
     private final MoleculeExaminer.AnimationClock clock = new MoleculeExaminer.AnimationClock(System.nanoTime());
     /** Brief zoom indicator; independent of the stored molecule geometry. */
     private final ExaminerPresentation.ZoomFeedback zoomFeedback = new ExaminerPresentation.ZoomFeedback();
+    private MoleculeStructure displayedGeometry;
     /** Selected pause state, also used by each screen's pause button. */
     boolean paused;
 
@@ -49,10 +50,13 @@ abstract class StructureViewport<T extends StructureViewport<T>> extends Widget<
 
     /** Applies a completed preparation or notices a replaced definition before drawing. */
     protected abstract void updatePreview();
+
     /** @return last successful geometry, or null before the first successful preparation */
     protected abstract MoleculeStructure geometry();
+
     /** @return a short pending/error notice, or an empty string for an ordinary preview */
     protected abstract String status();
+
     /** Cancels preparation owned by the subclass; called on screen close and widget disposal. */
     protected abstract void closePreview();
 
@@ -61,19 +65,23 @@ abstract class StructureViewport<T extends StructureViewport<T>> extends Widget<
         camera.reset();
         zoomFeedback.clear();
     }
+
     /** Toggles rotation pause using the same clock as the other molecule examiners. */
     final void pause() {
         clock.toggle(System.nanoTime());
         paused = !paused;
     }
+
     /** @return pause-aware animation time in nanoseconds */
     private long now() {
         return clock.time(System.nanoTime());
     }
+
     /** @return configured automatic yaw at the current pause-aware time */
     private float yaw() {
         return MoleculeRenderer.rotationAngle(now() / 1_000_000_000d);
     }
+
     /** Ends an active camera drag before this viewport leaves the screen. */
     final void release() {
         if (camera.isDragging())
@@ -86,6 +94,7 @@ abstract class StructureViewport<T extends StructureViewport<T>> extends Widget<
         release();
         closePreview();
     }
+
     /** Releases preparation when ModularUI disposes this widget. */
     @Override
     public void dispose() {
@@ -103,7 +112,7 @@ abstract class StructureViewport<T extends StructureViewport<T>> extends Widget<
     public final void draw(ModularGuiContext context, WidgetThemeEntry<?> theme) {
         updatePreview();
         int width = getArea().width, height = getArea().height;
-        Gui.drawRect(0, 0, width, height, UiThemes.color("viewport.border", StructureStyle.VIEW_BORDER));
+        StructureStyle.drawBorder(0, 0, width, height, UiThemes.color("viewport.border", StructureStyle.VIEW_BORDER));
         Gui.drawRect(1, 1, width - 1, height - 1, UiThemes.color("viewport.background", StructureStyle.PAPER));
         camera.rendered();
         if (camera.isDragging()) {
@@ -114,14 +123,21 @@ abstract class StructureViewport<T extends StructureViewport<T>> extends Widget<
         }
         long time = now();
         MoleculeStructure geometry = geometry();
-        if (geometry != null)
-            MoleculeRenderer.renderInViewport(geometry, 1, 1, width - 2, height - 2,
-                    Math.max(1, Math.min(width - 16, height - 16)), camera.yaw(yaw(), time), camera.pitch(time),
-                    camera.panX(), camera.panY(), camera.zoom());
+        if (geometry != null && drawGeometry(geometry, width, height, time)) {
+            displayedGeometry = geometry;
+        } else if (displayedGeometry != null && displayedGeometry != geometry) {
+            drawGeometry(displayedGeometry, width, height, time);
+        }
         zoomFeedback.draw(camera.zoom(), width, height, StructureStyle.MUTED());
         String status = status();
         if (!status.isEmpty())
             text(status, 8, height - 16, width - 16, StructureStyle.MUTED());
+    }
+
+    private boolean drawGeometry(MoleculeStructure geometry, int width, int height, long time) {
+        return MoleculeRenderer.renderStructureViewport(geometry, 1, 1, width - 2, height - 2,
+                Math.max(1, Math.min(width - 16, height - 16)), camera.yaw(yaw(), time), camera.pitch(time),
+                camera.panX(), camera.panY(), camera.zoom(), null);
     }
 
     /**
@@ -140,6 +156,7 @@ abstract class StructureViewport<T extends StructureViewport<T>> extends Widget<
                 ? Result.SUCCESS
                 : Result.IGNORE;
     }
+
     /**
      * Updates a camera drag using local widget coordinates.
      *
@@ -150,6 +167,7 @@ abstract class StructureViewport<T extends StructureViewport<T>> extends Widget<
     public void onMouseDrag(int button, long elapsed) {
         camera.drag(getContext().getMouseX(), getContext().getMouseY(), button);
     }
+
     /**
      * Ends a camera drag and resumes the configured automatic motion.
      *
@@ -160,6 +178,7 @@ abstract class StructureViewport<T extends StructureViewport<T>> extends Widget<
     public boolean onMouseRelease(int button) {
         return camera.release(button, yaw(), now());
     }
+
     /**
      * Zooms toward the cursor and refreshes the shared zoom feedback.
      *

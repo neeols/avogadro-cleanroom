@@ -37,7 +37,7 @@ final class MediaGraphicsLimits {
     /**
      * Checks whether asynchronous GPU readbacks are supported by the given context capabilities.
      *
-     * @param context the OpenGL capabilities instance
+     * @param context the OpenGL capabilities
      * @return {@code true} if asynchronous readbacks are supported, {@code false} otherwise
      */
     static boolean asynchronous(GLCapabilities context) {

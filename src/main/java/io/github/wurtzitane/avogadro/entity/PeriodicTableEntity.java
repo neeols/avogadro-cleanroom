@@ -30,7 +30,7 @@ public final class PeriodicTableEntity extends EntityHanging implements IEntityA
     /**
      * Creates a periodic table entity for client/server world instantiation.
      *
-     * @param world world instance
+     * @param world world
      */
     public PeriodicTableEntity(World world) {
         super(world);
@@ -39,7 +39,7 @@ public final class PeriodicTableEntity extends EntityHanging implements IEntityA
     /**
      * Creates a periodic table entity with specified anchor position, facing direction, and width.
      *
-     * @param world world instance
+     * @param world world
      * @param anchor block anchor position
      * @param facing horizontal facing direction
      * @param width poster width in blocks
@@ -52,6 +52,8 @@ public final class PeriodicTableEntity extends EntityHanging implements IEntityA
 
     /** Registers the periodic table entity with the Forge entity registry. */
     public static void registerEntity() {
+        if (!io.github.wurtzitane.avogadro.Config.AUTO_LOAD_ELEMENTS.get())
+            return;
         EntityRegistry.registerModEntity(Avogadro.rl("periodic_table"), PeriodicTableEntity.class, "periodic_table", 0,
                 Loader.instance().activeModContainer().getMod(), 160, Integer.MAX_VALUE, false);
     }
@@ -190,7 +192,7 @@ public final class PeriodicTableEntity extends EntityHanging implements IEntityA
      * Returns the picked item stack result for middle-click targeting.
      *
      * @param target ray trace result
-     * @return item stack instance
+     * @return item stack
      */
     @Override
     public ItemStack getPickedResult(RayTraceResult target) {

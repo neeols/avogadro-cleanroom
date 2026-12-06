@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 public final class SmilesGeometryCache {
     /** Semantic version revision string used to invalidate cache entries when parsing or element logic changes. */
     // Bump when parser interpretation, solver arithmetic, or AtomElement defaults change.
-    static final String SEMANTICS = "smiles-layout-1-stereo-ocl2026.10.3-centres1.5-annotations-1";
+    static final String SEMANTICS = "smiles-layout-1-stereo-ocl2026.10.3-centres1.5-annotations-2-isotopes-1";
 
     /** Volatile SMILES geometry engine instance managing memory and disk caching. */
     private static volatile Engine cache = new Engine(null, 32L << 20, 256L << 20, 4096);
@@ -37,7 +37,7 @@ public final class SmilesGeometryCache {
      *
      * @param id structure resource identifier string
      * @param smiles SMILES chemical structure string
-     * @param locale locale instance
+     * @param locale locale
      * @param computation supplier function to compute the structure if not cached
      * @return constructed {@link MoleculeStructure}
      */
@@ -58,7 +58,7 @@ public final class SmilesGeometryCache {
     /**
      * Cache value record holding a molecule structure and its calculated memory weight in bytes.
      *
-     * @param molecule molecule structure instance
+     * @param molecule atom positions, bonds and structure annotations
      * @param bytes memory consumption in bytes
      */
     private record Value(MoleculeStructure molecule, long bytes) {
@@ -71,7 +71,7 @@ public final class SmilesGeometryCache {
         private static final int MAGIC = 0x4156534D;
 
         /** File format version integer. */
-        private static final int FORMAT = 3;
+        private static final int FORMAT = 5;
 
         /** Header byte size for cache files. */
         private static final int HEADER = 48;
@@ -125,7 +125,7 @@ public final class SmilesGeometryCache {
         /**
          * Returns a cached structure or computes, caches, and persists it.
          *
-         * @param key cache key instance
+         * @param key cache key
          * @param computation computation supplier function
          * @return resolved {@link MoleculeStructure}
          */
@@ -192,7 +192,7 @@ public final class SmilesGeometryCache {
         /**
          * Propagates captured execution exceptions as runtime exceptions or errors.
          *
-         * @param failure failure throwable instance
+         * @param failure failure throwable
          * @return propagated runtime exception
          */
         private static RuntimeException propagate(Throwable failure) {
@@ -206,8 +206,8 @@ public final class SmilesGeometryCache {
         /**
          * Calculates the estimated memory weight in bytes for a cache entry.
          *
-         * @param key cache key instance
-         * @param molecule molecule structure instance
+         * @param key cache key
+         * @param molecule atom positions, bonds and structure annotations
          * @return calculated byte weight
          */
         static long weight(Key key, MoleculeStructure molecule) {
@@ -218,8 +218,8 @@ public final class SmilesGeometryCache {
         /**
          * Stores a molecule structure in the memory cache, evicting older entries if limits are exceeded.
          *
-         * @param key cache key instance
-         * @param molecule molecule structure instance
+         * @param key cache key
+         * @param molecule atom positions, bonds and structure annotations
          */
         synchronized void put(Key key, MoleculeStructure molecule) {
             long cost = weight(key, molecule);
@@ -240,7 +240,7 @@ public final class SmilesGeometryCache {
         /**
          * Reads and validates a cached molecule structure from disk storage.
          *
-         * @param key cache key instance
+         * @param key cache key
          * @return loaded {@link MoleculeStructure}, or {@code null} if cache miss or invalid
          */
         private MoleculeStructure read(Key key) {
@@ -299,16 +299,29 @@ public final class SmilesGeometryCache {
                             builder.bond(from, to, types[type]);
                         }
                         int centers = input.readInt();
-                        if (centers < 0 || centers > atoms) return null;
+                        if (centers < 0 || centers > atoms)
+                            return null;
                         var stereo = new java.util.HashMap<Integer, StereoConfiguration>();
                         for (int i = 0; i < centers; i++) {
                             int atom = input.readInt(), configuration = input.readInt();
                             if (atom < 0 || atom >= atoms || configuration < 0 || configuration > 1
-                                    || stereo.put(atom, StereoConfiguration.values()[configuration]) != null) return null;
+                                    || stereo.put(atom, StereoConfiguration.values()[configuration]) != null)
+                                return null;
+                        }
+                        int isotopeCount = input.readInt();
+                        if (isotopeCount < 0 || isotopeCount > atoms)
+                            return null;
+                        var isotopeMasses = new java.util.HashMap<Integer, Integer>();
+                        for (int i = 0; i < isotopeCount; i++) {
+                            int atom = input.readInt(), mass = input.readInt();
+                            if (atom < 0 || atom >= atoms || mass < 1 || mass > 10000
+                                    || isotopeMasses.put(atom, mass) != null)
+                                return null;
                         }
                         if (input.read() != -1 || !MessageDigest.isEqual(expected, digest.digest()))
                             return null;
-                        MoleculeStructure result = builder.build().withStereochemistry(stereo);
+                        MoleculeStructure result = builder.build().withIsotopeMasses(isotopeMasses)
+                                .withValidatedStereochemistry(stereo);
                         Files.setLastModifiedTime(file, FileTime.fromMillis(System.currentTimeMillis()));
                         return result;
                     }
@@ -326,8 +339,8 @@ public final class SmilesGeometryCache {
         /**
          * Queues asynchronous persistence of a molecule structure to disk.
          *
-         * @param key cache key instance
-         * @param molecule molecule structure instance
+         * @param key cache key
+         * @param molecule atom positions, bonds and structure annotations
          */
         private void persist(Key key, MoleculeStructure molecule) {
             if (directory == null || molecule.atoms().isEmpty())
@@ -358,8 +371,8 @@ public final class SmilesGeometryCache {
         /**
          * Serializes and writes a molecule structure to a temporary disk file, then atomically moves it into place.
          *
-         * @param key cache key instance
-         * @param molecule molecule structure instance
+         * @param key cache key
+         * @param molecule atom positions, bonds and structure annotations
          */
         private void write(Key key, MoleculeStructure molecule) {
             Path temporary = null;
@@ -403,6 +416,11 @@ public final class SmilesGeometryCache {
                         for (var entry : new java.util.TreeMap<>(molecule.stereochemistry()).entrySet()) {
                             output.writeInt(entry.getKey());
                             output.writeInt(entry.getValue().ordinal());
+                        }
+                        output.writeInt(molecule.isotopeMasses().size());
+                        for (var entry : new java.util.TreeMap<>(molecule.isotopeMasses()).entrySet()) {
+                            output.writeInt(entry.getKey());
+                            output.writeInt(entry.getValue());
                         }
                         output.flush();
                     }
@@ -469,12 +487,13 @@ public final class SmilesGeometryCache {
         /**
          * Computes the encoded byte size for a cache key and molecule structure.
          *
-         * @param key cache key instance
-         * @param molecule molecule structure instance
+         * @param key cache key
+         * @param molecule atom positions, bonds and structure annotations
          * @return estimated encoded size in bytes
          */
         private static long encodedSize(Key key, MoleculeStructure molecule) {
-            long result = 24L + 8L * molecule.stereochemistry().size() + 2L * (key.revision().length() + key.locale().length() + key.smiles().length())
+            long result = 28L + 8L * (molecule.stereochemistry().size() + molecule.isotopeMasses().size())
+                    + 2L * (key.revision().length() + key.locale().length() + key.smiles().length())
                     + 12L * molecule.bonds().size();
             for (var atom : molecule.atoms())
                 result += 24L + 2L * (atom.element().symbol().length() + atom.annotation().label().length());
@@ -497,7 +516,7 @@ public final class SmilesGeometryCache {
         /**
          * Generates a hexadecimal filename hash string for a cache key.
          *
-         * @param key cache key instance
+         * @param key cache key
          * @return hashed filename string with a {@code .bin} extension
          */
         private static String filename(Key key) {
@@ -564,7 +583,7 @@ public final class SmilesGeometryCache {
         /**
          * Rate-limits and logs caching warnings.
          *
-         * @param failure exception instance
+         * @param failure exception
          */
         private synchronized void warn(Exception failure) {
             long now = System.nanoTime();

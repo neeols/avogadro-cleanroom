@@ -21,9 +21,10 @@ import com.google.gson.JsonParser;
 /**
  * A UI theme shared by the Minecraft client and the standalone Theme Creator.
  *
- * <p>Colors are {@code #RRGGBB}, {@code #AARRGGBB}, or palette references such as {@code $primary}.
- * A theme inherits omitted colors and palette entries from {@code default_theme}. Rules can override a color
- * for a particular menu or control without copying the rest of the theme.
+ * <p>
+ * Colors are {@code #RRGGBB}, {@code #AARRGGBB}, or palette references such as {@code $primary}. A theme inherits
+ * omitted colors and palette entries from {@code default_theme}. Rules can override a color for a particular menu or
+ * control without copying the rest of the theme.
  *
  * @param name theme name shown in the selector
  * @param description optional author guidance
@@ -31,8 +32,8 @@ import com.google.gson.JsonParser;
  * @param colors semantic roles, such as {@code button.background}
  * @param rules menu and element overrides in declaration order
  */
-public record ThemeDefinition(String name, String description, Map<String, String> palette,
-        Map<String, String> colors, List<Rule> rules) {
+public record ThemeDefinition(String name, String description, Map<String, String> palette, Map<String, String> colors,
+        List<Rule> rules) {
 
     /**
      * One set of color overrides. An asterisk matches any part of a menu name or element path.
@@ -94,8 +95,8 @@ public record ThemeDefinition(String name, String description, Map<String, Strin
                 rules.add(new Rule(text(rule, "screen", "*"), elements, map(rule, "colors")));
             }
         }
-        return new ThemeDefinition(text(root, "name", ""), text(root, "description", ""),
-                map(root, "palette"), map(root, "colors"), rules);
+        return new ThemeDefinition(text(root, "name", ""), text(root, "description", ""), map(root, "palette"),
+                map(root, "colors"), rules);
     }
 
     /**
@@ -108,7 +109,8 @@ public record ThemeDefinition(String name, String description, Map<String, Strin
         JsonObject root = new JsonObject();
         root.addProperty("version", 1);
         root.addProperty("name", name);
-        if (!description.isEmpty()) root.addProperty("description", description);
+        if (!description.isEmpty())
+            root.addProperty("description", description);
         root.add("palette", json(palette));
         root.add("colors", json(colors));
         JsonArray entries = new JsonArray();
@@ -127,8 +129,8 @@ public record ThemeDefinition(String name, String description, Map<String, Strin
     }
 
     /**
-     * Resolves references once, ready for fast draws. Invalid themes fail before becoming active.
-     * More-specific menu/element selectors override broader rules; later rules win ties.
+     * Resolves references once, ready for fast draws. Invalid themes fail before becoming active. More-specific
+     * menu/element selectors override broader rules; later rules win ties.
      *
      * @param defaults complete default theme
      * @return immutable resolved colors
@@ -139,12 +141,14 @@ public record ThemeDefinition(String name, String description, Map<String, Strin
         Map<String, String> roles = new LinkedHashMap<>(defaults.colors());
         roles.putAll(colors);
         Map<String, Integer> resolvedPalette = new LinkedHashMap<>();
-        for (String token : tokens.keySet()) resolvedPalette.put(token, resolve("$" + token, tokens, new ArrayList<>()));
+        for (String token : tokens.keySet())
+            resolvedPalette.put(token, resolve("$" + token, tokens, new ArrayList<>()));
         Map<String, Integer> resolved = new LinkedHashMap<>();
         roles.forEach((role, value) -> resolved.put(role, resolve(value, tokens, new ArrayList<>())));
         List<CompiledRule> compiledRules = new ArrayList<>();
         List<Rule> allRules = new ArrayList<>(defaults.rules());
-        if (this != defaults) allRules.addAll(rules);
+        if (this != defaults)
+            allRules.addAll(rules);
         for (Rule rule : allRules) {
             Map<String, Integer> values = new LinkedHashMap<>();
             rule.colors().forEach((role, value) -> values.put(role, resolve(value, tokens, new ArrayList<>())));
@@ -169,7 +173,9 @@ public record ThemeDefinition(String name, String description, Map<String, Strin
         }
 
         /** Returns a resolved palette token, or null if that token is undeclared. */
-        public Integer paletteColor(String name) { return palette.get(name); }
+        public Integer paletteColor(String name) {
+            return palette.get(name);
+        }
 
         /**
          * Finds a role for one control. The caller can cache this result for a theme revision.
@@ -190,7 +196,8 @@ public record ThemeDefinition(String name, String description, Map<String, Strin
         }
     }
 
-    private record CompiledRule(Pattern screen, Pattern element, int specificity, Map<String, Integer> colors) {}
+    private record CompiledRule(Pattern screen, Pattern element, int specificity, Map<String, Integer> colors) {
+    }
 
     /**
      * Parses a color shown in the creator's hex field. Six digits imply an opaque color.
@@ -212,15 +219,21 @@ public record ThemeDefinition(String name, String description, Map<String, Strin
      * @return uppercase hex color
      */
     public static String hex(int argb) {
-        return argb >>> 24 == 255 ? String.format(java.util.Locale.ROOT, "#%06X", argb & 0xffffff)
+        return argb >>> 24 == 255
+                ? String.format(java.util.Locale.ROOT, "#%06X", argb & 0xffffff)
                 : String.format(java.util.Locale.ROOT, "#%08X", argb);
     }
 
     private static int resolve(String expression, Map<String, String> palette, List<String> path) {
-        if (!expression.startsWith("$")) return hex(expression);
+        if (!expression.startsWith("$"))
+            return hex(expression);
         String key = expression.substring(1);
-        if (!palette.containsKey(key)) throw new IllegalArgumentException("Unknown palette color: " + key);
-        if (path.contains(key)) throw new IllegalArgumentException("Palette reference cycle: " + path + " → " + key);
+        if (!palette.containsKey(key))
+            throw new IllegalArgumentException("Unknown palette color: " + key);
+        if (path.size() >= 128)
+            throw new IllegalArgumentException("Palette reference depth exceeds 128");
+        if (path.contains(key))
+            throw new IllegalArgumentException("Palette reference cycle: " + path + " → " + key);
         path.add(key);
         int result = resolve(palette.get(key), palette, path);
         path.removeLast();
@@ -232,7 +245,8 @@ public record ThemeDefinition(String name, String description, Map<String, Strin
         source.forEach((key, value) -> {
             if (key == null || !key.matches("[a-zA-Z][a-zA-Z0-9_.-]*"))
                 throw new IllegalArgumentException("Invalid color role or palette name: " + key);
-            if (value == null || !(value.matches("\\$[a-zA-Z][a-zA-Z0-9_.-]*"))) hex(value);
+            if (value == null || !(value.matches("\\$[a-zA-Z][a-zA-Z0-9_.-]*")))
+                hex(value);
             copy.put(key, value);
         });
         return Collections.unmodifiableMap(copy);
@@ -248,10 +262,13 @@ public record ThemeDefinition(String name, String description, Map<String, Strin
         return Pattern.compile("\\Q" + value.replace("*", "\\E.*\\Q") + "\\E(?:/.*)?");
     }
 
-    private static int specificity(String value) { return value.replace("*", "").length(); }
+    private static int specificity(String value) {
+        return value.replace("*", "").length();
+    }
 
     private static JsonObject object(JsonElement value, String where) {
-        if (value == null || !value.isJsonObject()) throw new IllegalArgumentException(where + " must be an object");
+        if (value == null || !value.isJsonObject())
+            throw new IllegalArgumentException(where + " must be an object");
         return value.getAsJsonObject();
     }
 
@@ -267,8 +284,9 @@ public record ThemeDefinition(String name, String description, Map<String, Strin
 
     private static Map<String, String> map(JsonObject root, String key) {
         Map<String, String> values = new LinkedHashMap<>();
-        if (root.has(key)) object(root.get(key), key).entrySet()
-                .forEach(entry -> values.put(entry.getKey(), string(entry.getValue(), key + "." + entry.getKey())));
+        if (root.has(key))
+            object(root.get(key), key).entrySet()
+                    .forEach(entry -> values.put(entry.getKey(), string(entry.getValue(), key + "." + entry.getKey())));
         return values;
     }
 
@@ -280,6 +298,7 @@ public record ThemeDefinition(String name, String description, Map<String, Strin
 
     private static void fields(JsonObject object, String... allowed) {
         for (String key : object.keySet())
-            if (!List.of(allowed).contains(key)) throw new IllegalArgumentException("Unknown theme field: " + key);
+            if (!List.of(allowed).contains(key))
+                throw new IllegalArgumentException("Unknown theme field: " + key);
     }
 }

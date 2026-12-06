@@ -38,7 +38,7 @@ public final class WailaCompat implements IWailaDataProvider, IWailaTooltipRende
     /**
      * Registers WAILA data providers, tail providers, and tooltip renderers.
      *
-     * @param registrar WAILA registrar instance
+     * @param registrar WAILA registrar
      */
     public static void register(IWailaRegistrar registrar) {
         if (registered)
@@ -52,7 +52,7 @@ public final class WailaCompat implements IWailaDataProvider, IWailaTooltipRende
             @Override
             public List<String> getWailaBody(net.minecraft.entity.Entity entity, List<String> tooltip,
                     mcp.mobius.waila.api.IWailaEntityAccessor accessor, IWailaConfigHandler config) {
-                if (accessor.getWorld().isRemote && WorldHudController.active(Config.HudProvider.WAILA)
+                if (accessor.getWorld().isRemote
                         && entity instanceof io.github.wurtzitane.avogadro.entity.PeriodicTableEntity table) {
                     String label = io.github.wurtzitane.avogadro.client.PeriodicTableTarget.label(table);
                     if (label != null)
@@ -66,7 +66,7 @@ public final class WailaCompat implements IWailaDataProvider, IWailaTooltipRende
     /**
      * Appends custom molecule render strings to the WAILA tail tooltip.
      *
-     * @param stack item stack instance
+     * @param stack item stack
      * @param tooltip tooltip string list
      * @param accessor WAILA data accessor
      * @param config WAILA config handler
@@ -81,7 +81,7 @@ public final class WailaCompat implements IWailaDataProvider, IWailaTooltipRende
             return tooltip;
         MoleculeDef definition = WorldHudController.match(accessor.getWorld(), accessor.getPosition(),
                 accessor.getMOP(), stack);
-        if (definition != null)
+        if (definition != null && definition.presentation().worldHud())
             tooltip.add(SpecialChars.getRenderString(RENDERER, definition.id().toString()));
         return tooltip;
     }
@@ -90,7 +90,7 @@ public final class WailaCompat implements IWailaDataProvider, IWailaTooltipRende
      * Returns the dimension requirements for custom tooltip rendering.
      *
      * @param parameters renderer parameter strings
-     * @param accessor common accessor instance
+     * @param accessor common accessor
      * @return dimension size bounds
      */
     @Override
@@ -104,7 +104,7 @@ public final class WailaCompat implements IWailaDataProvider, IWailaTooltipRende
      * Renders the custom molecule tooltip element inside WAILA.
      *
      * @param parameters renderer parameter strings
-     * @param accessor common accessor instance
+     * @param accessor common accessor
      */
     @Override
     public void draw(String[] parameters, IWailaCommonAccessor accessor) {
@@ -117,7 +117,7 @@ public final class WailaCompat implements IWailaDataProvider, IWailaTooltipRende
      * Resolves a molecule definition from WAILA parameters and client context.
      *
      * @param parameters renderer parameter strings
-     * @param accessor common accessor instance
+     * @param accessor common accessor
      * @return resolved {@link MoleculeDef}, or {@code null}
      */
     private static MoleculeDef definition(String[] parameters, IWailaCommonAccessor accessor) {

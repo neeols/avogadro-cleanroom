@@ -117,14 +117,17 @@ public final class PeriodicTableScreen {
      * @param session table session state
      */
     public static void open(Session session) {
+        if (!io.github.wurtzitane.avogadro.Config.AUTO_LOAD_ELEMENTS.get())
+            return;
         Minecraft client = Minecraft.getMinecraft();
         ViewerWindows.schedule(() -> {
             if (client.player == null)
                 return;
             ViewerWindows.prepareOpen();
             ScaledResolution resolution = ViewerWindows.resolution();
-            ViewerWindows.open(createScreen(session, Math.max(1, resolution.getScaledWidth() - 12),
-                    Math.max(1, resolution.getScaledHeight() - 12)));
+            int width = Math.max(1, resolution.getScaledWidth() - 12);
+            int height = Math.max(1, resolution.getScaledHeight() - 12);
+            ViewerWindows.open(createScreen(session, width, height), width, height, true);
         });
     }
 
@@ -139,8 +142,8 @@ public final class PeriodicTableScreen {
     public static ModularScreen createScreen(Session session, int width, int height) {
         if (session == null)
             throw new IllegalArgumentException("Table session is required");
-        ModularPanel panel = ModularPanel.defaultPanel("periodic_table", width, height)
-                .background(StructureStyle.surface(StructureStyle::PANEL, StructureStyle::BORDER));
+        ModularPanel panel = ModularPanel.defaultPanel("periodic_table", width, height).disableHoverBackground()
+                .background((context, x, y, w, h, theme) -> {});
         panel.child(new TableWidget(session, width, height).size(width, height));
         ModularScreen screen = new ModularScreen("avogadro", panel) {
             @Override
@@ -152,8 +155,11 @@ public final class PeriodicTableScreen {
                 return super.onKeyPressed(character, key);
             }
         }.openParentOnClose(false).pausesGame(false);
-        panel.child(StructureStyle.closeButton(() -> ViewerWindows.close(screen)).pos(width - 21, 3));
-        ViewerWindows.addButton(panel, () -> open(session.copy()), width - 43, 3);
+        ViewerLayout grid = ViewerLayout.forViewer(width, height);
+        if (grid.closeButton())
+            panel.child(StructureStyle.closeButton(() -> ViewerWindows.close(screen)).pos(grid.closeX(),
+                    ViewerLayout.MARGIN));
+        ViewerWindows.addButton(panel, () -> open(session.copy()), grid.windowX(), ViewerLayout.MARGIN);
         return screen;
     }
 
@@ -163,6 +169,8 @@ public final class PeriodicTableScreen {
     public static final class TableWidget extends Widget<TableWidget> implements Interactable {
         private final Session session;
         private final PeriodicTableLayout.Layout layout;
+        /** Click animation belongs to this widget, including in detached windows. */
+        private final CategoryFlash categoryFlash = new CategoryFlash();
 
         /**
          * Creates a table widget.
@@ -179,7 +187,7 @@ public final class PeriodicTableScreen {
         /**
          * Returns the session associated with this widget.
          *
-         * @return session instance
+         * @return session
          */
         public Session session() {
             return session;
@@ -215,7 +223,7 @@ public final class PeriodicTableScreen {
         @Override
         public void draw(ModularGuiContext context, WidgetThemeEntry<?> theme) {
             int hovered = context.isHovered(this) ? layout.hit(context.getMouseX(), context.getMouseY()) : -1;
-            PeriodicTableRenderer.draw(layout, hovered, session.selectedAtomicNumber);
+            PeriodicTableRenderer.draw(layout, hovered, session.selectedAtomicNumber, categoryFlash);
         }
 
         /**
@@ -240,8 +248,14 @@ public final class PeriodicTableScreen {
          */
         @Override
         public Result onMousePressed(int button) {
-            if (button != 0)
+            if (button != 0 && button != 1)
                 return Result.IGNORE;
+            String category = layout.categoryAt(getContext().getMouseX(), getContext().getMouseY());
+            if (category != null) {
+                categoryFlash.start(category, System.nanoTime());
+                Interactable.playButtonClickSound();
+                return Result.SUCCESS;
+            }
             int element = selectionAt(button, getContext().getMouseX(), getContext().getMouseY());
             if (element < 0)
                 return Result.IGNORE;

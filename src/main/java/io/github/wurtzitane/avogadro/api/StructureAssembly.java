@@ -128,6 +128,7 @@ public final class StructureAssembly {
         context.validatePaths();
         context.group(recipe, "", IDENTITY, 0);
         context.connect();
+        context.stats.put("selector_comparisons", context.selectorComparisons);
         return new Expansion(new StructureFragment(context.atoms, context.bonds, null, List.of(), context.attachments,
                 context.configurations, context.capacities), Map.copyOf(context.stats));
     }
@@ -708,6 +709,9 @@ public final class StructureAssembly {
         /** Counter tracking candidate random links. */
         int candidateCount;
 
+        /** Counted wildcard comparisons bound CPU work independently of realized atom counts. */
+        int selectorComparisons;
+
         /**
          * Creates a expansion context for the specified preview request, initializing all diagnostic statistics
          * counters to zero.
@@ -725,7 +729,7 @@ public final class StructureAssembly {
         /**
          * Increments a specific diagnostic statistic counter by one.
          *
-         * 5 * @param key the statistics key string
+         * @param key the statistics key string
          */
         void add(String key) {
             stats.merge(key, 1, Integer::sum);
@@ -1015,6 +1019,8 @@ public final class StructureAssembly {
          * @throws IllegalArgumentException if no attachment paths match the expression
          */
         List<String> select(String expression) {
+            if (declaredAttachments.contains(expression))
+                return List.of(expression);
             List<String> result = declaredAttachments.stream().filter(path -> matches(expression, path))
                     .sorted(StructureAssembly::comparePaths).toList();
             if (result.isEmpty()) {
@@ -1031,6 +1037,8 @@ public final class StructureAssembly {
          * @return {@code true} if matching, {@code false} otherwise
          */
         boolean matches(String expression, String path) {
+            if (++selectorComparisons > 2_000_000)
+                throw bad("Attachment selector work exceeds two million comparisons");
             String[] pieces = expression.split("/", -1), actual = path.split("/", -1);
             if (pieces.length != actual.length) {
                 return false;

@@ -78,7 +78,9 @@ public final class AtomicInspectionRenderer implements AutoCloseable {
 
     /** Pre-calculated particle and envelope meshes. */
     private static final float[] PARTICLE_MESH = particleMesh();
-    private static final float[] ENVELOPE_MESH = MoleculeRenderer.atomMesh(false);
+    private float[] envelopeMesh = MoleculeRenderer.atomMesh(false);
+    /** Quality used by both particle and envelope GPU primitives. */
+    private int meshDetail = 14;
 
     /** Bond structure representation. */
     private final MoleculeStructure bonds;
@@ -96,7 +98,7 @@ public final class AtomicInspectionRenderer implements AutoCloseable {
     private long paletteRevision = Long.MIN_VALUE;
     private int[] colors;
     private final float[] depth;
-    private final float[] mesh = PARTICLE_MESH;
+    private float[] mesh = PARTICLE_MESH;
     private final ArrayList<Integer> order = new ArrayList<>();
     private final Vector3f projected = new Vector3f();
     private int focused = -1;
@@ -121,17 +123,27 @@ public final class AtomicInspectionRenderer implements AutoCloseable {
         return t * t * (3 - 2 * t);
     }
 
+    /**
+     * Scales zoom above the fitted overview by projected model complexity. The 60-atom calibration stays unchanged;
+     * smaller structures reach the same reveal sooner. A bounded factor keeps tiny molecules easy to control.
+     */
+    static float revealZoom(float zoom, int atomCount) {
+        return 1 + (zoom - 1) * (float) Math.sqrt(60.0 / Math.clamp(atomCount, 4, 60));
+    }
+
     /** Updates the reveal transition state. */
     private boolean updateReveal(long now) {
         float step = revealTime == 0 ? 0 : Math.min(1, Math.max(0, (now - revealTime) / 180_000_000f));
         revealTime = now;
         boolean any = false;
+        float threshold = Config.ATOM_REVEAL_ZOOM.get().floatValue();
+        boolean solid = moleculeReveal && (Config.SOLID_ATOMS_ON_ZOOM.get() || revealZoom <= threshold);
+        float target = moleculeReveal ? revealTarget(revealZoom, threshold) : 1;
         for (int i = 0; i < reveal.length; i++) {
-            float target = moleculeReveal ? revealTarget(revealZoom, Config.ATOM_REVEAL_ZOOM.get().floatValue()) : 1;
             float next = reveal[i] + Math.clamp(target - reveal[i], -step, step);
             if (!moleculeReveal) {
                 next = 1;
-            } else if (revealZoom <= Config.ATOM_REVEAL_ZOOM.get()) {
+            } else if (solid) {
                 next = 0;
             }
             if (next != reveal[i]) {
@@ -219,7 +231,7 @@ public final class AtomicInspectionRenderer implements AutoCloseable {
                 .rotateX((float) Math.toRadians(pitch)).rotateY((float) Math.toRadians(yaw))
                 .translate(-centerX, -centerY, -centerZ);
         moleculeReveal = focused < 0 && structure.atoms().size() > 1;
-        revealZoom = camera.zoom();
+        revealZoom = revealZoom(camera.zoom(), structure.atoms().size());
         renderPrepared(0, 0, width, height, animationNanos, yaw, pitch);
     }
 
@@ -260,8 +272,9 @@ public final class AtomicInspectionRenderer implements AutoCloseable {
 
     /** Shared draw pass for the full examiner and compact previews. */
     private void renderPrepared(int left, int top, int right, int bottom, long animationNanos, float yaw, float pitch) {
+        MoleculeRenderer.checkCaches();
         var structure = definition.structure();
-        boolean showParts = updateReveal(System.nanoTime());
+        boolean showParts = Config.AUTO_LOAD_ELEMENTS.get() && updateReveal(System.nanoTime());
         overview = moleculeReveal && !showParts;
         var palette = fixedPalette == null ? ElementPalette.snapshot() : fixedPalette;
         if (colors == null || paletteRevision != palette.revision()) {
@@ -273,7 +286,7 @@ public final class AtomicInspectionRenderer implements AutoCloseable {
             Arrays.fill(detail, (byte) -2);
             envelopesDirty = true;
         }
-        try (var scope = DemonicaRenderScope.open()) {
+        try (var scope = DemonicaRenderScope.open(); var clip = GuiClip.save()) {
             GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
             int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
             int previousBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
@@ -281,10 +294,12 @@ public final class AtomicInspectionRenderer implements AutoCloseable {
             int previousMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPushMatrix();
+            MultisampleTarget.Scope antialias = null;
             try {
                 if (!GuiClip.intersect(left, top, right, bottom)) {
                     return;
                 }
+                antialias = MultisampleTarget.openClip();
                 GL11.glDisable(GL11.GL_TEXTURE_2D);
                 GL11.glDisable(GL11.GL_LIGHTING);
                 GL11.glDisable(GL11.GL_CULL_FACE);
@@ -297,7 +312,7 @@ public final class AtomicInspectionRenderer implements AutoCloseable {
                 GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
                 GL11.glClearDepth(1);
                 GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
-                if (moleculeReveal && !showParts) {
+                if (!Config.AUTO_LOAD_ELEMENTS.get() || (moleculeReveal && !showParts)) {
                     MoleculeRenderer.drawTransformed(structure, transform, Config.CUBIC_ATOMS.get());
                     // Clear previously prepared atomic detail when returning to the overview.
                     updateDetail();
@@ -418,6 +433,8 @@ public final class AtomicInspectionRenderer implements AutoCloseable {
                 GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
                 rendered = true;
             } finally {
+                if (antialias != null)
+                    antialias.close();
                 GL11.glPopMatrix();
                 GL11.glMatrixMode(previousMode);
                 if (GL.getCapabilities().OpenGL30) {
@@ -626,7 +643,7 @@ public final class AtomicInspectionRenderer implements AutoCloseable {
                 return false;
             }
             long started = System.nanoTime();
-            try (var scope = DemonicaRenderScope.open()) {
+            try (var scope = DemonicaRenderScope.open(); var clip = GuiClip.save()) {
                 GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
                 int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
                 int previousBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
@@ -719,7 +736,7 @@ public final class AtomicInspectionRenderer implements AutoCloseable {
             if (first >= total) {
                 return true;
             }
-            int vertices = (envelope ? ENVELOPE_MESH : mesh).length / 6;
+            int vertices = (envelope ? envelopeMesh : mesh).length / 6;
             int count = Math.min(total - first, Math.min(256, Math.max(1, 65535 / vertices)));
             FloatBuffer range = data.duplicate();
             range.position(data.position() + first * STRIDE).limit(data.position() + (first + count) * STRIDE);
@@ -836,6 +853,18 @@ public final class AtomicInspectionRenderer implements AutoCloseable {
 
     /** Ensures GPU shader programs and buffers are allocated and initialized. */
     private void ensureGpu() {
+        int desired = MeshQuality.maximum();
+        if (meshDetail != desired) {
+            meshDetail = desired;
+            envelopeMesh = MoleculeRenderer.atomMesh(false, desired);
+            mesh = envelopeMesh;
+            if (attempted && program != 0) {
+                GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, shape);
+                GL15.glBufferData(GL15.GL_ARRAY_BUFFER, mesh, GL15.GL_STATIC_DRAW);
+                GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, envelopeShape);
+                GL15.glBufferData(GL15.GL_ARRAY_BUFFER, envelopeMesh, GL15.GL_STATIC_DRAW);
+            }
+        }
         if (attempted) {
             return;
         }
@@ -872,8 +901,8 @@ public final class AtomicInspectionRenderer implements AutoCloseable {
             envelopeShape = GL15.glGenBuffers();
             orbitVao = GL30.glGenVertexArrays();
             envelopeInstances = GL15.glGenBuffers();
-            FloatBuffer envelopes = BufferUtils.createFloatBuffer(ENVELOPE_MESH.length);
-            envelopes.put(ENVELOPE_MESH).flip();
+            FloatBuffer envelopes = BufferUtils.createFloatBuffer(envelopeMesh.length);
+            envelopes.put(envelopeMesh).flip();
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, envelopeShape);
             GL15.glBufferData(GL15.GL_ARRAY_BUFFER, envelopes, GL15.GL_STATIC_DRAW);
             detailDirty = true;
@@ -917,7 +946,7 @@ public final class AtomicInspectionRenderer implements AutoCloseable {
         if (count == 0) {
             return;
         }
-        float[] selectedMesh = envelope ? ENVELOPE_MESH : mesh;
+        float[] selectedMesh = envelope ? envelopeMesh : mesh;
         if (program != 0) {
             // Private reusable VAO keeps caller vertex attributes/divisors untouched.
             GL30.glBindVertexArray(vao);
@@ -1014,18 +1043,29 @@ public final class AtomicInspectionRenderer implements AutoCloseable {
         for (int i = 0; i < detail.length; i++) {
             GeometryPreparation.checkCancelled();
             float pixels = atoms.get(i).element().radius() * drawScale;
-            byte next = (byte) (focused >= 0 && focused != i
-                    ? -1
-                    : focused == i || pixels >= 32 ? 2 : pixels >= 12 ? 1 : 0);
+            byte nextDetail;
             if (moleculeReveal) {
-                next = (byte) (reveal[i] > 0 ? 2 : -1);
+                nextDetail = (byte) (reveal[i] > 0 ? 2 : -1);
+            } else if (focused >= 0 && focused != i) {
+                nextDetail = -1;
+            } else if (focused == i || pixels >= 32) {
+                nextDetail = 2;
+            } else if (pixels >= 12) {
+                nextDetail = 1;
+            } else {
+                nextDetail = 0;
             }
-            changed |= detail[i] != next;
-            detail[i] = next;
+            changed |= detail[i] != nextDetail;
+            detail[i] = nextDetail;
         }
-        if (!changed) {
+        long records = 0;
+        for (int i = 0; i < detail.length; i++) {
+            var configuration = model.configuration(i);
+            records += AtomicDetailBudget.records(detail[i], configuration);
+        }
+        AtomicDetailBudget.require(records);
+        if (!changed)
             return;
-        }
         FloatBuffer electrons = particles;
         particles = nucleusParticles;
         particles.clear();

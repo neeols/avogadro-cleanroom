@@ -567,8 +567,13 @@ public final class StructureEdits {
         if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
             throw invalid("An edit index must be an integer.");
         }
-        double n = value.getAsDouble();
-        if (!Double.isFinite(n) || n != Math.rint(n) || n < 0 || n > max) {
+        int n;
+        try {
+            n = value.getAsBigDecimal().intValueExact();
+        } catch (ArithmeticException invalid) {
+            throw invalid("An edit index must be an exact integer.");
+        }
+        if (n < 0 || n > max) {
             throw invalid("An edit index is outside its allowed range.");
         }
         return (int) n;

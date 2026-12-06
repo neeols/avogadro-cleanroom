@@ -20,7 +20,7 @@ public class CommonProxy {
     /**
      * Returns the fallback item name string for a given molecule definition.
      *
-     * @param definition molecule definition instance
+     * @param definition molecule definition
      * @return fallback item name string
      */
     public String moleculeItemName(io.github.wurtzitane.avogadro.molecule.MoleculeDef definition) {
@@ -39,18 +39,29 @@ public class CommonProxy {
     /**
      * Handles player interactions with a periodic table entity.
      *
-     * @param entity periodic table entity instance
+     * @param entity periodic table entity
      * @param player player interacting with the entity
      */
     public void interactPeriodicTable(io.github.wurtzitane.avogadro.entity.PeriodicTableEntity entity,
             net.minecraft.entity.player.EntityPlayer player) {}
 
+    /** Receives a transient painting event; client implementations schedule rendering on their main thread. */
+    public void flashPeriodicTable(int dimension, int entityId, java.util.UUID uuid, String category) {}
+
     /**
      * Applies server-side resource data updates.
      *
-     * @param data molecule resource data instance
+     * @param data molecule resource data
      */
     public void applyServerData(MoleculeResources.Data data) {}
+
+    /**
+     * Applies a snapshot only while its originating connection token remains current.
+     *
+     * @param data complete decoded snapshot
+     * @param generation connection lifecycle token
+     */
+    public void applyServerData(MoleculeResources.Data data, long generation) {}
 
     /** Handles proxy disconnection events. */
     public void disconnect() {}

@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Commands and imports</title>
+  </head>
+  <body>
+    <div class="av-guide">
+      <nav class="av-breadcrumb" aria-label="Guide navigation">
+        <a href="../../../../../../index.html">Avogadro API</a>
+        <a href="examples.html">All examples</a><a href="packs.html">Server molecule packs</a>
+      </nav>
+      <h1>Commands and imports</h1>
+      <p class="av-lead">
+        Reload molecule packs, inspect settings, export media, and import CAS substances. Server
+        commands require permission level 2; export and CAS commands run locally on your client. The
+        standalone console supports CAS commands only.
+      </p>
+      <h2 id="commands-server">Server commands</h2>
+      <table>
+        <caption>
+          Manage the server's molecules
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Command</th>
+            <th scope="col">Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>/avogadro reload</code></td>
+            <td>
+              Load current definitions and settings, then synchronize players. A failed reload keeps
+              the previous snapshot.
+            </td>
+          </tr>
+          <tr>
+            <td><code>/avogadro check</code></td>
+            <td>
+              Validate the combined collection and report counts and synchronization sizes without
+              installing or sending it.
+            </td>
+          </tr>
+          <tr>
+            <td><code>/avogadro explain &lt;molecule-id&gt;</code></td>
+            <td>
+              Show an installed molecule's effective settings and their sources; unreloaded edits
+              are not included.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        See <a href="packs.html">server molecule packs</a> for directories, precedence, and size
+        limits.
+      </p>
+      <h2 id="commands-export">Export commands</h2>
+      <table>
+        <caption>
+          Save media from loaded molecules and items
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Command</th>
+            <th scope="col">Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>/avogadro export &lt;molecule-id&gt; [options]</code></td>
+            <td>Export a rotating molecule as GIF or MP4.</td>
+          </tr>
+          <tr>
+            <td><code>/avogadro export all [options]</code></td>
+            <td>Export one animated gallery; use <code>--columns</code> to set its layout.</td>
+          </tr>
+          <tr>
+            <td><code>/avogadro export item [held|namespace:item] [options]</code></td>
+            <td>
+              Export an item card. Held items retain metadata and custom names; registry IDs accept
+              <code>--meta</code>.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <code>/avogadro export 3d &lt;molecule-id&gt; --atom &lt;number&gt; [options]</code>
+            </td>
+            <td>
+              Export an atom; numbering starts at 1. Use <code>--details true|false</code> for its
+              information panel.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Common options: <code>--format gif|mp4</code>, <code>--width</code>, <code>--height</code>,
+        <code>--fps</code>, <code>--speed</code> (seconds per turn), <code>--output</code>, and
+        <code>--background "#RRGGBB"|none</code>. Flags override saved preferences. MP4 requires
+        FFmpeg and a solid background; existing files are never overwritten.
+      </p>
+      <p>
+        Use <code>/avogadro export help</code> for every option and limit, or
+        <code>/avogadro export status</code> / <code>/avogadro export cancel</code> for the current
+        job. See <a href="exports.html">media exports</a> for preferences and API examples.
+      </p>
+      <h2 id="cas-setup">Set up CAS lookup</h2>
+      <p>
+        In Minecraft, run <code>/avogadro cas configure</code> to enter your key in a masked prompt,
+        then run <code>/avogadro cas help</code>.
+      </p>
+      <p>
+        For the standalone console, download the source distribution and launch
+        <code>avogadro-cas.cmd</code> on Windows or <code>sh avogadro-cas</code> on Linux/macOS.
+        Type <code>help</code> after it opens. The launcher prepares the Java authoring classpath
+        using Gradle and Java 25 on first use. Internet access is required for that setup. It does
+        not start Minecraft or include Minecraft binaries.
+      </p>
+      <p>
+        Run the launcher from the game directory to use that installation's configuration and cache.
+        Use <code>--directory</code> to choose another definition output folder; it does not move
+        the key or cache.
+      </p>
+      <h2 id="cas-key">Set your API key</h2>
+      <p>
+        <code>configure</code> asks for your key without displaying it. Alternatively, set
+        <code>CAS_API_KEY</code> before starting the game or tool, or put only the key in
+        <code>config/avogadro/cas-api-key</code>. The environment variable takes precedence. Never
+        paste a key into chat or a command argument. Tokens are personal; renew yours through CAS
+        when it expires.
+      </p>
+      <p>
+        Commands execute locally. Your key is sent to CAS for API requests, never to a Minecraft
+        server. Local imports do not override a remote server's synchronized definitions.
+      </p>
+      <h2 id="cas-game">In-game commands</h2>
+      <pre><code class="language-command">/avogadro cas help
+/avogadro cas configure
+/avogadro cas search &lt;query&gt; [--page &lt;number&gt;]
+/avogadro cas names &lt;CAS RN&gt;
+/avogadro cas preview &lt;CAS RN&gt;
+/avogadro cas import &lt;CAS RN&gt; [options]
+/avogadro cas import-list &lt;file | JSON array&gt; [options]
+/avogadro cas status
+/avogadro cas cancel
+/avogadro cas cache open
+/avogadro cas cache clear --yes</code></pre>
+      <p>
+        Help is split into short pages: <code>/avogadro cas help</code>,
+        <code>/avogadro cas help options</code>, <code>/avogadro cas help files</code>,
+        <code>/avogadro cas help items</code>, <code>/avogadro cas help presentation</code>, and
+        <code>/avogadro cas help tools</code>.
+        Click the links below in-game help to switch pages, or click a command to prepare it
+        in chat without running it. Tab completion suggests only options for the current operation;
+        setup and completed commands do not suggest import flags. Help remains available while an import runs.
+      </p>
+      <h2 id="cas-console">Console commands</h2>
+      <p>
+        Type these commands inside the interactive console. The <code>cas</code> prefix is optional
+        for each command. Use <code>exit</code> to close the console.
+      </p>
+      <pre><code class="language-command">help
+configure
+search &lt;query&gt; [--page &lt;number&gt;]
+names &lt;CAS RN&gt;
+preview &lt;CAS RN&gt;
+import &lt;CAS RN&gt; [options]
+import-list &lt;file | JSON array&gt; [options]
+status
+cancel
+cache open
+cache clear --yes
+exit</code></pre>
+      <p>
+        <code>preview</code> prints the validated molecule definition in the console. In Minecraft,
+        it opens the molecule viewer.
+      </p>
+      <h2 id="cas-options">Import options</h2>
+      <table>
+        <caption>
+          Choose the output and name for an import
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Option</th>
+            <th scope="col">Effect</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>--directory &lt;path&gt;</code></td>
+            <td>Choose the definition output folder.</td>
+          </tr>
+          <tr>
+            <td><code>--name &lt;display name&gt;</code></td>
+            <td>Supply a custom display name.</td>
+          </tr>
+          <tr>
+            <td><code>--synonym &lt;index&gt;</code></td>
+            <td>Select a numbered name from <code>names</code>.</td>
+          </tr>
+          <tr>
+            <td><code>--filename &lt;filename&gt;</code></td>
+            <td>Choose the output filename.</td>
+          </tr>
+          <tr>
+            <td><code>--namespace &lt;namespace&gt;</code></td>
+            <td>Choose the molecule namespace.</td>
+          </tr>
+          <tr>
+            <td><code>--id &lt;resource identifier&gt;</code></td>
+            <td>Set the full identifier, such as <code>mypack:aspirin</code>.</td>
+          </tr>
+          <tr>
+            <td><code>--offline &lt;saved CAS JSON&gt;</code></td>
+            <td>Read a saved detail response without a network request.</td>
+          </tr>
+          <tr>
+            <td><code>--dry-run</code></td>
+            <td>Validate without saving a definition. Downloaded responses may still be cached.</td>
+          </tr>
+          <tr>
+            <td><code>--overwrite</code></td>
+            <td>Allow replacing an existing definition file.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Existing files are preserved unless you supply <code>--overwrite</code>. Add
+        <code>--generate-item</code> to put a sample in Avogadro’s creative tab after reload.
+        Use <code>--no-generate-item</code> to turn sample generation off.
+      </p>
+      <h2 id="cas-names">Choose a name</h2>
+      <p>
+        <code>names</code> prints numbered choices. <code>--synonym 0</code> selects the primary
+        name; <code>--synonym 1</code> selects the next listed name. Use the exact printed index, or
+        supply your own name with <code>--name</code>.
+      </p>
+      <pre><code class="language-command">names 50-78-2
+import 50-78-2 --name Aspirin --dry-run
+import 50-78-2 --name Aspirin</code></pre>
+      <p>
+        A CAS record needs a supported structure before it can be imported. The viewer uses
+        Avogadro’s neutral reference atoms for nuclear and electron-shell details, with explicit
+        isotope labels from the structure where available.
+      </p>
+      <h2 id="cas-batches">Import a list</h2>
+      <p>
+        <code>import-list</code> accepts a text file, a JSON array file, or an array typed directly
+        into the command. Batches support up to 1,000 entries. Identical entries are removed while
+        preserving order, and every CAS number is checked before requests begin. Each returned
+        structure is validated before its definition is saved.
+      </p>
+      <p>
+        Add <code>--generate-item</code> after the list to generate samples for the batch. For
+        individual settings, mix CAS number strings with objects containing
+        <code>rn</code> and <code>options</code>. Entry options override batch defaults.
+      </p>
+      <pre><code class="language-json">[
+  {"rn": "50-78-2", "options": ["--name", "Aspirin", "--no-generate-item"]},
+  {"rn": "64-17-5", "options": ["--fluid", "ethanol"]},
+  "71-43-2"
+]</code></pre>
+      <p>
+        Repeat <code>--item</code>, <code>--fluid</code>, <code>--item-tag</code>,
+        <code>--fluid-tag</code>, or <code>--material</code> to add bindings to a single import or
+        batch entry. Use <code>--hei-item-slot true|false</code> to set the HEI card’s item slot
+        and <code>--match-containers true|false</code> to set whether filled containers match.
+        Use <code>--offline</code> with a single import.
+      </p>
+      <p>
+        Text files contain one CAS number per line and allow comments starting with <code>#</code>:
+      </p>
+      <pre><code class="language-text"># Substances to import
+50-78-2
+71-43-2
+64-17-5</code></pre>
+      <p>A JSON file contains an array of strings:</p>
+      <pre><code class="language-json">["50-78-2", "71-43-2", "64-17-5"]</code></pre>
+      <p>In Minecraft:</p>
+      <pre><code class="language-command">/avogadro cas import-list chemicals.txt
+/avogadro cas import-list chemicals.json
+/avogadro cas import-list ["50-78-2","71-43-2","64-17-5"]</code></pre>
+      <p>In the console, quote the array to keep it together:</p>
+      <pre><code class="language-command">import-list '["50-78-2","71-43-2","64-17-5"]'</code></pre>
+      <h2 id="cas-files">Find saved files</h2>
+      <p>By default, definitions are saved using the selected substance name:</p>
+      <pre><code class="language-text">config/avogadro/server/data/imported/molecules/&lt;name&gt;.json</code></pre>
+      <p>Original CAS detail responses are kept separately, with provenance metadata:</p>
+      <pre><code class="language-text">data/avogadro/cas/&lt;CAS RN&gt;.json</code></pre>
+      <p>
+        In Minecraft, click a folder link in the import output or after <code>cache open</code> to
+        open it in your file explorer. The console prints the path. <code>cache clear --yes</code> removes
+        cached responses and their metadata while keeping imported molecule definitions. Run
+        <code>/avogadro reload</code> or reopen your local world to register imports. If you used a
+        custom output folder, put the definition in a <a href="packs.html">loaded molecule pack</a>
+        first.
+      </p>
+      <h2 id="cas-jobs">Check or cancel an operation</h2>
+      <p>
+        In Minecraft and the interactive console, <code>status</code> shows whether an operation is
+        running, and <code>cancel</code> requests cancellation. Closing the console cancels its
+        current operation. Completed definition files are kept. When passing a command directly to
+        the launcher instead of opening its console, it runs in the foreground; use Ctrl+C to stop
+        the process.
+      </p>
+      <h2 id="cas-terms">CAS data and access</h2>
+      <p>
+        Check the applicable CAS terms before redistributing imported data. Preserve its attribution
+        and license information. See
+        <a href="https://commonchemistry.cas.org/">CAS Common Chemistry</a>,
+        <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>, and the
+        <a href="https://www.cas.org/services/commonchemistry-api">API access and renewal form</a>.
+      </p>
+      <nav class="av-pager" aria-label="Guide navigation">
+        <a href="packs.html">Server molecule packs</a><a href="reference.html#cas-import">Definition reference</a>
+      </nav>
+    </div>
+  </body>
+</html>

@@ -4,11 +4,16 @@ import java.util.Map;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
+import io.github.wurtzitane.avogadro.Config;
+import io.github.wurtzitane.avogadro.client.WorldHudController;
 import io.github.wurtzitane.avogadro.compat.probe.ProbeHud;
 
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 
 import org.apache.commons.lang3.tuple.Pair;
 import org.spongepowered.asm.mixin.Mixin;
@@ -35,11 +40,18 @@ public abstract class ProbeOverlayMixin {
     @Shadow
     private static Map<Pair<Integer, BlockPos>, Pair<Long, ProbeInfo>> cachedInfo;
 
+    @WrapOperation(method = "renderHUD", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;rayTraceBlocks(Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/util/math/Vec3d;Z)Lnet/minecraft/util/math/RayTraceResult;", remap = true))
+    private static RayTraceResult avogadro$fluidTarget(World world, Vec3d start, Vec3d end, boolean liquids,
+            Operation<RayTraceResult> original) {
+        RayTraceResult hit = original.call(world, start, end, liquids);
+        return WorldHudController.targetWithFluid(world, start, end, hit, Config.HudProvider.PROBE);
+    }
+
     /**
      * Wraps entity HUD rendering to bind the current hit ray trace result for probe context.
      *
      * @param mode probe display mode
-     * @param hit ray trace result hit instance
+     * @param hit ray trace result hit
      * @param width overlay width
      * @param height overlay height
      * @param original original operation invocation
@@ -54,7 +66,7 @@ public abstract class ProbeOverlayMixin {
      * Wraps block HUD rendering to bind the current hit ray trace result for probe context.
      *
      * @param mode probe display mode
-     * @param hit ray trace result hit instance
+     * @param hit ray trace result hit
      * @param width overlay width
      * @param height overlay height
      * @param original original operation invocation
@@ -70,8 +82,8 @@ public abstract class ProbeOverlayMixin {
      *
      * @param dimension dimension ID
      * @param pos block position
-     * @param info probe info instance
-     * @param callback callback information instance
+     * @param info native probe reply being drawn
+     * @param callback Mixin callback for the intercepted call
      */
     @Inject(method = "registerProbeInfo(ILnet/minecraft/util/math/BlockPos;Lmcjty/theoneprobe/apiimpl/ProbeInfo;)V", at = @At("RETURN"))
     private static void avogadro$origin(int dimension, BlockPos pos, ProbeInfo info, CallbackInfo callback) {
@@ -81,16 +93,21 @@ public abstract class ProbeOverlayMixin {
     /**
      * Wraps element rendering to inject custom molecule elements into the probe info overlay.
      *
-     * @param info probe info instance
-     * @param style overlay style instance
+     * @param info native probe reply being drawn
+     * @param style native HUD border, background and anchor settings
      * @param width overlay width
      * @param height overlay height
-     * @param extra extra element instance
+     * @param extra additional native HUD element, or null
      * @param original original operation invocation
      */
-    @WrapMethod(method = "renderElements")
+    @WrapMethod(method = "renderElements(Lmcjty/theoneprobe/apiimpl/ProbeInfo;Lmcjty/theoneprobe/api/IOverlayStyle;DDLmcjty/theoneprobe/api/IElement;)V")
     private static void avogadro$element(ProbeInfo info, IOverlayStyle style, double width, double height,
             IElement extra, Operation<Void> original) {
+        // TOP:CE's six-argument draw also handles its native last-target closing animation.
+        if (ProbeHud.communityEdition()) {
+            original.call(info, style, width, height, extra);
+            return;
+        }
         IElement molecule = ProbeHud.element(info, cachedInfo);
         if (molecule == null) {
             original.call(info, style, width, height, extra);

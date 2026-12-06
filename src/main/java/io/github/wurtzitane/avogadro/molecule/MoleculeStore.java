@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
+import io.github.wurtzitane.avogadro.Avogadro;
 import io.github.wurtzitane.avogadro.api.MoleculeView;
 import io.github.wurtzitane.avogadro.compat.gt.GTCompat;
 
@@ -205,7 +206,7 @@ public final class MoleculeStore {
         /**
          * Looks up a molecule identifier for an item stack.
          *
-         * @param stack item stack instance
+         * @param stack item stack
          * @return matching resource location identifier, or {@code null}
          */
         ResourceLocation item(ItemStack stack);
@@ -213,7 +214,7 @@ public final class MoleculeStore {
         /**
          * Looks up a molecule identifier for a fluid instance.
          *
-         * @param fluid fluid instance
+         * @param fluid fluid
          * @return matching resource location identifier, or {@code null}
          */
         ResourceLocation fluid(Fluid fluid);
@@ -221,7 +222,7 @@ public final class MoleculeStore {
         /**
          * Stack-aware lookup; old custom implementations retain their unqualified behavior.
          *
-         * @param stack fluid stack instance
+         * @param stack fluid and NBT used for association matching
          * @return matching resource location identifier, or {@code null}
          */
         default ResourceLocation fluid(FluidStack stack) {
@@ -244,7 +245,7 @@ public final class MoleculeStore {
         /**
          * Constructs a compiled snapshot from raw snapshot data.
          *
-         * @param data snapshot data instance
+         * @param data retained snapshot to query
          */
         private CompiledSnapshot(Snapshot data) {
             this(data, rawTags(data.tags.items), rawTags(data.tags.fluids));
@@ -253,7 +254,7 @@ public final class MoleculeStore {
         /**
          * Constructs a compiled snapshot with explicit snapshot data and tag maps.
          *
-         * @param data snapshot data instance
+         * @param data retained snapshot to query
          * @param itemTags item tags map
          * @param fluidTags fluid tags map
          */
@@ -303,7 +304,7 @@ public final class MoleculeStore {
         /**
          * Looks up an item stack against this compiled snapshot.
          *
-         * @param stack item stack instance
+         * @param stack item stack
          * @return matching resource location, or {@code null}
          */
         @Override
@@ -326,7 +327,7 @@ public final class MoleculeStore {
         /**
          * Looks up a fluid against this compiled snapshot.
          *
-         * @param fluid fluid instance
+         * @param fluid fluid
          * @return matching resource location, or {@code null}
          */
         @Override
@@ -337,7 +338,7 @@ public final class MoleculeStore {
         /**
          * Looks up a fluid stack against this compiled snapshot.
          *
-         * @param fluid fluid stack instance
+         * @param fluid fluid and NBT used for association matching
          * @return matching resource location, or {@code null}
          */
         @Override
@@ -412,7 +413,7 @@ public final class MoleculeStore {
     /**
      * Returns the current snapshot revision number.
      *
-     * @return revision long value
+     * @return current definition revision, used to detect replaced data
      */
     public static long revision() {
         return REVISION.get();
@@ -422,7 +423,7 @@ public final class MoleculeStore {
      * Converts the two existing modern vanilla associations that changed representation in 1.12.
      *
      * @param name association string selector
-     * @return constructed item stack instance
+     * @return molecule sample carrying its saved molecule ID
      */
     public static ItemStack itemForAssociation(String name) {
         ItemAssociation association = normalizedNbt(ItemAssociation.parse(name));
@@ -469,7 +470,7 @@ public final class MoleculeStore {
     /**
      * All item forms represented by direct and tag associations, including registry-wide subtypes.
      *
-     * @param definition molecule definition instance
+     * @param definition molecule definition
      * @return list of associated {@link ItemStack} instances
      */
     public static List<ItemStack> associatedItems(MoleculeDef definition) {
@@ -507,13 +508,21 @@ public final class MoleculeStore {
                     result.add(stack.copy());
             }
         }
+        for (String material : definition.materials()) {
+            for (ItemStack stack : GTCompat.associatedItems(new ResourceLocation(material))) {
+                String key = stack.getItem().getRegistryName() + "@" + stack.getMetadata() + ":"
+                        + stack.getTagCompound();
+                if (seen.add(key))
+                    result.add(stack.copy());
+            }
+        }
         return List.copyOf(result);
     }
 
     /**
      * Returns all associated fluid stacks for a molecule definition.
      *
-     * @param definition molecule definition instance
+     * @param definition molecule definition
      * @return list of associated {@link FluidStack} instances
      */
     public static List<FluidStack> associatedFluids(MoleculeDef definition) {
@@ -531,6 +540,15 @@ public final class MoleculeStore {
                 fluid = net.minecraftforge.fluids.FluidRegistry.getFluid(registryName.substring(10));
             if (fluid != null && seen.add(association.selector()))
                 result.add(new FluidStack(fluid, 1000, association.requiredNbt()));
+        }
+        if (!definition.materials().isEmpty() && GTCompat.isLoaded()) {
+            var materials = definition.materials().stream().map(ResourceLocation::new)
+                    .map(GTCompat::normalizeMaterialId).collect(java.util.stream.Collectors.toSet());
+            for (Fluid fluid : net.minecraftforge.fluids.FluidRegistry.getRegisteredFluids().values()) {
+                if (materials.contains(GTCompat.materialId(fluid))
+                        && result.stream().noneMatch(stack -> stack.getFluid() == fluid && stack.tag == null))
+                    result.add(new FluidStack(fluid, 1000));
+            }
         }
         return List.copyOf(result);
     }
@@ -558,7 +576,7 @@ public final class MoleculeStore {
     /**
      * Looks up a molecule identifier for an item stack against the active snapshot.
      *
-     * @param stack item stack instance
+     * @param stack item stack
      * @return matching resource location identifier, or {@code null}
      */
     public static ResourceLocation lookup(ItemStack stack) {
@@ -568,17 +586,20 @@ public final class MoleculeStore {
     /**
      * Looks up an item stack against a specific snapshot instance.
      *
-     * @param stack item stack instance
-     * @param data snapshot instance
+     * @param stack item stack
+     * @param data retained snapshot to query
      * @return matching resource location identifier, or {@code null}
      */
+    /** Limits diagnostics from foreign capability failures. */
+    private static volatile long lastCapabilityWarning;
+
     private static ResourceLocation lookup(ItemStack stack, Snapshot data) {
         if (stack == null || stack.isEmpty())
             return null;
         if (stack.getItem() == io.github.wurtzitane.avogadro.item.MoleculeItems.MODEL) {
             ResourceLocation id = io.github.wurtzitane.avogadro.item.MoleculeItems.id(stack);
             MoleculeDef definition = data.definitions.get(id);
-            return definition != null && definition.generateItem() ? id : null;
+            return definition != null ? id : null;
         }
         ResourceLocation key = stack.getItem().getRegistryName();
         if (key == null)
@@ -588,18 +609,26 @@ public final class MoleculeStore {
             return binding;
 
         // Item capabilities are distinct from block capabilities in Forge 1.12.2.
-        IFluidHandlerItem handler = stack.getCapability(CapabilityFluidHandler.FLUID_HANDLER_ITEM_CAPABILITY, null);
-        if (handler != null) {
-            for (IFluidTankProperties tank : handler.getTankProperties()) {
-                if (tank == null)
-                    continue;
-                FluidStack contents = tank.getContents();
-                if (contents == null || contents.amount <= 0)
-                    continue;
-                ResourceLocation hit = lookup(contents, data);
-                MoleculeDef definition = hit == null ? null : data.definitions.get(hit);
-                if (definition != null && definition.matchContainers())
-                    return hit;
+        try {
+            IFluidHandlerItem handler = stack.getCapability(CapabilityFluidHandler.FLUID_HANDLER_ITEM_CAPABILITY, null);
+            if (handler != null) {
+                for (IFluidTankProperties tank : handler.getTankProperties()) {
+                    if (tank == null)
+                        continue;
+                    FluidStack contents = tank.getContents();
+                    if (contents == null || contents.amount <= 0)
+                        continue;
+                    ResourceLocation hit = lookup(contents, data);
+                    MoleculeDef definition = hit == null ? null : data.definitions.get(hit);
+                    if (definition != null && definition.matchContainers())
+                        return hit;
+                }
+            }
+        } catch (RuntimeException brokenCapability) {
+            long now = System.nanoTime();
+            if (now - lastCapabilityWarning > 30_000_000_000L) {
+                lastCapabilityWarning = now;
+                Avogadro.LOGGER.warn("Ignoring broken fluid capability on " + key, brokenCapability);
             }
         }
         if (GTCompat.isLoaded()) {
@@ -617,7 +646,7 @@ public final class MoleculeStore {
      * @param key item registry resource location
      * @param metadata metadata integer
      * @param nbt compound NBT tag
-     * @param data snapshot instance
+     * @param data retained snapshot to query
      * @return matching resource location, or {@code null}
      */
     private static ResourceLocation itemBinding(ResourceLocation key, int metadata, NBTTagCompound nbt, Snapshot data) {
@@ -644,7 +673,7 @@ public final class MoleculeStore {
     /**
      * Looks up a molecule identifier for a fluid stack against the active snapshot.
      *
-     * @param stack fluid stack instance
+     * @param stack fluid and NBT used for association matching
      * @return matching resource location identifier, or {@code null}
      */
     public static ResourceLocation lookup(FluidStack stack) {
@@ -654,8 +683,8 @@ public final class MoleculeStore {
     /**
      * Looks up a fluid stack against a specific snapshot instance.
      *
-     * @param stack fluid stack instance
-     * @param data snapshot instance
+     * @param stack fluid and NBT used for association matching
+     * @param data retained snapshot to query
      * @return matching resource location identifier, or {@code null}
      */
     private static ResourceLocation lookup(FluidStack stack, Snapshot data) {
@@ -670,7 +699,7 @@ public final class MoleculeStore {
      *
      * @param key fluid registry resource location
      * @param nbt compound NBT tag
-     * @param data snapshot instance
+     * @param data retained snapshot to query
      * @return matching resource location, or {@code null}
      */
     private static ResourceLocation fluidBinding(ResourceLocation key, NBTTagCompound nbt, Snapshot data) {
@@ -684,7 +713,7 @@ public final class MoleculeStore {
     /**
      * Looks up a molecule identifier for a fluid instance against the active snapshot.
      *
-     * @param fluid fluid instance
+     * @param fluid fluid
      * @return matching resource location identifier, or {@code null}
      */
     public static ResourceLocation lookup(Fluid fluid) {
@@ -694,8 +723,8 @@ public final class MoleculeStore {
     /**
      * Looks up a fluid against a specific snapshot instance.
      *
-     * @param fluid fluid instance
-     * @param data snapshot instance
+     * @param fluid fluid
+     * @param data retained snapshot to query
      * @return matching resource location identifier, or {@code null}
      */
     private static ResourceLocation lookup(Fluid fluid, Snapshot data) {
@@ -720,7 +749,7 @@ public final class MoleculeStore {
     /**
      * Looks up a material resource location against snapshot data.
      *
-     * @param data snapshot instance
+     * @param data retained snapshot to query
      * @param material material resource location
      * @return matching resource location, or {@code null}
      */
@@ -739,6 +768,10 @@ public final class MoleculeStore {
      * @return constructed {@link Snapshot}
      */
     private static Snapshot build(Map<ResourceLocation, MoleculeDef> definitions, Tags tags) {
+        definitions.forEach((id, definition) -> {
+            if (!id.equals(definition.id()))
+                throw new IllegalArgumentException("Snapshot key must equal definition ID: " + id);
+        });
         Map<ResourceLocation, MoleculeDef> defs = new LinkedHashMap<>(definitions);
         Map<String, ResourceLocation> items = new HashMap<>();
         Map<ResourceLocation, List<NbtBinding>> nbtItems = new HashMap<>();
@@ -795,7 +828,7 @@ public final class MoleculeStore {
     /**
      * Computes the structural specificity score of an NBT base tag for prioritization.
      *
-     * @param tag NBT base instance
+     * @param tag required NBT whose nested entries contribute to the match priority
      * @return calculated specificity integer score
      */
     private static int specificity(net.minecraft.nbt.NBTBase tag) {
@@ -860,6 +893,7 @@ public final class MoleculeStore {
         Map<ResourceLocation, ResourceLocation> result = new HashMap<>();
         Set<ResourceLocation> visited = new HashSet<>();
         ArrayDeque<ResourceLocation> pending = new ArrayDeque<>();
+        int missing = 0;
         // Earlier tag bindings win. A shared subtree already visited for an earlier
         // binding cannot add a later match, so each dictionary entry is walked once.
         for (TagRow row : rows) {
@@ -868,6 +902,9 @@ public final class MoleculeStore {
                 ResourceLocation next = pending.removeLast();
                 if (!visited.add(next))
                     continue;
+                if (!dictionary.containsKey(next) && missing++ < 32)
+                    Avogadro.LOGGER.warn("Missing optional association tag {} referenced by molecule {}", next,
+                            row.molecule);
                 for (TagEntry entry : dictionary.getOrDefault(next, List.of())) {
                     if (entry.reference) {
                         pending.add(entry.id);

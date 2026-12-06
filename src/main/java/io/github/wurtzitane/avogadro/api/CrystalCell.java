@@ -116,6 +116,13 @@ public record CrystalCell(double a, double b, double c, double alpha, double bet
      * @throws IllegalArgumentException if required fields are missing or invalid
      */
     public static CrystalCell fromJson(JsonObject json) {
+        for (String field : json.keySet()) {
+            if (!java.util.List.of("a", "b", "c", "alpha", "beta", "gamma", "origin_x", "origin_y", "origin_z")
+                    .contains(field))
+                throw new IllegalArgumentException("Unknown crystal field: " + field);
+            if (!json.get(field).isJsonPrimitive() || !json.getAsJsonPrimitive(field).isNumber())
+                throw new IllegalArgumentException("Crystal field must be numeric: " + field);
+        }
         for (String field : java.util.List.of("a", "b", "c", "alpha", "beta", "gamma")) {
             if (!json.has(field) || json.get(field).isJsonNull()) {
                 throw new IllegalArgumentException("Missing required crystal field '" + field + "'");

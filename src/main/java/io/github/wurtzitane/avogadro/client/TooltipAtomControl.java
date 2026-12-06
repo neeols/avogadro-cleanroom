@@ -20,11 +20,14 @@ final class TooltipAtomControl {
         boolean enabled = client.currentScreen != null && Display.isActive() && Config.ENABLE_TOOLTIPS.get()
                 && binding.getKeyCode() != 0;
         boolean down = enabled && binding.getKeyConflictContext().isActive()
-                && binding.getKeyModifier().isActive(binding.getKeyConflictContext()) && GameSettings.isKeyDown(binding);
+                && binding.getKeyModifier().isActive(binding.getKeyConflictContext())
+                && GameSettings.isKeyDown(binding);
         active = STATE.update(Config.TOOLTIP_ATOM_MODE.get(), binding.getKeyCode(), down, enabled);
     }
 
-    static boolean active() { return active; }
+    static boolean active() {
+        return active;
+    }
 
     static void reset() {
         STATE.reset();
@@ -49,7 +52,8 @@ final class TooltipAtomControl {
                 wasDown = down;
                 return false;
             }
-            if (mode == Config.HudMode.TOGGLE && down && !wasDown) toggled = !toggled;
+            if (mode == Config.HudMode.TOGGLE && down && !wasDown)
+                toggled = !toggled;
             wasDown = down;
             return mode == Config.HudMode.HOLD ? down : toggled;
         }

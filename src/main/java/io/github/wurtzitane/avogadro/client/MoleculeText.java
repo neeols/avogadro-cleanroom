@@ -15,7 +15,7 @@ public final class MoleculeText {
     public static final float GROUP_GAP = 2f;
 
     /**
-     * Record representing an individual text glyph with positioning and scale metrics.
+     * A glyph and its offset and scale within a measured formula.
      *
      * @param text glyph string content
      * @param subscript whether the glyph is rendered as a subscript
@@ -27,7 +27,7 @@ public final class MoleculeText {
     }
 
     /**
-     * Record representing a line of text composed of multiple positioned glyphs.
+     * A measured line of positioned glyphs, ready to draw without laying it out again.
      *
      * @param glyphs list of component glyphs
      * @param width total line width
@@ -35,15 +35,57 @@ public final class MoleculeText {
      */
     public record Line(List<Glyph> glyphs, float width, float height) {
 
-        /** Compact constructor copying and immunizing the glyph list collection. */
+        /** Copies the glyph list so later changes to the caller's list cannot alter this line. */
         public Line {
             glyphs = List.copyOf(glyphs);
         }
 
         /**
+         * Measures the visible ink at the same aligned scale used by {@link #draw}. Blank font spacing and the final
+         * glyph's advance are excluded; chemical scripts retain their own baseline. Custom fonts use their declared
+         * line bounds.
+         *
+         * @param font font used to render this line
+         * @param left drawing origin X
+         * @param top drawing origin Y
+         * @param scale requested text scale
+         * @return visible GUI bounds, aligned to the framebuffer when available
+         */
+        public java.awt.geom.Rectangle2D.Float inkBounds(FontRenderer font, float left, float top, float scale) {
+            font = PixelFont.wrap(font);
+            PixelGrid grid = PixelGrid.capture();
+            if (font == PixelFont.renderer())
+                scale = pixelAlignedScale(scale);
+            java.awt.geom.Rectangle2D.Float result = null;
+            for (Glyph glyph : glyphs) {
+                float factor = scale * glyph.scale();
+                var bounds = PixelFont.inkBounds(font, glyph.text(), grid == null ? 0 : grid.scale() * factor);
+                if (bounds.isEmpty())
+                    continue;
+                bounds.setRect(left + (glyph.left() + bounds.x * glyph.scale()) * scale,
+                        top + (glyph.top() + bounds.y * glyph.scale()) * scale, bounds.width * factor,
+                        bounds.height * factor);
+                if (result == null)
+                    result = bounds;
+                else
+                    java.awt.geom.Rectangle2D.union(result, bounds, result);
+            }
+            if (result == null)
+                return new java.awt.geom.Rectangle2D.Float(left, top, 0, 0);
+            if (grid != null) {
+                float right = grid.snapX(result.x + result.width), bottom = grid.snapY(result.y + result.height);
+                result.x = grid.snapX(result.x);
+                result.y = grid.snapY(result.y);
+                result.width = right - result.x;
+                result.height = bottom - result.y;
+            }
+            return result;
+        }
+
+        /**
          * Renders the text line using the specified font renderer and drawing parameters.
          *
-         * @param font font renderer instance
+         * @param font font used to measure or draw the text
          * @param left left render coordinate
          * @param top top render coordinate
          * @param scale global scale factor
@@ -112,22 +154,62 @@ public final class MoleculeText {
 
     /** Two compact lines, with an ellipsis only when the remaining name still does not fit. */
     public static List<String> wrap(String text, float available, ToIntFunction<String> measure) {
+        List<String> complete = wrapComplete(text, available, measure, false);
+        if (complete.size() <= 2)
+            return complete;
+        String last = complete.get(1);
+        while (!last.isEmpty() && measure.applyAsInt(last + "...") > available)
+            last = last.substring(0, last.offsetByCodePoints(last.length(), -1));
+        return List.of(complete.getFirst(), last + "...");
+    }
+
+    /**
+     * Wraps complete text without ellipses or a line-count limit. Words are preferred for names; formulas prefer
+     * element/group boundaries. An overlong word or token is split only at Unicode code-point boundaries, so no
+     * surrogate pair is lost. A single glyph wider than the available width occupies its own line.
+     *
+     * @param text complete display text (formulas should already use {@code ChemicalFormula.display})
+     * @param available line width before drawing scale
+     * @param measure native font measurement
+     * @param formula whether to retain formula whitespace and prefer chemical token boundaries
+     * @return immutable complete lines; empty text yields no rows
+     */
+    public static List<String> wrapComplete(String text, float available, ToIntFunction<String> measure,
+            boolean formula) {
+        if (!(available > 0) || !Float.isFinite(available))
+            throw new IllegalArgumentException("Line width must be finite and positive");
         List<String> lines = new ArrayList<>();
-        String remaining = text;
-        for (int line = 0; line < 2 && !remaining.isEmpty(); line++) {
-            if (measure.applyAsInt(remaining) <= available) {
-                lines.add(remaining);
-                break;
+        int start = 0;
+        String formatting = "";
+        while (start < text.length()) {
+            int end = start, preferred = -1;
+            while (end < text.length()) {
+                int cp = text.codePointAt(end), next = end + Character.charCount(cp);
+                if (cp == '§' && next < text.length()) {
+                    end = next + Character.charCount(text.codePointAt(next));
+                    continue;
+                }
+                if (cp == '\n')
+                    break;
+                if (end > start && measure.applyAsInt(formatting + text.substring(start, next)) > available)
+                    break;
+                if (end > start && (formula
+                        ? cp >= 'A' && cp <= 'Z' || cp == '(' || cp == '[' || cp == '·'
+                        : Character.isWhitespace(cp) || cp == '-'))
+                    preferred = formula || Character.isWhitespace(cp) ? end : next;
+                end = next;
             }
-            String suffix = line == 1 ? "..." : "";
-            int end = remaining.length();
-            while (end > 1 && measure.applyAsInt(remaining.substring(0, end) + suffix) > available)
-                end--;
-            int space = remaining.lastIndexOf(' ', end);
-            if (line == 0 && space > end / 2)
-                end = space;
-            lines.add(remaining.substring(0, end).stripTrailing() + suffix);
-            remaining = remaining.substring(end).stripLeading();
+            if (end < text.length() && text.charAt(end) != '\n' && preferred > start)
+                end = preferred;
+            String line = formatting + text.substring(start, end);
+            lines.add(formula ? line : line.stripTrailing());
+            formatting = net.minecraft.client.gui.FontRenderer.getFormatFromString(line);
+            start = end;
+            if (start < text.length() && text.charAt(start) == '\n')
+                start++;
+            if (!formula)
+                while (start < text.length() && Character.isWhitespace(text.codePointAt(start)))
+                    start += Character.charCount(text.codePointAt(start));
         }
         return List.copyOf(lines);
     }

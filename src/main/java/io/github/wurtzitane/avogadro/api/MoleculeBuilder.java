@@ -59,7 +59,24 @@ public final class MoleculeBuilder {
     }
 
     /**
+     * Chooses whether this molecule's HEI card shows an associated item slot. An explicit choice overrides the player's
+     * global slot preference; an unbound card has no slot.
+     *
+     * @param visible whether to show the slot when a matching item is available
+     * @return this builder
+     */
+    public MoleculeBuilder heiItemSlot(boolean visible) {
+        JsonObject presentation = fields.has("presentation")
+                ? fields.getAsJsonObject("presentation")
+                : new JsonObject();
+        presentation.addProperty("hei_item_slot", visible);
+        fields.add("presentation", presentation);
+        return this;
+    }
+
+    /**
      * Assigns an external-group label to an existing wildcard atom after geometry loading.
+     *
      * @param atom zero-based wildcard index in the loaded geometry
      * @param label 1–8 character group name, such as R1
      * @return this builder
@@ -70,6 +87,7 @@ public final class MoleculeBuilder {
 
     /**
      * Records explicit unpaired electrons, independently of valence and examiner shell data.
+     *
      * @param atom zero-based real atom index in the loaded geometry
      * @param electrons count from zero through four; zero explicitly clears an inherited radical
      * @return this builder
@@ -80,21 +98,29 @@ public final class MoleculeBuilder {
 
     /**
      * Stores one annotation using the common JSON representation.
+     *
      * @param atom nonnegative atom index
      * @param annotation validated metadata
      * @return this builder
      */
     private MoleculeBuilder annotate(int atom, io.github.wurtzitane.avogadro.molecule.AtomAnnotation annotation) {
-        if (atom < 0) throw new IllegalArgumentException("Atom index cannot be negative");
-        JsonObject values = fields.has("atom_annotations") ? fields.getAsJsonObject("atom_annotations") : new JsonObject();
-        JsonObject entry = new JsonObject(); annotation.write(entry);
-        if (annotation.label().isEmpty()) entry.addProperty("radical_electrons", annotation.radicalElectrons());
-        values.add(Integer.toString(atom), entry); fields.add("atom_annotations", values);
+        if (atom < 0)
+            throw new IllegalArgumentException("Atom index cannot be negative");
+        JsonObject values = fields.has("atom_annotations")
+                ? fields.getAsJsonObject("atom_annotations")
+                : new JsonObject();
+        JsonObject entry = new JsonObject();
+        annotation.write(entry);
+        if (annotation.label().isEmpty())
+            entry.addProperty("radical_electrons", annotation.radicalElectrons());
+        values.add(Integer.toString(atom), entry);
+        fields.add("atom_annotations", values);
         return this;
     }
 
     /**
      * Sets load-time bond-length and torsion constraints; replaces the previous sequence.
+     *
      * @param constraints immutable geometric targets, applied after the selected geometry source
      * @return this builder
      */
@@ -142,10 +168,28 @@ public final class MoleculeBuilder {
                 case "item_tags" -> result.itemTags(elements(value));
                 case "fluid_tags" -> result.fluidTags(elements(value));
                 case "materials" -> result.materials(elements(value));
-                default -> result.fields.add(field, new Gson().toJsonTree(value));
+                default -> result.fields.add(field, mapJson(value));
             }
         });
         return result;
+    }
+
+    /** Converts script scalar strings and nested containers without reflecting GString internals. */
+    private static com.google.gson.JsonElement mapJson(Object value) {
+        if (value instanceof CharSequence text)
+            return new com.google.gson.JsonPrimitive(text.toString());
+        if (value instanceof Map<?, ?> map) {
+            JsonObject object = new JsonObject();
+            map.forEach((key, item) -> object.add(key.toString(), mapJson(item)));
+            return object;
+        }
+        if (value instanceof Iterable<?> items) {
+            JsonArray array = new JsonArray();
+            for (Object item : items)
+                array.add(mapJson(item));
+            return array;
+        }
+        return new Gson().toJsonTree(value);
     }
 
     /**

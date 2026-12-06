@@ -94,7 +94,7 @@ public final class MoleculeTooltips {
                 ? MoleculeStore.lookup(fluid)
                 : MoleculeStore.lookup(event.getStack());
         frame.definition = id == null ? null : MoleculeStore.get(id);
-        if (frame.definition == null)
+        if (frame.definition == null || !frame.definition.presentation().tooltips())
             return;
         frame.screenHeight = event.getScreenHeight();
         int availableWidth = Math.max(0, event.getScreenWidth() - 8);
@@ -171,8 +171,8 @@ public final class MoleculeTooltips {
             GL11.glTranslated(0, 0, 300);
             float yaw = MoleculeRenderer.rotationAngle();
             AtomicPreview.warm(definition);
-            if (TooltipAtomControl.active() && AtomicPreview.draw(definition, x, y, size, size, size, yaw, 15,
-                    0, 0, 1, x - 12, y - 6, x + size + 12, y + size + 6, System.nanoTime()))
+            if (TooltipAtomControl.active() && AtomicPreview.draw(definition, x, y, size, size, size, yaw, 15, 0, 0, 1,
+                    x - 12, y - 6, x + size + 12, y + size + 6, System.nanoTime()))
                 return;
             if (io.github.wurtzitane.avogadro.api.MoleculeClassification
                     .of(definition) == io.github.wurtzitane.avogadro.api.MoleculeClassification.CRYSTAL)
@@ -189,7 +189,7 @@ public final class MoleculeTooltips {
     }
 
     /**
-     * Holder class representing an ingredient object context.
+     * Tracks whether a tooltip handler has claimed this ingredient.
      */
     private static final class Ingredient {
 
@@ -197,7 +197,7 @@ public final class MoleculeTooltips {
         private boolean claimed;
 
         /**
-         * Creates a ingredient wrapper.
+         * Starts tracking an ingredient before tooltip handlers inspect it.
          *
          * @param value ingredient object
          */
@@ -207,7 +207,7 @@ public final class MoleculeTooltips {
     }
 
     /**
-     * Holder class tracking state for an active tooltip render frame.
+     * Tracks the space reserved for a tooltip preview and whether it has been drawn.
      */
     private static final class Frame {
 

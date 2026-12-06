@@ -6,6 +6,8 @@
   "refmap": "mixins.avogadro.refmap.json",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "ArtworkShaderSourcesMixin",
+    "ArtworkProgramSourceMixin",
     "ModularThemeScopeMixin",
     "ModularTooltipThemeMixin",
     "ModularCursorThemeMixin",
@@ -16,10 +18,19 @@
     "ForgeTooltipMixin",
     "HeiTooltipMixin",
     "HeiCardThemeMixin",
+    "HeiRecipePanelMixin",
     "HeiIngredientMixin",
+    "HeiIngredientFilterMixin",
+    "HeiRecipeMapAccessor",
+    "HeiRecipeRegistryMixin",
     "HeiListIngredientMixin",
     "CclTooltipMixin",
-    "ProbeOverlayMixin"
+    "ProbeOverlayMixin",
+    "ProbeColumnLayoutMixin",
+    "ProbeMoleculeMixin",
+    "WailaRayTracingMixin",
+    "WailaDefaultPositionMixin",
+    "ModListThumbnailMixin"
   ],
   "injectors": {
     "defaultRequire": 1

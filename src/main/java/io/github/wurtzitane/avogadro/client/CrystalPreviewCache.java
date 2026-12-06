@@ -17,9 +17,8 @@ import io.github.wurtzitane.avogadro.molecule.MoleculeDef;
 import io.github.wurtzitane.avogadro.molecule.MoleculeStructure;
 
 /**
- * Caches CPU-only lattice geometry results and outline previews.
- * <p>
- * CPU-only lattice results. Keeping their identity also preserves resident GPU geometry.
+ * Reuses expanded crystal geometry and cell outlines. Retaining the same geometry object also lets GPU buffers be
+ * reused.
  */
 final class CrystalPreviewCache {
 
@@ -39,7 +38,7 @@ final class CrystalPreviewCache {
     private static long retainedBytes, generation;
 
     /**
-     * Record representing a cache key for crystal preview lookup.
+     * Identifies a crystal preview by its source, unit cell, repetition count and bond setting.
      *
      * @param source source molecule structure
      * @param cell crystal cell configuration
@@ -50,7 +49,7 @@ final class CrystalPreviewCache {
     }
 
     /**
-     * Record representing prepared crystal preview data.
+     * A repeated crystal structure, its cell outline and the scale needed to fit the preview.
      *
      * @param geometry repeated molecule structure geometry
      * @param outline crystal outline renderer
@@ -85,7 +84,10 @@ final class CrystalPreviewCache {
      * @return prepared crystal preview, or {@code null} if not cached
      */
     static synchronized Prepared find(MoleculeStructure source, CrystalCell cell, int count, boolean bonds) {
-        return READY.get(new Key(source, cell, count, bonds));
+        trim();
+        return io.github.wurtzitane.avogadro.Config.UI_CACHE_ENABLED.get()
+                ? READY.get(new Key(source, cell, count, bonds))
+                : null;
     }
 
     /**
@@ -97,7 +99,7 @@ final class CrystalPreviewCache {
      * @param cell crystal cell configuration
      * @param count repetition count per axis
      * @param bonds whether local bonds are enabled
-     * @return prepared crystal preview instance
+     * @return completed crystal geometry, outline and fit scale
      */
     static Prepared prepare(MoleculeStructure source, CrystalCell cell, int count, boolean bonds) {
         long requestedGeneration;
@@ -116,7 +118,8 @@ final class CrystalPreviewCache {
             if (generation != requestedGeneration) {
                 throw new CancellationException();
             }
-            Prepared cached = READY.get(key);
+            trim();
+            Prepared cached = io.github.wurtzitane.avogadro.Config.UI_CACHE_ENABLED.get() ? READY.get(key) : null;
             if (cached != null) {
                 return cached;
             }
@@ -191,12 +194,18 @@ final class CrystalPreviewCache {
 
     /** Retains a prepared preview in the cache, enforcing memory limits. */
     private static void retain(Key key, Prepared value) {
+        if (!io.github.wurtzitane.avogadro.Config.UI_CACHE_ENABLED.get()) {
+            return;
+        }
         long bytes = weight(key, value);
-        if (bytes > MAX_BYTES) {
+        long limit = Math.min(MAX_BYTES,
+                io.github.wurtzitane.avogadro.Config.UI_CACHE_MEMORY_MIB.get() * 1024L * 1024L);
+        if (bytes > limit) {
             return;
         }
         var oldest = READY.entrySet().iterator();
-        while ((READY.size() >= MAX_ENTRIES || retainedBytes + bytes > MAX_BYTES) && oldest.hasNext()) {
+        while ((READY.size() >= Math.min(MAX_ENTRIES, io.github.wurtzitane.avogadro.Config.UI_CACHE_ENTRIES.get())
+                || retainedBytes + bytes > limit) && oldest.hasNext()) {
             var entry = oldest.next();
             retainedBytes -= weight(entry.getKey(), entry.getValue());
             oldest.remove();
@@ -241,6 +250,24 @@ final class CrystalPreviewCache {
             entry.getValue().invalidate();
             return true;
         });
+    }
+
+    /** Applies lowered CPU budgets even when the next request is already cached. */
+    static synchronized void trim() {
+        long limit = Math.min(MAX_BYTES,
+                io.github.wurtzitane.avogadro.Config.UI_CACHE_MEMORY_MIB.get() * 1024L * 1024L);
+        int entries = Math.min(MAX_ENTRIES, io.github.wurtzitane.avogadro.Config.UI_CACHE_ENTRIES.get());
+        var oldest = READY.entrySet().iterator();
+        while ((retainedBytes > limit || READY.size() > entries) && oldest.hasNext()) {
+            var removed = oldest.next();
+            retainedBytes -= weight(removed.getKey(), removed.getValue());
+            oldest.remove();
+        }
+    }
+
+    /** Current lifecycle token, used by open viewers to restart invalidated preparations. */
+    static synchronized long generation() {
+        return generation;
     }
 
     /** Clears the preview cache and increments the generation counter. */

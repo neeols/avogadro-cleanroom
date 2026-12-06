@@ -107,6 +107,10 @@ public final class ThemeDraft {
         } else if (target.scope() == Scope.EVERYWHERE) {
             colors.put(target.role(), expression);
             rules = without(rules, target.role(), null, null);
+            for (var inherited : defaults.rules())
+                if (inherited.colors().containsKey(target.role()))
+                    rules.add(new ThemeDefinition.Rule(inherited.screen(), inherited.elements(),
+                            Map.of(target.role(), expression)));
         } else {
             String element = target.scope() == Scope.MENU ? "*" : target.element();
             rules = without(rules, target.role(), target.screen(), target.scope() == Scope.MENU ? null : element);

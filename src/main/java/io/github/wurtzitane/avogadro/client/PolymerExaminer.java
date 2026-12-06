@@ -40,8 +40,9 @@ public final class PolymerExaminer {
                 return;
             ViewerWindows.prepareOpen();
             ScaledResolution resolution = ViewerWindows.resolution();
-            ViewerWindows.open(createScreen(definition, Math.min(430, resolution.getScaledWidth() - 20),
-                    Math.min(300, resolution.getScaledHeight() - 20)));
+            int width = Math.min(430, resolution.getScaledWidth() - 20);
+            int height = Math.min(300, resolution.getScaledHeight() - 20);
+            ViewerWindows.open(createScreen(definition, width, height), width, height);
         });
     }
 
@@ -57,21 +58,24 @@ public final class PolymerExaminer {
         PolymerDefinition polymer = PolymerDefinition.of(definition);
         if (polymer == null)
             throw new IllegalArgumentException("A polymer repeat unit is required");
-        int windowActionWidth = ViewerWindows.available() ? 24 : 0;
+        ViewerLayout grid = ViewerLayout.forViewer(width, height);
         int sideWidth = Math.min(150, width * 2 / 5), viewWidth = width - sideWidth - 26;
         ChainViewport view = new ChainViewport(definition, polymer, viewWidth, height - 74);
-        ModularPanel panel = ModularPanel.defaultPanel("polymer_examiner", width, height)
-                .background(surface(StructureStyle::PANEL, StructureStyle::BORDER));
+        ModularPanel panel = ModularPanel.defaultPanel("polymer_examiner", width, height).disableHoverBackground()
+                .background(StructureStyle.viewerSurface());
         panel.child(new Widget<>().size(width, 38).background((context, x, y, w, h,
-                theme) -> header(MoleculeItems.displayName(definition), "", x, y, w, 60 + windowActionWidth)));
-        panel.child(ExaminerPresentation.controls(false, StructureStyle.MUTED()).pos(width - 44 - windowActionWidth, 9));
+                theme) -> header(MoleculeItems.displayName(definition), "", x, y, w, grid.headerInset(0, 0))));
+        panel.child(ExaminerPresentation.controls(false, StructureStyle.MUTED()).pos(grid.helpX(0, 0),
+                ViewerLayout.MARGIN));
         panel.child(view.pos(10, 40).size(viewWidth, height - 74));
         int sideLeft = width - sideWidth - 10;
         panel.child(new Widget<>().pos(sideLeft, 40).size(sideWidth, height - 50)
                 .background((context, x, y, w, h, theme) -> Gui.drawRect(x, y, x + w, y + h, StructureStyle.PAPER())));
         panel.child(new ChainDetails(polymer, view).pos(sideLeft, 40).size(sideWidth, height - 96));
-        panel.child(new Widget<>().pos(sideLeft + 10, height - 48).size(sideWidth - 20, 12).background((context, x, y,
-                w, h, theme) -> text(I18n.format("avogadro.polymer.units", view.units, view.maxUnits), x, y, w, StructureStyle.INK())));
+        panel.child(new Widget<>().pos(sideLeft + 10, height - 48).size(sideWidth - 20, 12)
+                .background((context, x, y, w, h, theme) -> text(
+                        I18n.format("avogadro.polymer.units", view.units, view.maxUnits), x, y, w,
+                        StructureStyle.INK())));
         int buttonWidth = (sideWidth - 38) / 4;
         int[] steps = {-8, -1, 1, 8};
         for (int index = 0; index < steps.length; index++) {
@@ -105,8 +109,9 @@ public final class PolymerExaminer {
                 super.onClose();
             }
         }.openParentOnClose(false).pausesGame(false);
-        panel.child(closeButton(() -> ViewerWindows.close(screen)).pos(width - 24, 8));
-        ViewerWindows.addButton(panel, () -> open(definition), width - 46, 9);
+        if (grid.closeButton())
+            panel.child(closeButton(() -> ViewerWindows.close(screen)).pos(grid.closeX(), ViewerLayout.MARGIN));
+        ViewerWindows.addButton(panel, () -> open(definition), grid.windowX(), ViewerLayout.MARGIN);
         return screen;
     }
 
@@ -121,7 +126,7 @@ public final class PolymerExaminer {
          * Creates a chain details view.
          *
          * @param polymer polymer definition
-         * @param view chain viewport instance
+         * @param view chain viewport
          */
         ChainDetails(PolymerDefinition polymer, ChainViewport view) {
             this.polymer = polymer;
@@ -131,7 +136,7 @@ public final class PolymerExaminer {
         /**
          * Computes the content revision hash.
          *
-         * @return revision long value
+         * @return revision used to detect changed preview inputs
          */
         @Override
         protected long contentRevision() {
@@ -141,7 +146,7 @@ public final class PolymerExaminer {
         /**
          * Builds the detail rows for the polymer chain.
          *
-         * @param rows rows builder instance
+         * @param rows rows builder
          */
         @Override
         protected void build(Rows rows) {
@@ -203,7 +208,8 @@ public final class PolymerExaminer {
             int atomLimit = (PolymerGeometry.MAX_ATOMS - caps) / polymer.repeatUnit().atoms().size();
             int bondLimit = (StructureFragment.MAX_BONDS - capBonds - 1) / (polymer.repeatUnit().bonds().size() + 1);
             maxUnits = Math.min(PolymerGeometry.MAX_UNITS, Math.min(atomLimit, bondLimit));
-            units = polymer.previewUnits();
+            int requested = definition.presentation().polymerPreviewUnits();
+            units = requested == 0 ? polymer.previewUnits() : Math.min(requested, maxUnits);
             rebuild();
         }
 
@@ -212,11 +218,17 @@ public final class PolymerExaminer {
             if (!definitionCurrent())
                 return;
             int selectedUnits = units;
-            preparation.request(() -> {
-                MoleculeStructure geometry = PolymerGeometry.chain(polymer, selectedUnits);
-                return new Prepared(geometry, ChemicalFormula.display(polymer.chainFormula(selectedUnits)),
-                        MoleculeWeight.calculate(geometry).molarMassText());
-            });
+            preparation.requestCached(new UiPreviewCache.Key("chain", definition, selectedUnits), () -> {
+                MoleculeStructure geometry = io.github.wurtzitane.avogadro.api.MoleculeEdits.preparePreview(definition,
+                        PolymerGeometry.chain(polymer, selectedUnits));
+                String mass;
+                try {
+                    mass = MoleculeWeight.calculate(geometry).molarMassText();
+                } catch (IllegalArgumentException unavailable) {
+                    mass = "Mass unavailable: " + unavailable.getMessage();
+                }
+                return new Prepared(geometry, ChemicalFormula.display(polymer.chainFormula(selectedUnits)), mass);
+            }, value -> 1024L + 128L * value.geometry().atoms().size() + 64L * value.geometry().bonds().size());
             revision++;
         }
 

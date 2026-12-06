@@ -6,9 +6,10 @@
  * <a href="doc-files/examples.html">rendered examples</a>, or use the <a href="doc-files/reference.html">field and
  * recipe tables</a>.
  *
- * <p>See <a href="doc-files/chirality.html">chirality and R/S</a> and
- * <a href="doc-files/smiles.html">SMILES, external groups, radicals and geometry constraints</a>
- * for the complete authoring examples and in-game previews.</p>
+ * <p>
+ * See <a href="doc-files/chirality.html">chirality and R/S</a> and <a href="doc-files/smiles.html">SMILES, external
+ * groups, radicals and geometry constraints</a> for the complete authoring examples and in-game previews.
+ * </p>
  *
  * <h2>Register a molecule</h2>
  * <p>

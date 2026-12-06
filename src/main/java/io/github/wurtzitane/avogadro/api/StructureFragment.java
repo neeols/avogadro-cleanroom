@@ -14,8 +14,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-import io.github.wurtzitane.avogadro.molecule.AtomElement;
 import io.github.wurtzitane.avogadro.molecule.AtomAnnotation;
+import io.github.wurtzitane.avogadro.molecule.AtomElement;
 import io.github.wurtzitane.avogadro.molecule.BondType;
 import io.github.wurtzitane.avogadro.molecule.MoleculeDef;
 import io.github.wurtzitane.avogadro.molecule.MoleculeStructure;
@@ -56,6 +56,7 @@ public final class StructureFragment {
 
         /**
          * Creates an unannotated real atom or a default R wildcard, preserving the original API.
+         *
          * @param element element symbol or {@code *}
          * @param x horizontal coordinate
          * @param y vertical coordinate
@@ -417,7 +418,8 @@ public final class StructureFragment {
     public static StructureFragment from(MoleculeStructure structure) {
         Objects.requireNonNull(structure, "structure");
         return new StructureFragment(
-                structure.atoms().stream().map(atom -> new Atom(atom.element().symbol(), atom.x(), atom.y(), atom.z(), atom.annotation()))
+                structure.atoms().stream()
+                        .map(atom -> new Atom(atom.element().symbol(), atom.x(), atom.y(), atom.z(), atom.annotation()))
                         .toList(),
                 structure.bonds().stream().map(bond -> new Bond(bond.from(), bond.to(), bond.type())).toList(), null,
                 List.of());
@@ -767,10 +769,10 @@ public final class StructureFragment {
                 throw invalid("Cylinder wrapping places an atom at or beyond the cylinder axis.");
             }
             double cosine = Math.cos(angle) * radial, sine = Math.sin(angle) * radial;
-            wrapped.add(
-                    new Atom(atom.element(), center.x() + along.x() * axial + around.x() * cosine + normal.x() * sine,
-                            center.y() + along.y() * axial + around.y() * cosine + normal.y() * sine,
-                            center.z() + along.z() * axial + around.z() * cosine + normal.z() * sine, atom.annotation()));
+            wrapped.add(new Atom(atom.element(),
+                    center.x() + along.x() * axial + around.x() * cosine + normal.x() * sine,
+                    center.y() + along.y() * axial + around.y() * cosine + normal.y() * sine,
+                    center.z() + along.z() * axial + around.z() * cosine + normal.z() * sine, atom.annotation()));
         }
         return new StructureFragment(wrapped, bonds, attachments, configurations, randomLinkCapacities);
     }
@@ -837,7 +839,8 @@ public final class StructureFragment {
     private static MoleculeStructure compile(String id, List<Atom> atoms, List<Bond> bonds) {
         MoleculeStructure.Builder result = MoleculeStructure.builder(id, "");
         for (Atom atom : atoms) {
-            result.addAtom(AtomElement.bySymbol(atom.element()), (float) atom.x(), (float) atom.y(), (float) atom.z(), atom.annotation());
+            result.addAtom(AtomElement.bySymbol(atom.element()), (float) atom.x(), (float) atom.y(), (float) atom.z(),
+                    atom.annotation());
         }
         for (Bond bond : bonds) {
             result.bond(bond.from(), bond.to(), bond.type());

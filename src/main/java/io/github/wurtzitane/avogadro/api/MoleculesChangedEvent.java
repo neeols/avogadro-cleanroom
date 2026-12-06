@@ -3,9 +3,11 @@ package io.github.wurtzitane.avogadro.api;
 import net.minecraftforge.fml.common.eventhandler.Event;
 
 /**
- * Published after a complete snapshot is installed.
+ * Notifies listeners after a complete set of molecule definitions has been installed.
+ *
  * <p>
- * Views remain valid after the callback.
+ * Use it to refresh a list or invalidate display data derived from the earlier definitions. The event's views retain
+ * their values after the callback returns; they do not change to follow later updates.
  */
 public final class MoleculesChangedEvent extends Event {
 

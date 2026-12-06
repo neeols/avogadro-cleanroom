@@ -7,17 +7,18 @@ import io.github.wurtzitane.avogadro.molecule.MoleculeDef;
 /**
  * Presentation grouping for molecules.
  * <p>
- * Elemental structures may contain arbitrarily many atoms of that element.
+ * Automatic grouping treats a single atom as an element sample. Multi-atom structures, including C60 and O2, appear
+ * with molecules unless the author explicitly selects another category.
  */
 public enum MoleculeClassification {
 
     /** Automatically determined classification based on structure or element composition. */
     AUTO,
 
-    /** Elemental classification consisting of atoms of a single element symbol. */
+    /** Element samples; authors may explicitly include multi-atom samples of one element. */
     ELEMENT,
 
-    /** Standard molecular classification consisting of multiple different elements. */
+    /** Molecular structures, including molecules made from just one element. */
     MOLECULE,
 
     /** Crystal lattice classification. */
@@ -60,16 +61,7 @@ public enum MoleculeClassification {
             }
         }
 
-        String first = null;
-        for (var atom : definition.structure().atoms()) {
-            String symbol = atom.element().symbol();
-            if (first == null) {
-                first = symbol;
-            } else if (!first.equals(symbol)) {
-                return MOLECULE;
-            }
-        }
-
-        return first == null ? MOLECULE : ELEMENT;
+        return definition.structure().atoms().size() == 1
+                && !definition.structure().atoms().getFirst().element().symbol().equals("*") ? ELEMENT : MOLECULE;
     }
 }

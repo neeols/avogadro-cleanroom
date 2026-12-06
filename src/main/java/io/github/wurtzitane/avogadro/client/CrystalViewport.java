@@ -8,6 +8,7 @@ import com.cleanroommc.modularui.screen.viewport.ModularGuiContext;
 import com.cleanroommc.modularui.theme.WidgetThemeEntry;
 import com.cleanroommc.modularui.widget.Widget;
 
+import io.github.wurtzitane.avogadro.Config;
 import io.github.wurtzitane.avogadro.api.CrystalCell;
 import io.github.wurtzitane.avogadro.api.CrystalGeometry;
 import io.github.wurtzitane.avogadro.molecule.MoleculeDef;
@@ -35,13 +36,14 @@ final class CrystalViewport extends Widget<CrystalViewport> implements Interacta
     private final ExaminerPresentation.ZoomFeedback zoomFeedback = new ExaminerPresentation.ZoomFeedback();
     private final PreviewPreparation<CrystalPreviewCache.Prepared> preparation = new PreviewPreparation<>();
     MoleculeStructure geometry;
-    private CrystalOutline outline;
+    private CrystalPreviewCache.Prepared currentPreview;
+    private CrystalPreviewCache.Prepared displayedPreview;
     int count = 1, pendingCount;
     boolean bonds, outlines = true, paused;
-    private float fit = 1;
     private String status;
     private long definitions = MoleculeStore.revision();
     private boolean definitionChanged;
+    private long cacheGeneration = CrystalPreviewCache.generation();
 
     /**
      * Creates a {@link CrystalViewport}.
@@ -64,6 +66,7 @@ final class CrystalViewport extends Widget<CrystalViewport> implements Interacta
         if (!definitionCurrent()) {
             return;
         }
+        cacheGeneration = CrystalPreviewCache.generation();
         int selectedCount = count;
         boolean selectedBonds = bonds;
         preparation.close();
@@ -94,8 +97,7 @@ final class CrystalViewport extends Widget<CrystalViewport> implements Interacta
     /** Applies prepared preview geometry, outline, and fit factors. */
     private void apply(CrystalPreviewCache.Prepared ready) {
         geometry = ready.geometry();
-        outline = ready.outline();
-        fit = ready.fit();
+        currentPreview = ready;
     }
 
     /** Requests a specific crystal cell repetition count. */
@@ -113,7 +115,7 @@ final class CrystalViewport extends Widget<CrystalViewport> implements Interacta
             status = I18n.format("avogadro.crystal.atom_limit", CrystalGeometry.MAX_ATOMS);
         } else if (requested == count) {
             return;
-        } else if (requested >= 4) {
+        } else if (requested >= 4 && Config.CONFIRM_LARGE_CRYSTALS.get()) {
             release();
             pendingCount = requested;
         } else {
@@ -208,13 +210,16 @@ final class CrystalViewport extends Widget<CrystalViewport> implements Interacta
      */
     @Override
     public void draw(ModularGuiContext context, WidgetThemeEntry<?> theme) {
-        definitionCurrent();
+        if (pendingCount != 0 && !Config.CONFIRM_LARGE_CRYSTALS.get())
+            confirmCount();
+        if (definitionCurrent() && cacheGeneration != CrystalPreviewCache.generation())
+            rebuild();
         var ready = preparation.take();
         if (ready != null) {
             apply(ready);
         }
         int width = getArea().width, height = getArea().height;
-        Gui.drawRect(0, 0, width, height, UiThemes.color("viewport.border", StructureStyle.VIEW_BORDER));
+        StructureStyle.drawBorder(0, 0, width, height, UiThemes.color("viewport.border", StructureStyle.VIEW_BORDER));
         Gui.drawRect(1, 1, width - 1, height - 1, UiThemes.color("viewport.background", StructureStyle.PAPER));
         camera.rendered();
         if (camera.isDragging()) {
@@ -225,11 +230,10 @@ final class CrystalViewport extends Widget<CrystalViewport> implements Interacta
             }
         }
         long time = now();
-        int imageSize = Math.max(1, (int) (Math.min(width - 16, height - 16) * fit));
-        if (geometry != null) {
-            MoleculeRenderer.renderCrystal(geometry, 1, 1, width - 2, height - 2, imageSize,
-                    camera.yaw(automaticYaw(), time), camera.pitch(time), camera.panX(), camera.panY(), camera.zoom(),
-                    outlines ? outline : null);
+        if (currentPreview != null && drawPreview(currentPreview, width, height, time)) {
+            displayedPreview = currentPreview;
+        } else if (displayedPreview != null && displayedPreview != currentPreview) {
+            drawPreview(displayedPreview, width, height, time);
         }
         zoomFeedback.draw(camera.zoom(), width, height, StructureStyle.MUTED());
         if (pendingCount != 0) {
@@ -241,6 +245,13 @@ final class CrystalViewport extends Widget<CrystalViewport> implements Interacta
                     I18n.format(preparation.failed() ? "avogadro.preview.failed" : "avogadro.preview.preparing"), 8,
                     height - 16, width - 16, StructureStyle.MUTED());
         }
+    }
+
+    private boolean drawPreview(CrystalPreviewCache.Prepared preview, int width, int height, long time) {
+        int imageSize = Math.max(1, (int) (Math.min(width - 16, height - 16) * preview.fit()));
+        return MoleculeRenderer.renderStructureViewport(preview.geometry(), 1, 1, width - 2, height - 2, imageSize,
+                camera.yaw(automaticYaw(), time), camera.pitch(time), camera.panX(), camera.panY(), camera.zoom(),
+                outlines ? preview.outline() : null);
     }
 
     /** Draws the large size confirmation warning overlay. */

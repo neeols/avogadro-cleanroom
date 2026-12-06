@@ -32,7 +32,7 @@ public final class Avogadro {
     public static final String MODID = "avogadro";
 
     /** Mod version string. */
-    public static final String VERSION = "1.0.1";
+    public static final String VERSION = "1.1.0";
 
     /** Mod logger instance. */
     public static final Logger LOGGER = LogManager.getLogger(MODID);
@@ -63,7 +63,7 @@ public final class Avogadro {
     }
 
     /**
-     * @param event FML pre-initialization event instance
+     * @param event Forge event supplying configuration and initialization context
      */
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
@@ -88,7 +88,7 @@ public final class Avogadro {
     }
 
     /**
-     * @param event FML initialization event instance
+     * @param event Forge event marking common initialization
      */
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
@@ -99,7 +99,7 @@ public final class Avogadro {
     }
 
     /**
-     * @param event FML server starting event instance
+     * @param event Forge event supplying the starting server
      */
     @Mod.EventHandler
     public void serverStarting(FMLServerStartingEvent event) {
@@ -108,7 +108,7 @@ public final class Avogadro {
     }
 
     /**
-     * @param event FML server stopped event instance
+     * @param event Forge event marking the end of the server session
      */
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {

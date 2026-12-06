@@ -18,7 +18,7 @@ import org.lwjgl.opengl.GL11;
 abstract class StructureProperties<T extends StructureProperties<T>> extends Widget<T> implements Interactable {
 
     /**
-     * Record representing a rendered text label entry.
+     * One property label, including its text, position and color.
      *
      * @param text text content
      * @param x x position
@@ -63,7 +63,7 @@ abstract class StructureProperties<T extends StructureProperties<T>> extends Wid
     /**
      * Builds the property rows and layout structure.
      *
-     * @param rows rows builder helper instance
+     * @param rows rows builder helper
      */
     protected abstract void build(Rows rows);
 
@@ -74,13 +74,13 @@ abstract class StructureProperties<T extends StructureProperties<T>> extends Wid
         if (width == currentWidth && height == currentHeight && fontRevision == currentFontRevision
                 && dataRevision == currentDataRevision && themeRevision == UiThemes.paintRevision())
             return;
+        Rows rows = new Rows(currentWidth);
+        build(rows);
         width = currentWidth;
         height = currentHeight;
         fontRevision = currentFontRevision;
         dataRevision = currentDataRevision;
         themeRevision = UiThemes.paintRevision();
-        Rows rows = new Rows(width);
-        build(rows);
         labels = List.copyOf(rows.labels);
         separators = List.copyOf(rows.separators);
         contentHeight = rows.y + 10;
@@ -206,8 +206,7 @@ abstract class StructureProperties<T extends StructureProperties<T>> extends Wid
     public void draw(ModularGuiContext context, WidgetThemeEntry<?> theme) {
         update();
         Gui.drawRect(0, 0, width, height, StructureStyle.PAPER());
-        GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
-        try {
+        try (var clip = GuiClip.save()) {
             if (!GuiClip.intersect(1, 1, width - 1, height - 1))
                 return;
             for (int y : separators) {
@@ -224,8 +223,6 @@ abstract class StructureProperties<T extends StructureProperties<T>> extends Wid
                     }
                 }
             }
-        } finally {
-            GL11.glPopAttrib();
         }
         if (contentHeight > height) {
             int track = height - 8, thumb = Math.max(14, track * height / contentHeight);

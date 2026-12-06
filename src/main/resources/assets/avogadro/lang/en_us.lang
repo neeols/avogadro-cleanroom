@@ -17,7 +17,7 @@ entity.periodic_table.name=Periodic Table of Elements
 
 avogadro.item.unavailable=This molecule item is disabled or its definition is missing.
 avogadro.item.entity_mass=Mass: %s
-avogadro.item.mass_unavailable=Mass unavailable: no standard atomic weight for one or more elements.
+avogadro.item.mass_unavailable=Mass unavailable: %s
 avogadro.item.variable_composition=Variable composition
 
 # =============================================================================
@@ -39,7 +39,7 @@ avogadro.molecules.zoom=Scroll to zoom
 avogadro.molecules.reset=Middle-click to reset view
 avogadro.molecules.prerendered=Pre-rendered animation: fixed camera
 avogadro.molecules.examine=%s: examine molecule
-avogadro.offscreen.open=Open in separate window
+avogadro.offscreen.open=Pop out
 
 # =============================================================================
 # ATOM EXAMINER & SETTINGS
@@ -74,7 +74,12 @@ avogadro.examiner.setting.text=Text size: %s%%
 avogadro.examiner.setting.size=Export: %s x %s
 avogadro.examiner.setting.fps=Export FPS: %s
 avogadro.examiner.setting.viewerFps=Viewer FPS: %s
-avogadro.examiner.setting.unlimited=Unlimited
+avogadro.examiner.setting.offscreenFps=Offscreen FPS: %s
+avogadro.examiner.setting.matchViewer=Match viewer
+avogadro.examiner.setting.solidAtomsOnZoom=Solid atoms on zoom
+avogadro.examiner.setting.showAtomHoverLabel=Atom hover label
+avogadro.examiner.setting.confirmLargeCrystals=Confirm large crystals
+avogadro.examiner.setting.unlimited=Automatic
 avogadro.examiner.setting.turn=One turn: %s s
 avogadro.examiner.setting.restore=Reset atom settings
 avogadro.examiner.composition=Composition
@@ -203,6 +208,8 @@ avogadro.configuration.category.exports=Exports
 # =============================================================================
 avogadro.configuration.enableTooltips=Show Item & Fluid Tooltip Molecules
 avogadro.configuration.enableTooltips.tooltip=Show molecule models in matching item, filled-container and direct-fluid tooltips, including HEI ingredients and bookmarks. Independent of the HEI Molecules page and world HUDs. Native descriptions remain unchanged.
+avogadro.configuration.showTooltipMass=Show mass in molecule tooltips
+avogadro.configuration.showTooltipMass.tooltip=Show the mass line on Avogadro molecule items. Formulas and model previews remain available.
 
 avogadro.configuration.tooltipSize=Tooltip Size
 avogadro.configuration.tooltipSize.tooltip=Molecule image size in GUI pixels. Minimum: 16 px. Maximum: 128 px. Default: 64 px.
@@ -220,7 +227,7 @@ avogadro.configuration.cubicAtoms=Cubic Atoms
 avogadro.configuration.cubicAtoms.tooltip=Use cubic atoms and square bonds instead of spheres and cylinders.
 
 avogadro.configuration.textScale=Molecule Text Scale
-avogadro.configuration.textScale.tooltip=Scale Avogadro's name and formula labels. Minimum: 0.5×. Maximum: 3×. Default: 1×. Labels fit their available space. Native item descriptions and HUD text are unchanged.
+avogadro.configuration.textScale.tooltip=Scale Avogadro's name and formula labels outside the recipe browser. Minimum: 0.5×. Maximum: 3×. Default: 1×. Recipe Browser has separate name and formula text sizes. Native item descriptions and HUD text are unchanged.
 
 avogadro.configuration.renderingMode=Rendering Mode
 avogadro.configuration.renderingMode.tooltip=LIVE keeps camera controls. PRERENDERED caches full-geometry tooltip, HEI and HUD animations with a fixed camera and 120 angular frames. HEI camera controls are disabled. Large previews fall back to live geometry when the texture budget is exceeded. Exports and molecule items always use live geometry.
@@ -232,7 +239,7 @@ avogadro.configuration.elementSort=Elements tab sorting
 avogadro.configuration.elementSort.tooltip=Sort elements by configured atomic number (protons), name, formula, identifier, or registration order.
 
 avogadro.configuration.splitCreativeTabs=Separate Elements and Molecules tabs
-avogadro.configuration.splitCreativeTabs.tooltip=Separate elemental samples from compounds. Disable to combine both in Molecules. Requires restart.
+avogadro.configuration.splitCreativeTabs.tooltip=Put single-atom samples in Elements and multi-atom structures, including C60 and O2, in Molecules. Explicit authored categories are preserved. Disable to combine both tabs. Requires restart.
 
 avogadro.config.separateCrystalTab=Separate crystal tab
 avogadro.configuration.separatePolymerTab=Separate polymer tab
@@ -248,6 +255,7 @@ avogadro.configuration.jeiCategory.tooltip=Show the Molecules page in HEI. Chang
 # =============================================================================
 avogadro.configuration.worldHud.enabled=Show World HUD Molecules
 avogadro.configuration.worldHud.enabled.tooltip=Show molecule models below native text in HWYLA, TOP or The One Smeagle while inspecting a matching block or fluid. Independent of item/fluid tooltips and the HEI page. Requires the configured HUD key.
+
 
 avogadro.configuration.worldHud.mode=Key Mode
 avogadro.configuration.worldHud.mode.tooltip=HOLD displays the molecule while the key is held. TOGGLE switches it on or off with each press.
@@ -275,6 +283,10 @@ avogadro.configuration.atomHeight=Export height
 avogadro.configuration.atomFps=Export frame rate
 avogadro.configuration.atomTextScale=Export text size
 avogadro.configuration.viewerFps=Viewer frame rate
+avogadro.configuration.offscreenFps=Offscreen frame rate
+avogadro.configuration.solidAtomsOnZoom=Solid atoms on zoom
+avogadro.configuration.showAtomHoverLabel=Show atom hover label
+avogadro.configuration.confirmLargeCrystals=Confirm large crystal previews
 avogadro.configuration.atomRevealZoom=Atomic detail reveal zoom
 
 # =============================================================================
@@ -283,7 +295,7 @@ avogadro.configuration.atomRevealZoom=Atomic detail reveal zoom
 avogadro.configuration.periodicTable.enableCrafting=Enable periodic-table poster
 avogadro.config.glowingPainting=Glowing periodic-table painting
 
-avogadro.configuration.elements.autoLoadElements=Automatically add element samples
+avogadro.configuration.elements.autoLoadElements=Enable elements and atomic viewers
 avogadro.configuration.elements.autoLoadIsotopes=Automatically add isotope samples
 
 # =============================================================================
@@ -293,6 +305,19 @@ avogadro.configuration.performanceMode=Performance Mode
 avogadro.configuration.performanceMode.tooltip=Smooth Gameplay (default) spreads capture work over game frames. Fastest Export prioritizes completion speed and may cause stutter. Both keep the same geometry, image quality, frame count and duration. Changes apply on the next render frame.
 avogadro.network.export=Export GIF
 avogadro.configuration.theme=UI theme
+avogadro.configuration.cardWidth=Card width
+avogadro.configuration.cardWidth.tooltip=Width of molecule cards in the recipe browser (180-300 GUI pixels). Reopen the recipe browser after changing the layout.
+avogadro.configuration.cardModelHeight=Model preview height
+avogadro.configuration.cardModelHeight.tooltip=Height reserved below the name and formula for the molecule preview (48-128 GUI pixels).
+avogadro.configuration.cardNameLines=Visible name lines
+avogadro.configuration.cardNameLines.tooltip=Number of wrapped name lines shown (1-4). Hover and scroll over a long name to read its remaining lines; the full name is also in its tooltip.
+avogadro.configuration.cardFormulaLines=Visible formula lines
+avogadro.configuration.cardFormulaLines.tooltip=Number of wrapped formula lines shown (1-4). Hover and scroll over a long formula to read its remaining lines. Formulas never shrink to fit their length.
+avogadro.configuration.cardNameScale=Name text size
+avogadro.configuration.cardNameScale.tooltip=Recipe-browser name text size (1-1.5). Independent of tooltip and examiner text. Long names wrap at this size.
+avogadro.configuration.cardFormulaScale=Formula text size
+avogadro.configuration.cardFormulaScale.tooltip=Recipe-browser formula text size (1-1.5). Independent of name size and formula length.
+avogadro.molecules.scroll_text=Scroll here to read more.
 avogadro.configuration.themeCreator=Open Theme Creator…
 avogadro.configuration.theme.tooltip=Click a theme to apply it immediately. Add JSON files to config/avogadro/themes and reopen Mod Options to discover them.
 avogadro.network.parameters=Parameters
@@ -310,8 +335,10 @@ avogadro.network.successful=Successful realization
 avogadro.network.seed_value=Seed: %s
 avogadro.network.counts=%s atoms, %s bonds
 avogadro.theme.choose=Choose colors for Avogadro menus
+avogadro.configuration.posterBrightness=Wall poster brightness
+avogadro.configuration.posterBrightness.tooltip=Client-only wall material brightness before lighting. Used with shaders off, unrecognized shader packs, or shader profiles disabled. GUI colors are unchanged. Default: 0.75.
 avogadro.configuration.glowingPainting=Full-bright wall posters
-avogadro.configuration.glowingPainting.tooltip=Keep wall-mounted periodic tables bright in dark rooms. Posters do not emit light.
+avogadro.configuration.glowingPainting.tooltip=Keep wall posters bright and readable. With Demonica, artwork skips shader color grading and blur. Turn off to use world lighting. Posters do not emit light.
 avogadro.configuration.separateCrystalTab=Separate crystal tab
 avogadro.configuration.separateCrystalTab.tooltip=Show crystal samples in their own creative tab. Requires restart.
 avogadro.configuration.separatePolymerTab.tooltip=Show polymer and polymer-network samples in their own creative tab. Requires restart.
@@ -326,7 +353,11 @@ avogadro.configuration.atomFps.tooltip=Default atomic export frame rate. GIF sup
 avogadro.configuration.atomTextScale.tooltip=Size of titles and labels in atomic exports. Minimum: 0.75x. Maximum: 1.5x.
 avogadro.configuration.atomRevealZoom.tooltip=Zoom at which solid atom balls begin to fade and reveal their internal parts. They become fully transparent one zoom unit later.
 avogadro.configuration.viewerFps.tooltip=Frame limit for Avogadro viewers. Zero follows the active monitor refresh rate. This does not change export timing or Minecraft settings.
-avogadro.configuration.elements.autoLoadElements.tooltip=Add samples for the 118 elements using their reference isotopes. Requires restart.
+avogadro.configuration.offscreenFps.tooltip=Frame limit for popped-out Avogadro viewers. Zero uses the in-game viewer limit. Actual FPS depends on Minecraft and your hardware.
+avogadro.configuration.solidAtomsOnZoom.tooltip=Keep atoms solid when zooming into a compound. Select an individual atom to inspect its internal parts.
+avogadro.configuration.showAtomHoverLabel.tooltip=Show the atom symbol, number, and any stereochemistry when pointing at an atom in a compound viewer.
+avogadro.configuration.confirmLargeCrystals.tooltip=Ask before loading crystals with four or more cells per axis. The preview atom limit still applies when this is off.
+avogadro.configuration.elements.autoLoadElements.tooltip=Enable element samples, atomic viewers and the periodic-table item and painting. Disabling this removes their registration on restart.
 avogadro.configuration.elements.autoLoadIsotopes.tooltip=Add samples for all 3339 cataloged isotopes. Independent of element samples. Requires restart.
 avogadro.configuration.periodicTable.enableCrafting.tooltip=Enable the poster recipe and show the item in creative tabs and HEI. Existing posters still work when disabled. Requires restart.
 avogadro.examiner.structure=%s · %s atoms · %s bonds
@@ -341,3 +372,87 @@ avogadro.theme.sort=Sort: %s
 avogadro.theme.order.rainbow=Rainbow
 avogadro.theme.order.name=Name
 avogadro.theme.order.brightness=Brightness
+
+# UI preparation caches
+avogadro.configuration.category.caching=UI caching
+avogadro.configuration.uiCacheEnabled=Reuse prepared UI models
+avogadro.configuration.uiCacheEnabled.tooltip=Keep completed model preparation for quicker reopening. Turning this off still allows temporary buffers needed for the current draw.
+avogadro.configuration.uiCacheMemoryMiB=Preview memory limit (MiB)
+avogadro.configuration.uiCacheMemoryMiB.tooltip=Shared CPU preview retention budget. Least recently used entries leave first. Crystal and GPU caches also have separate safety limits.
+avogadro.configuration.uiCacheEntries=Maximum cached entries
+avogadro.configuration.uiCacheEntries.tooltip=Maximum completed entries in memory and on disk. Oldest used entries are evicted first.
+avogadro.configuration.uiCachePersist=Keep geometry between game sessions
+avogadro.configuration.uiCachePersist.tooltip=Save disposable prepared geometry in cache/avogadro/ui. No cameras, world data, item associations or GPU handles are saved.
+avogadro.configuration.uiCacheDiskMiB=Geometry disk limit (MiB)
+avogadro.configuration.uiCacheDiskMiB.tooltip=Maximum disk cache size. Oldest used files are removed when full. Invalid files are rebuilt automatically.
+avogadro.configuration.uiCacheClearWorldLeave=Clear when leaving a world
+avogadro.configuration.uiCacheClearWorldLeave.tooltip=Clear retained UI preparation and disk geometry when a client world unloads or disconnects. Includes dimension changes.
+avogadro.configuration.uiCacheClearWorldLoad=Clear when loading a world
+avogadro.configuration.uiCacheClearWorldLoad.tooltip=Clear retained UI preparation and disk geometry when a client world loads. Includes dimension changes.
+avogadro.configuration.uiCacheClearGameClose=Clear when closing Minecraft
+avogadro.configuration.uiCacheClearGameClose.tooltip=Delete disk geometry on a normal shutdown. Memory always disappears at exit. A crash or forced stop may skip cleanup.
+avogadro.configuration.uiCacheClearGameOpen=Clear when starting Minecraft
+avogadro.configuration.uiCacheClearGameOpen.tooltip=Delete disk geometry at client startup. Enable this for session-only warm previews even after an abnormal shutdown.
+
+avogadro.configuration.categoryFlashColor=Category flash color
+avogadro.configuration.categoryFlashColor.tooltip=Symbol highlight color for category clicks in the table screen and wall posters. Enter #RRGGBB, for example #FF0000 for red.
+avogadro.configuration.categoryFlashCount=Category flash count
+avogadro.configuration.categoryFlashCount.tooltip=Number of pulses after clicking a category (0-20). Set to 0 to disable the highlight. Changes apply to the next click.
+avogadro.configuration.categoryFlashMillis=Category pulse duration (ms)
+avogadro.configuration.categoryFlashMillis.tooltip=Time for one complete fade in and out, in milliseconds (20-5000). Lower values flash faster. Changes apply to the next click.
+
+
+avogadro.configuration.worldHud.allowTopCeHeaderCentering=Allow TOP:CE header centering
+avogadro.configuration.worldHud.allowTopCeHeaderCentering.tooltip=Allow the item icon, item name and mod name to move right when other rows are wider. Off keeps all headers left-aligned. Only available with The One Probe Community Edition.
+
+avogadro.configuration.meshMinSegments=Minimum mesh detail
+avogadro.configuration.meshMinSegments.tooltip=Radial segments for small previews. Values select bounded tiers: 8, 16, 32, 64, or 128. Intermediate values round down; the maximum takes precedence.
+avogadro.configuration.meshMaxSegments=Maximum mesh detail
+avogadro.configuration.meshMaxSegments.tooltip=Radial segments for enlarged previews and exports: 8, 16, 32, 64, or 128. Higher values smooth atom/bond joins but use more GPU work and cached geometry. No atoms or bonds are removed.
+avogadro.configuration.meshPixelError=Mesh edge tolerance (pixels)
+avogadro.configuration.meshPixelError.tooltip=Target silhouette error in physical pixels. Smaller values choose finer cached meshes sooner, between the configured minimum and maximum.
+avogadro.configuration.previewAntialiasing=Preview antialiasing
+avogadro.configuration.previewAntialiasing.tooltip=Smooth molecule and atom preview edges using a separate multisample target. Unsupported hardware uses ordinary rendering.
+avogadro.configuration.previewSamples=Antialiasing samples
+avogadro.configuration.previewSamples.tooltip=Requested samples per pixel (2, 4, or 8). The graphics driver may support fewer. This does not change image dimensions.
+
+avogadro.configuration.showItemSlots=Show item slots
+avogadro.configuration.showItemSlots.tooltip=Show associated items in HEI molecule cards. Without a slot, titles move left and formulas move up. Individual molecule definitions can override this preference.
+
+avogadro.configuration.droppedItemTilt=Dropped molecule item tilt
+avogadro.configuration.droppedItemTilt.tooltip=Pitch in degrees for dropped molecule items. Zero keeps them upright; held items and frames keep their normal pose.
+avogadro.configuration.randomDroppedItemTilt=Random dropped item tilt
+avogadro.configuration.randomDroppedItemTilt.tooltip=Choose a stable tilt for each dropped stack within the configured range.
+avogadro.configuration.droppedItemTiltMin=Minimum random tilt
+avogadro.configuration.droppedItemTiltMin.tooltip=Lower tilt bound in degrees. Reversed endpoints are accepted.
+avogadro.configuration.droppedItemTiltMax=Maximum random tilt
+avogadro.configuration.droppedItemTiltMax.tooltip=Upper tilt bound in degrees. Equal endpoints give a fixed tilt.
+
+avogadro.examiner.minimum_size=This viewer needs at least %s × %s GUI pixels. Enlarge the window or choose a smaller UI scale.
+
+avogadro.configuration.tableItemBrightness=Table item brightness
+avogadro.configuration.tableItemBrightness.tooltip=Client-only brightness for held, dropped and framed table items. Independent of wall posters. Default: 0.85.
+avogadro.configuration.shaderBrightnessProfiles=Use shader brightness profiles
+avogadro.configuration.shaderBrightnessProfiles.tooltip=Use the matching BSL, Reimagined or Unbound wall/item settings, including Euphoria variants. Disabled uses the general wall and item values.
+avogadro.configuration.reimaginedWallBrightness=Reimagined wall brightness
+avogadro.configuration.reimaginedWallBrightness.tooltip=Client-only wall brightness for Complementary Reimagined and its Euphoria variants. Default: 0.60.
+avogadro.configuration.reimaginedItemBrightness=Reimagined item brightness
+avogadro.configuration.reimaginedItemBrightness.tooltip=Client-only table item brightness for Complementary Reimagined and its Euphoria variants. Default: 0.80.
+avogadro.configuration.unboundWallBrightness=Unbound wall brightness
+avogadro.configuration.unboundWallBrightness.tooltip=Client-only wall brightness for Complementary Unbound and its Euphoria variants. Default: 0.65.
+avogadro.configuration.unboundItemBrightness=Unbound item brightness
+avogadro.configuration.unboundItemBrightness.tooltip=Client-only table item brightness for Complementary Unbound and its Euphoria variants. Default: 0.80.
+
+avogadro.configuration.bslWallBrightness=BSL wall brightness
+avogadro.configuration.bslWallBrightness.tooltip=Client-only wall brightness for BSL. Default: 1.0, preserving the original material brightness.
+avogadro.configuration.bslItemBrightness=BSL item brightness
+avogadro.configuration.bslItemBrightness.tooltip=Client-only table item brightness for BSL. Default: 1.0.
+
+avogadro.configuration.preloadModels=Preload molecule models
+avogadro.configuration.preloadModels.tooltip=Prepare the current catalog before showing model menus, including on the first launch. Uses extra startup time and GPU memory. Reloads and palette changes prepare it again.
+avogadro.configuration.preloadMemoryMiB=Preload memory (MiB)
+avogadro.configuration.preloadMemoryMiB.tooltip=GPU budget for the retained catalog. If the models do not fit, loading stops with an option to continue with on-demand rendering.
+avogadro.preload.title=Preparing molecule models
+avogadro.preload.progress=%s / %s ready
+avogadro.preload.continue=Continue with on-demand rendering
+avogadro.preload.failed=Models did not fit or could not be prepared. See the game log.

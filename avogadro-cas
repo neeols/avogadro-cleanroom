@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+base=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ ! -f "$base/build/cas/java.args" ]; then sh "$base/gradlew" -p "$base" installCas --quiet; fi
+exec "$(cat "$base/build/cas/java-path.txt")" @"$base/build/cas/java.args" io.github.wurtzitane.avogadro.cas.CasCli "$@"

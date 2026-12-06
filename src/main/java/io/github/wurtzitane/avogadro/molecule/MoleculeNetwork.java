@@ -39,6 +39,26 @@ public final class MoleculeNetwork {
     /** Thread-safe assembler instance for incoming client packet chunks. */
     private static final Assembler ASSEMBLER = new Assembler();
 
+    /** Disconnect invalidates decoded data as well as partial transfers. */
+    private static long clientGeneration;
+
+    /** Returns the connection token for scheduling client publication. */
+    public static long clientGeneration() {
+        synchronized (ASSEMBLER) {
+            return clientGeneration;
+        }
+    }
+
+    /** Releases incomplete transfers after thirty seconds without a chunk. */
+    public static void tickClient() {
+        synchronized (ASSEMBLER) {
+            if (ASSEMBLER.buffer != null && System.nanoTime() - ASSEMBLER.lastChunk > 30_000_000_000L) {
+                ASSEMBLER.reset();
+                Avogadro.LOGGER.warn("Molecule transfer timed out; previous definitions retained");
+            }
+        }
+    }
+
     private MoleculeNetwork() {}
 
     /** Registers network message handlers and packet channels on the client side. */
@@ -49,6 +69,7 @@ public final class MoleculeNetwork {
     /** Resets the client-side assembler state safely within a synchronization block. */
     public static void resetClient() {
         synchronized (ASSEMBLER) {
+            clientGeneration++;
             ASSEMBLER.reset();
         }
     }
@@ -57,7 +78,7 @@ public final class MoleculeNetwork {
      * Sends encoded molecule resource data to a specific player if they have the client mod installed.
      *
      * @param player target player entity
-     * @param data molecule resource data instance
+     * @param data molecule resource data
      */
     public static void sendTo(EntityPlayerMP player, MoleculeResources.Data data) {
         if (!hasClientMod(player))
@@ -210,18 +231,20 @@ public final class MoleculeNetwork {
          * Handles incoming chunk packets, reassembling complete molecule data or catching errors.
          *
          * @param message incoming chunk message
-         * @param context message context instance
+         * @param context message context
          * @return response message, or {@code null}
          */
         @Override
         public IMessage onMessage(Chunk message, MessageContext context) {
             try {
                 MoleculeResources.Data data;
+                long generation;
                 synchronized (ASSEMBLER) {
+                    generation = clientGeneration;
                     data = ASSEMBLER.accept(message);
                 }
                 if (data != null) {
-                    Avogadro.proxy.applyServerData(data);
+                    Avogadro.proxy.applyServerData(data, generation);
                 }
             } catch (IOException | IllegalArgumentException e) {
                 resetClient();
@@ -246,6 +269,9 @@ public final class MoleculeNetwork {
         /** Byte array output stream buffer for accumulating chunk data. */
         private ByteArrayOutputStream buffer;
 
+        /** Monotonic time of the last accepted chunk. */
+        private long lastChunk;
+
         /** Resets the assembler state completely. */
         void reset() {
             revision = -1;
@@ -262,6 +288,7 @@ public final class MoleculeNetwork {
          * @throws IOException if out-of-order transfers or size limits occur
          */
         MoleculeResources.Data accept(Chunk chunk) throws IOException {
+            lastChunk = System.nanoTime();
             if (chunk.index == 0) {
                 revision = chunk.revision;
                 count = chunk.count;

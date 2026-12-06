@@ -22,6 +22,12 @@ import mcjty.theoneprobe.apiimpl.ProbeInfo;
 /** Temporary client elements use the host's layout and never enter its network protocol. */
 public final class ProbeHud {
 
+    /** Detects TOP:CE without linking its optional classes on other TOP installations. */
+    public static boolean communityEdition() {
+        return ProbeHud.class.getClassLoader()
+                .getResource("mcjty/theoneprobe/rendering/ProbeInfoColumnLayout.class") != null;
+    }
+
     /** Table label element instance for entity probes. */
     private static IElement tableLabel;
 
@@ -88,7 +94,7 @@ public final class ProbeHud {
      *
      * @param dimension world dimension ID
      * @param pos block position
-     * @param info probe info instance
+     * @param info native probe reply being drawn
      */
     public static void registered(int dimension, BlockPos pos, ProbeInfo info) {
         if (pos == null || info == null || Minecraft.getMinecraft().world == null)
@@ -106,34 +112,53 @@ public final class ProbeHud {
     /**
      * Returns or creates the molecule HUD element for the active probe target.
      *
-     * @param info probe info instance
+     * @param info native probe reply being drawn
      * @param cache cache mapping dimension and position to probe info entries
      * @return constructed {@link IElement}, or {@code null}
      */
     public static IElement element(ProbeInfo info, Map<Pair<Integer, BlockPos>, Pair<Long, ProbeInfo>> cache) {
         if (tableLabel != null)
             return tableLabel;
+        if (!matchesCurrent(info, cache))
+            return null;
+        Target target = TARGET.get();
+        MoleculeDef definition = WorldHudController.match(target.world, target.pos, target.hit, null);
+        if (definition == null || !definition.presentation().worldHud())
+            return null;
+        target.drawing = true;
+        return new MoleculeElement(definition, Config.TOOLTIP_SIZE.get());
+    }
+
+    /**
+     * Checks that the native reply belongs to the current target before adding a molecule.
+     *
+     * @param info native server-provided information
+     * @param cache host cache indexed by dimension and block position
+     * @return whether this data belongs to the current scoped target
+     */
+    public static boolean matchesCurrent(ProbeInfo info, Map<Pair<Integer, BlockPos>, Pair<Long, ProbeInfo>> cache) {
+        return WorldHudController.active(Config.HudProvider.PROBE) && presentationMatches(info, cache);
+    }
+
+    /** Validates reply origin independently of the molecule hotkey. */
+    public static boolean presentationMatches(ProbeInfo info,
+            Map<Pair<Integer, BlockPos>, Pair<Long, ProbeInfo>> cache) {
         Target target = TARGET.get();
         if (target == null || target.drawing || target.world != Minecraft.getMinecraft().world
-                || target.generation != WorldHudController.generation()
-                || !WorldHudController.active(Config.HudProvider.PROBE))
-            return null;
+                || target.generation != WorldHudController.generation() || !target.world.isBlockLoaded(target.pos))
+            return false;
         int dimension = target.world.provider.getDimension();
         Pair<Long, ProbeInfo> entry = cache.get(Pair.of(dimension, target.pos));
         if (entry == null || entry.getRight() != info)
-            return null;
+            return false;
         Origin origin;
         synchronized (ORIGINS) {
             origin = ORIGINS.get(info);
         }
         if (origin == null || origin.generation != target.generation || origin.dimension != dimension
                 || !origin.pos.equals(target.pos))
-            return null;
-        MoleculeDef definition = WorldHudController.match(target.world, target.pos, target.hit, null);
-        if (definition == null)
-            return null;
-        target.drawing = true;
-        return new MoleculeElement(definition, Config.TOOLTIP_SIZE.get());
+            return false;
+        return true;
     }
 
     /** Clears the drawing state flag on the current probe target once finished. */
@@ -144,7 +169,7 @@ public final class ProbeHud {
     }
 
     /**
-     * Record representing the origin context for a probe info registration.
+     * Identifies the world and block that supplied a cached probe reply.
      *
      * @param generation world generation counter
      * @param dimension world dimension ID
@@ -164,7 +189,7 @@ public final class ProbeHud {
         /**
          * Creates a target context.
          *
-         * @param world world instance
+         * @param world world
          * @param hit ray trace result
          * @param pos block position
          * @param generation world generation counter
@@ -188,7 +213,7 @@ public final class ProbeHud {
         /**
          * Returns element width in pixels.
          *
-         * @return width integer value
+         * @return width in GUI units
          */
         @Override
         public int getWidth() {
@@ -198,7 +223,7 @@ public final class ProbeHud {
         /**
          * Returns element height in pixels.
          *
-         * @return height integer value
+         * @return height in GUI units
          */
         @Override
         public int getHeight() {
@@ -213,7 +238,8 @@ public final class ProbeHud {
          */
         @Override
         public void render(int x, int y) {
-            MoleculeTooltips.draw(definition, x + 12, y + 6, size);
+            io.github.wurtzitane.avogadro.client.ProbeMoleculeReveal.draw(x, y, getWidth(), getHeight(),
+                    () -> MoleculeTooltips.draw(definition, x + 12, y + 6, size));
         }
 
         /**

@@ -21,11 +21,11 @@ import java.util.zip.GZIPOutputStream;
 
 import net.minecraft.util.ResourceLocation;
 
-/** Protocol 3 carries raw JSON and requires chirality-aware clients. */
+/** Protocol 5 carries raw JSON and requires clients that support molecule display settings and chirality. */
 public final class MoleculeSync {
 
-    /** Protocol version integer identifier. */
-    public static final int PROTOCOL = 3;
+    /** Protocol 5 requires clients that understand synchronized molecule display settings. */
+    public static final int PROTOCOL = 6;
 
     /** Maximum allowed byte size for compressed snapshots (8 MiB). */
     public static final int MAX_BYTES = 8 * 1024 * 1024;
@@ -39,9 +39,107 @@ public final class MoleculeSync {
     private MoleculeSync() {}
 
     /**
-     * Encodes molecule resource data into a compressed byte array using protocol 3.
+     * Measured combined snapshot, including UTF-8 identifiers, length prefixes and the protocol header.
      *
-     * @param data molecule resource data instance
+     * @param uncompressedBytes complete serialized bytes before GZIP
+     * @param compressedBytes complete GZIP bytes
+     * @param molecules number of selected molecule definitions
+     * @param itemTags number of item-tag definitions
+     * @param fluidTags number of fluid-tag definitions
+     * @param problems limits exceeded by this collection; an empty list means it fits
+     */
+    public record Budget(long uncompressedBytes, long compressedBytes, int molecules, int itemTags, int fluidTags,
+            java.util.List<String> problems) {
+        /** Retains an immutable validation report. */
+        public Budget {
+            problems = java.util.List.copyOf(problems);
+        }
+
+        /** Whether the measured collection can be sent using this protocol. */
+        public boolean fits() {
+            return problems.isEmpty();
+        }
+
+        /** Human-readable sizes and counts for author checks and operator commands. */
+        public String summary() {
+            return molecules + " molecules, " + itemTags + " item tags, " + fluidTags + " fluid tags; serialized "
+                    + uncompressedBytes + "/" + MAX_BYTES + " bytes; compressed " + compressedBytes + "/" + MAX_BYTES
+                    + " bytes" + (fits() ? "; fits" : "; " + String.join("; ", problems));
+        }
+    }
+
+    /**
+     * Measures an entire merged collection without publishing it or retaining a compressed copy. Unlike encode, this
+     * continues counting after the snapshot limit so authors see the actual total and every exceeded entry limit.
+     * Individual strings are still processed one at a time; the result is not an estimate of ZIP file sizes.
+     *
+     * @param data selected raw definitions and dictionaries after overrides and rules
+     * @return actual wire sizes and validation problems
+     * @throws IOException if compression fails
+     */
+    public static Budget measure(MoleculeResources.Data data) throws IOException {
+        var problems = new java.util.ArrayList<String>();
+        var compressed = new CountingOutputStream(OutputStream.nullOutputStream());
+        var raw = new CountingOutputStream(new GZIPOutputStream(compressed));
+        try (var out = new DataOutputStream(raw)) {
+            out.writeInt(PROTOCOL);
+            var maps = java.util.List.of(data.molecules(), data.itemTags(), data.fluidTags());
+            var names = java.util.List.of("molecules", "item tags", "fluid tags");
+            for (int i = 0; i < maps.size(); i++) {
+                var map = maps.get(i);
+                if (map.size() > MAX_ENTRIES)
+                    problems.add(names.get(i) + " exceeds " + MAX_ENTRIES + " entries (" + map.size() + ")");
+                out.writeInt(map.size());
+                for (var entry : map.entrySet()) {
+                    byte[] id = entry.getKey().toString().getBytes(StandardCharsets.UTF_8);
+                    byte[] json = entry.getValue().getBytes(StandardCharsets.UTF_8);
+                    if (id.length > MAX_IDENTIFIER_BYTES)
+                        problems.add("Identifier too long: " + entry.getKey());
+                    if (json.length > MoleculeResources.MAX_FILE_BYTES)
+                        problems.add("Definition exceeds 256 KiB: " + entry.getKey());
+                    out.writeInt(id.length);
+                    out.write(id);
+                    out.writeInt(json.length);
+                    out.write(json);
+                }
+            }
+        }
+        if (raw.count > MAX_BYTES)
+            problems.add("Serialized snapshot exceeds 8 MiB");
+        if (compressed.count > MAX_BYTES)
+            problems.add("Compressed snapshot exceeds 8 MiB");
+        return new Budget(raw.count, compressed.count, data.molecules().size(), data.itemTags().size(),
+                data.fluidTags().size(), problems);
+    }
+
+    /** Counts actual bytes at either side of compression without retaining the output. */
+    private static final class CountingOutputStream extends FilterOutputStream {
+        /** Number of bytes written to this stream. */
+        private long count;
+        /** Wraps the next stage of the measurement pipeline. */
+        private CountingOutputStream(OutputStream target) {
+            super(target);
+        }
+
+        /** Counts a single byte. */
+        @Override
+        public void write(int value) throws IOException {
+            out.write(value);
+            count++;
+        }
+
+        /** Counts a byte range without the per-byte FilterOutputStream fallback. */
+        @Override
+        public void write(byte[] bytes, int offset, int length) throws IOException {
+            out.write(bytes, offset, length);
+            count += length;
+        }
+    }
+
+    /**
+     * Encodes molecule resource data into a compressed byte array using the current protocol.
+     *
+     * @param data molecule resource data
      * @return compressed byte array payload
      * @throws IOException if encoding or compression exceeds size limits
      */
@@ -76,7 +174,8 @@ public final class MoleculeSync {
                 new LimitedInputStream(new GZIPInputStream(new ByteArrayInputStream(bytes)))))) {
             int remoteProtocol = in.readInt();
             if (remoteProtocol != PROTOCOL) {
-                throw new IOException("Incompatible Avogadro data protocol " + remoteProtocol + " (expected " + PROTOCOL + "); install the same Avogadro build on client and server");
+                throw new IOException("Incompatible Avogadro data protocol " + remoteProtocol + " (expected " + PROTOCOL
+                        + "); install the same Avogadro build on client and server");
             }
             MoleculeResources.Data result = new MoleculeResources.Data(readMap(in), readMap(in), readMap(in));
             if (in.read() != -1) {

@@ -1,6 +1,7 @@
 package io.github.wurtzitane.avogadro.client;
 
 import io.github.wurtzitane.avogadro.theme.ThemeDefinition;
+
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.GlStateManager;
 
@@ -11,7 +12,7 @@ final class ThemeSwatch {
     /** Uses the normal drawing helpers and candidate colors; the active theme remains unchanged. */
     static void draw(ThemeDefinition.Compiled theme, int x, int y, int width, int height) {
         try (var ignored = UiThemes.preview(theme)) {
-            Gui.drawRect(x, y, x + width, y + height, StructureStyle.BORDER());
+            StructureStyle.drawBorder(x, y, x + width, y + height, StructureStyle.BORDER());
             Gui.drawRect(x + 1, y + 1, x + width - 1, y + height - 1, StructureStyle.PANEL());
             Gui.drawRect(x + 4, y + 13, x + width - 4, y + height - 4, StructureStyle.PAPER());
             PixelFont.renderer().drawString("Aa", x + 5, y + 3, UiThemes.color("text.title", StructureStyle.INK));
@@ -30,7 +31,8 @@ final class ThemeSwatch {
     }
 
     private static void button(int x, int y, int width, int height, String state) {
-        Gui.drawRect(x, y, x + width, y + height, UiThemes.color("button." + state + "border", StructureStyle.BORDER));
+        StructureStyle.drawBorder(x, y, x + width, y + height,
+                UiThemes.color("button." + state + "border", StructureStyle.BORDER));
         Gui.drawRect(x + 1, y + 1, x + width - 1, y + height - 1,
                 UiThemes.color("button." + state + "background", StructureStyle.SURFACE));
         var font = PixelFont.renderer();

@@ -80,7 +80,8 @@ public final class MoleculeWeight {
      */
     public static Result calculate(MoleculeStructure structure) {
         if (structure.atoms().stream().anyMatch(atom -> atom.element().symbol().equals("*")))
-            throw new IllegalArgumentException("Unresolved external groups have no molecular mass; resolve every R-group first");
+            throw new IllegalArgumentException(
+                    "Unresolved external groups have no molecular mass; resolve every R-group first");
         return calculate(composition(structure));
     }
 
@@ -148,7 +149,8 @@ public final class MoleculeWeight {
     public static Map<String, Long> composition(MoleculeStructure structure) {
         Map<String, Long> result = new TreeMap<>();
         for (var atom : structure.atoms()) {
-            if (atom.element().symbol().equals("*")) continue;
+            if (atom.element().symbol().equals("*"))
+                continue;
             result.merge(atom.element().symbol(), 1L, Long::sum);
         }
         return Collections.unmodifiableMap(result);

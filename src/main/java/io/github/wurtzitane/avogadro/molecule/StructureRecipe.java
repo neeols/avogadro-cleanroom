@@ -147,7 +147,7 @@ public final class StructureRecipe {
     /**
      * Reads and configures unit cell vectors and link rules into a structure builder.
      *
-     * @param builder structure builder instance
+     * @param builder structure builder
      * @param cell cell JSON object
      */
     private static void readCell(StructureBuilder builder, JsonObject cell) {
@@ -176,7 +176,7 @@ public final class StructureRecipe {
     /**
      * Applies a structural modification operation on a fragment.
      *
-     * @param fragment structure fragment instance
+     * @param fragment structure fragment
      * @param operation operation JSON object
      * @param depth recursion depth integer
      * @return modified {@link StructureFragment}
@@ -186,8 +186,8 @@ public final class StructureRecipe {
         return switch (name) {
             case "constrain" -> {
                 fields(operation, name, "op", "constraints");
-                yield io.github.wurtzitane.avogadro.api.StructureConstraints.fromJson(
-                        array(required(operation, "constraints"), "constraints", 0, 64)).apply(fragment);
+                yield io.github.wurtzitane.avogadro.api.StructureConstraints
+                        .fromJson(array(required(operation, "constraints"), "constraints", 0, 64)).apply(fragment);
             }
             case "translate" -> {
                 fields(operation, name, "op", "by");
@@ -428,8 +428,8 @@ public final class StructureRecipe {
      *
      * @param value JSON element
      * @param path path string for error reporting
-     * @param minimum minimum allowed integer value
-     * @param maximum maximum allowed integer value
+     * @param minimum inclusive lower bound
+     * @param maximum inclusive upper bound
      * @return integer value
      * @throws IllegalArgumentException if out of bounds or non-integer
      */

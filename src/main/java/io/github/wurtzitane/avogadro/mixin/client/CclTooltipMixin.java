@@ -48,7 +48,7 @@ public abstract class CclTooltipMixin {
     /**
      * Wraps event bus post calls to intercept render tooltip pre and post text events.
      *
-     * @param bus event bus instance
+     * @param bus event bus
      * @param event event being posted
      * @param original original operation invocation
      * @return {@code true} if event was canceled, {@code false} otherwise

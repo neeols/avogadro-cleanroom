@@ -23,10 +23,42 @@ public final class PeriodicTableLayout {
     /** Gap spacing units between main periodic table series rows. */
     public static final float SERIES_GAP = .4f;
 
+    /** Legend order shared by painting and hit testing. */
+    static final List<String> CATEGORIES = List.of("alkali", "alkaline", "transition", "metal", "metalloid", "nonmetal",
+            "halogen", "noble", "rare-earth", "actinoid");
+
     private PeriodicTableLayout() {}
 
+    /** Clickable category row, including its swatch and label; no hover decoration is drawn. */
+    static Rect legendEntry(Layout layout, int index) {
+        float size = layout.cellSize();
+        int column = index / 5, row = index % 5;
+        // Fill each row's pitch, including the space above and below its text.
+        return new Rect(layout.legend().x() + column * size * 4.48f, layout.legend().y() + (row * .49f - .075f) * size,
+                size * (column == 0 ? 4.48f : 3.9f), size * .49f);
+    }
+
+    /** Outer grid bounds add the missing half-border without shrinking the colored cell interior. */
+    static Rect borderBounds(Layout layout, Cell cell, float line) {
+        var box = cell.bounds();
+        boolean left = false, right = false, top = false, bottom = false;
+        for (var other : layout.cells()) {
+            if (other.row() == cell.row()) {
+                left |= other.column() == cell.column() - 1;
+                right |= other.column() == cell.column() + 1;
+            }
+            if (other.column() == cell.column()) {
+                top |= other.row() == cell.row() - 1 && cell.row() != 7;
+                bottom |= other.row() == cell.row() + 1 && cell.row() != 6;
+            }
+        }
+        float x = left ? 0 : line, y = top ? 0 : line;
+        return new Rect(box.x() - x, box.y() - y, box.width() + x + (right ? 0 : line),
+                box.height() + y + (bottom ? 0 : line));
+    }
+
     /**
-     * Record representing a 2D rectangular screen boundary.
+     * A rectangular region used for periodic-table layout and hit testing.
      *
      * @param x x coordinate of the top-left corner
      * @param y y coordinate of the top-left corner
@@ -48,7 +80,7 @@ public final class PeriodicTableLayout {
     }
 
     /**
-     * Record representing an individual element cell within the periodic table layout.
+     * An element and the screen region occupied by its table cell.
      *
      * @param atomicNumber atomic number of the element
      * @param column grid column index
@@ -71,7 +103,7 @@ public final class PeriodicTableLayout {
      */
     public record Layout(int width, int height, float left, float top, float cellSize, List<Cell> cells, Rect legend) {
 
-        /** Compact constructor copying and immunizing the cell list collection. */
+        /** Copies the cell list so later caller changes cannot alter this layout. */
         public Layout {
             cells = List.copyOf(cells);
         }
@@ -103,6 +135,25 @@ public final class PeriodicTableLayout {
                 if (cell.bounds.contains(x, y))
                     return cell.atomicNumber;
             return -1;
+        }
+
+        /**
+         * Returns the legend category at a point in layout coordinates.
+         *
+         * @param x horizontal coordinate
+         * @param y vertical coordinate
+         * @return category ID, or {@code null} outside a category row
+         */
+        public String categoryAt(float x, float y) {
+            for (int index = 0; index < CATEGORIES.size(); index++)
+                if (legendEntry(this, index).contains(x, y))
+                    return CATEGORIES.get(index);
+            for (int row = 7; row <= 8; row++) {
+                Rect label = new Rect(x(GRID_LEFT), y(GRID_TOP + row + SERIES_GAP), cellSize * 3, cellSize);
+                if (label.contains(x, y))
+                    return row == 7 ? "rare-earth" : "actinoid";
+            }
+            return null;
         }
 
         /**

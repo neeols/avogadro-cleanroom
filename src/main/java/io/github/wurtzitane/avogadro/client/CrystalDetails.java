@@ -25,7 +25,7 @@ final class CrystalDetails extends StructureProperties<CrystalDetails> {
      *
      * @param definition molecule definition
      * @param cell crystal cell configuration
-     * @param view crystal viewport instance
+     * @param view crystal viewport
      */
     CrystalDetails(MoleculeDef definition, CrystalCell cell, CrystalViewport view) {
         this.definition = definition;
@@ -49,7 +49,11 @@ final class CrystalDetails extends StructureProperties<CrystalDetails> {
         heading(rows, "formula_heading");
         rows.paragraph(ChemicalFormula.display(definition.formula()), StructureStyle.INK());
         rows.y += 2;
-        rows.paragraph(MoleculeWeight.calculate(definition).molarMassText(), StructureStyle.MUTED());
+        try {
+            rows.paragraph(MoleculeWeight.calculate(definition).molarMassText(), StructureStyle.MUTED());
+        } catch (IllegalArgumentException unavailable) {
+            rows.paragraph("Mass unavailable: " + unavailable.getMessage(), StructureStyle.MUTED());
+        }
         rows.rule();
         heading(rows, "cell_heading");
         rows.paragraph(I18n.format("avogadro.crystal.lengths"), StructureStyle.MUTED());

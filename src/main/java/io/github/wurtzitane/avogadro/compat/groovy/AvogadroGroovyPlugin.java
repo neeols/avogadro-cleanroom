@@ -32,7 +32,7 @@ public final class AvogadroGroovyPlugin implements GroovyPlugin {
     /**
      * Called when compatibility is loaded for the groovy container.
      *
-     * @param container groovy container instance
+     * @param container groovy container
      */
     @Override
     public void onCompatLoaded(GroovyContainer<?> container) {}

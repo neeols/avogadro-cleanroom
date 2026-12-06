@@ -78,12 +78,34 @@ public final class ElementCard {
 
     /** Theme ink for symbols, with separate defaults for dark and light element tiles. */
     public static int symbolColor(int tileColor) {
-        return UiThemes.color("element.symbol." + (isDarkTile(tileColor) ? "light" : "dark"), tileTextColor(tileColor));
+        return readableTileInk(tileColor, UiThemes.color("element.symbol." + (isDarkTile(tileColor) ? "light" : "dark"),
+                tileTextColor(tileColor)));
     }
 
     /** Theme ink for atomic numbers, independent of symbols and tile backgrounds. */
     public static int numberColor(int tileColor) {
-        return UiThemes.color("element.number." + (isDarkTile(tileColor) ? "light" : "dark"), tileTextColor(tileColor));
+        return readableTileInk(tileColor, UiThemes.color("element.number." + (isDarkTile(tileColor) ? "light" : "dark"),
+                tileTextColor(tileColor)));
+    }
+
+    /** Keeps authored text when it contrasts with the tile; otherwise chooses readable black or white. */
+    static int readableTileInk(int tile, int requested) {
+        double background = luminance(tile), foreground = luminance(requested);
+        double ratio = (Math.max(background, foreground) + .05) / (Math.min(background, foreground) + .05);
+        if ((requested >>> 24) >= 128 && ratio >= 4.5)
+            return requested;
+        return (background + .05) / .05 >= 1.05 / (background + .05) ? 0xff000000 : 0xffffffff;
+    }
+
+    /** Relative sRGB luminance for comparing label and tile colors. */
+    private static double luminance(int color) {
+        double sum = 0;
+        double[] weights = {.2126, .7152, .0722};
+        for (int i = 0; i < 3; i++) {
+            double channel = (color >>> (16 - i * 8) & 255) / 255.0;
+            sum += weights[i] * (channel <= .04045 ? channel / 12.92 : Math.pow((channel + .055) / 1.055, 2.4));
+        }
+        return sum;
     }
 
     private static boolean isDarkTile(int color) {
@@ -94,7 +116,9 @@ public final class ElementCard {
     static int tileTextColor(int background) {
         background = UiThemes.originalColor(background);
         int lightness = 299 * (background >>> 16 & 255) + 587 * (background >>> 8 & 255) + 114 * (background & 255);
-        return lightness < 128000 ? UiThemes.color("tile.lightText", 0xFFFFFFFF) : UiThemes.color("tile.darkText", 0xFF3F3A30);
+        return lightness < 128000
+                ? UiThemes.color("tile.lightText", 0xFFFFFFFF)
+                : UiThemes.color("tile.darkText", 0xFF3F3A30);
     }
 
     /**
@@ -199,15 +223,16 @@ public final class ElementCard {
     /** Represents a measured text block container. */
     private record TextBlock(float scale, List<String> lines) {
         int lineHeight() {
-            return (int) Math.ceil(11 * scale);
+            return (int) Math.ceil(font().FONT_HEIGHT * scale);
         }
+
         int height() {
             return lines.size() * lineHeight();
         }
     }
 
     /** Header structure holding name and category text blocks. */
-    private record Header(TextBlock name, int categoryTop, TextBlock category) {
+    private record Header(TextBlock name, int nameTop, int categoryTop, TextBlock category) {
     }
 
     /** Measured configuration block container. */
@@ -215,6 +240,7 @@ public final class ElementCard {
         int lineHeight() {
             return (int) Math.ceil(Math.max(12 * scale, 9 * superscriptScale + 3 * scale));
         }
+
         int height() {
             return lines.size() * lineHeight();
         }
@@ -267,54 +293,53 @@ public final class ElementCard {
     /** Measures and constructs layout metric values. */
     private static Layout measureLayout(String symbol, float textScale, boolean matches, float physicalScale) {
         float bodyScale = pixelScale(textScale, physicalScale);
+        float captionScale = smallerScale(bodyScale, physicalScale);
         float nameScale = Math.min(1.9f, 1.65f * textScale);
 
         String name = matches ? capital(fact(symbol, "name")) : symbol;
-        float singleLineScale = 74f / Math.max(1, font().getStringWidth(name));
-        TextBlock nameBlock = singleLineScale >= 1.2f
-                ? fittedBlock(name, nameScale, 74, physicalScale)
-                : block(name, nameScale, 74, physicalScale);
-        int categoryTop = Math.max(40, 17 + nameBlock.height() + 6);
-        TextBlock category = block(matches ? categoryName(fact(symbol, "category")) : "Custom atom", 1, 74,
+        TextBlock nameBlock = block(name, nameScale, 108, physicalScale);
+        TextBlock category = block(matches ? categoryName(fact(symbol, "category")) : "Custom atom", 1, 108,
                 physicalScale);
-        Header header = new Header(nameBlock, categoryTop, category);
-        TextBlock massHeading = fittedBlock("REFERENCE MASS", .8f, 168, physicalScale);
-        TextBlock configurationHeading = fittedBlock("NEUTRAL ELECTRON CONFIGURATION", .8f, 168, physicalScale);
-        int massCaption = Math.max(102, categoryTop + category.height() + 10);
-        int massTop = massCaption + Math.max(12, massHeading.height() + 3);
-        TextBlock mass = block(matches ? fact(symbol, "mass") : "Not specified", bodyScale, 168, 0);
-        int configurationCaption = Math.max(massCaption + 36, massTop + mass.height() + 10);
-        int configurationTop = configurationCaption + Math.max(15, configurationHeading.height() + 5);
-        Configuration configuration = measuredConfiguration(matches ? configurationText(symbol) : "UNKNOWN", 168,
+        int nameTop = 8 + Math.max(0, (56 - nameBlock.height() - 4 - category.height()) / 2);
+        int categoryTop = nameTop + nameBlock.height() + 4;
+        Header header = new Header(nameBlock, nameTop, categoryTop, category);
+        TextBlock massHeading = block("REFERENCE MASS", captionScale, 172, 0);
+        TextBlock configurationHeading = block("NEUTRAL ELECTRON CONFIGURATION", captionScale, 172, 0);
+        int massCaption = Math.max(64, categoryTop + category.height()) + 4;
+        int massTop = massCaption + massHeading.height() + 2;
+        TextBlock mass = block(matches ? fact(symbol, "mass") : "Not specified", bodyScale, 172, 0);
+        int configurationCaption = massTop + mass.height() + 4;
+        int configurationTop = configurationCaption + configurationHeading.height() + 4;
+        Configuration configuration = measuredConfiguration(matches ? configurationText(symbol) : "UNKNOWN", 172,
                 textScale, physicalScale);
-        int propertyTop = Math.max(massCaption + 68, configurationTop + Math.max(12, configuration.height()) + 5);
+        int propertyTop = configurationTop + configuration.height() + 4;
         int[] rows = new int[3];
         int[] valueOffsets = new int[3];
         TextBlock[] propertyNames = new TextBlock[3], propertyValues = new TextBlock[3];
-        int divider = propertyTop + 2;
+        int divider = propertyTop;
         String[] codes = {fact(symbol, "oxide"), fact(symbol, "crystal"), fact(symbol, "reference_state")};
         String[] names = {"Oxide character", "Crystal structure", "Reference state"};
         for (int i = 0; i < rows.length; i++) {
-            propertyNames[i] = fittedBlock(names[i], .8f, 136, physicalScale);
-            propertyValues[i] = block(propertyValue(i, matches ? codes[i] : "-"), bodyScale, 136, 0);
-            valueOffsets[i] = Math.max(11, propertyNames[i].height() + 2);
-            rows[i] = Math.max(27, valueOffsets[i] + propertyValues[i].height() + 4);
+            propertyNames[i] = block(names[i], captionScale, 144, 0);
+            propertyValues[i] = block(propertyValue(i, matches ? codes[i] : "-"), bodyScale, 144, 0);
+            valueOffsets[i] = propertyNames[i].height() + 2;
+            rows[i] = Math.max(20, valueOffsets[i] + propertyValues[i].height() + 4);
             divider += rows[i];
         }
         float countScale = pixelScale(Math.min(2.5f, 1.2f * textScale), physicalScale);
 
-        int countLabelTop = 20 + Math.max(0, (int) Math.ceil(font().FONT_HEIGHT * countScale) - 11);
+        int countLabelTop = 4 + (int) Math.ceil(font().FONT_HEIGHT * countScale) + 3;
         TextBlock[] countLabels = new TextBlock[3];
         String[] labels = {"Protons", "Neutrons", "Electrons"};
         int countLabelHeight = 9;
         for (int i = 0; i < labels.length; i++) {
-            countLabels[i] = fittedBlock(labels[i], .8f, 54, physicalScale);
+            countLabels[i] = block(labels[i], smallerScale(countScale, physicalScale), 54, 0);
             countLabelHeight = Math.max(countLabelHeight, countLabels[i].height());
         }
         return new Layout(physicalScale, header, massCaption, massHeading, massTop, mass, configurationCaption,
                 configurationHeading, configurationTop, configuration, propertyTop, propertyNames, propertyValues,
                 valueOffsets, rows, divider, countScale, countLabelTop, countLabels,
-                divider + countLabelTop + countLabelHeight);
+                divider + countLabelTop + countLabelHeight + 4);
     }
 
     /** Snaps pixel scale values to physical screen pixels. */
@@ -335,16 +360,18 @@ public final class ElementCard {
         return Math.min(pitch, fittingPitch) / physicalScale;
     }
 
+    /** Chooses the preceding physical text size without dropping below a readable one-pixel glyph cell. */
+    static float smallerScale(float valueScale, float physicalScale) {
+        return physicalScale > 0
+                ? Math.max(1, Math.round(valueScale * physicalScale) - 1) / physicalScale
+                : Math.max(.5f, valueScale - .25f);
+    }
+
     /** Creates a text block wrapping text within a given width. */
     private static TextBlock block(String value, float requested, int width, float physicalScale) {
         float scale = pixelScale(requested, physicalScale);
         return new TextBlock(scale, List.copyOf(
                 font().listFormattedStringToWidth(value, Math.max(1, (int) Math.floor(width / scale + 1e-4f)))));
-    }
-
-    /** Creates a fitted text block wrapping text within a given width. */
-    private static TextBlock fittedBlock(String value, float requested, int width, float physicalScale) {
-        return block(value, fittedScale(value, requested, width, physicalScale), width, 0);
     }
 
     /** Computes a sized layout fitting specified panel dimensions. */
@@ -369,6 +396,25 @@ public final class ElementCard {
     /** Returns the total content height for an element card. */
     public static int contentHeight(String symbol, float textScale) {
         return layout(symbol, textScale, true).height();
+    }
+
+    /**
+     * Measures an atom card at its available width without shrinking text below one physical pixel. The viewer uses
+     * this height when choosing its complete menu bounds.
+     *
+     * @param definition inspected molecule
+     * @param index atom index within the molecule
+     * @param width available GUI width
+     * @param physical pixels per parent GUI unit
+     * @return required GUI height at this width
+     */
+    static int contentHeight(MoleculeDef definition, int index, int width, float physical) {
+        var atom = definition.structure().atoms().get(index);
+        var config = definition.inspection().atom(definition.structure(), index);
+        boolean matches = config == null
+                || fact(atom.element().symbol(), "number").equals(Integer.toString(config.atomicNumber()));
+        float scale = Math.max(1, width) / (float) WIDTH;
+        return (int) Math.ceil(layout(atom.element().symbol(), 1, matches, physical * scale).height() * scale);
     }
 
     /** Resolves configuration tooltips for hovered regions on element cards. */
@@ -440,27 +486,27 @@ public final class ElementCard {
         try {
             // The category color belongs only to the small periodic-table tile.
             int tileColor = matches ? color(symbol) : UiThemes.color("tile.unknown", 0xFFE3E3DE);
-            Gui.drawRect(10, 10, 90, 90, tileColor);
+            Gui.drawRect(8, 8, 64, 64, tileColor);
             String number = config == null ? fact(symbol, "number") : Integer.toString(config.atomicNumber());
             try (var ignored = UiThemes.element("element/" + symbol + "/number")) {
-                text(number, 17, 17, fittedScale(number, 1.15f, 66, layout.physicalScale()), numberColor(tileColor));
+                text(number, 12, 12, fittedScale(number, .8f, 48, layout.physicalScale()), numberColor(tileColor));
             }
-            float symbolScale = fittedScale(symbol, 5.2f, 66, layout.physicalScale());
+            float symbolScale = fittedScale(symbol, 3.2f, 44, layout.physicalScale());
             try (var ignored = UiThemes.element("element/" + symbol + "/symbol")) {
-                text(symbol, 50 - font().getStringWidth(symbol) * symbolScale / 2,
-                        58 - font().FONT_HEIGHT * symbolScale / 2, symbolScale, symbolColor(tileColor));
+                text(symbol, 36 - font().getStringWidth(symbol) * symbolScale / 2,
+                        39 - font().FONT_HEIGHT * symbolScale / 2, symbolScale, symbolColor(tileColor));
             }
             Header header = layout.header();
-            textBlock("name", header.name(), 104, 17, UiThemes.color("text.title", StructureStyle.INK));
-            textBlock("category", header.category(), 104, header.categoryTop(), StructureStyle.MUTED());
+            textBlock("name", header.name(), 72, header.nameTop(), UiThemes.color("text.title", StructureStyle.INK));
+            textBlock("category", header.category(), 72, header.categoryTop(), StructureStyle.MUTED());
 
             try (var ignored = UiThemes.element("reference-mass")) {
                 caption(layout.massHeading(), layout.massCaption());
-                textBlock("value", layout.mass(), 10, layout.massTop(), StructureStyle.INK());
+                textBlock("value", layout.mass(), 8, layout.massTop(), StructureStyle.INK());
             }
             try (var ignored = UiThemes.element("electron-configuration")) {
                 caption(layout.configurationHeading(), layout.configurationCaption());
-                configuration(layout.configuration(), 10, layout.configurationTop());
+                configuration(layout.configuration(), 8, layout.configurationTop());
             }
 
             int y = layout.propertyTop();
@@ -470,16 +516,16 @@ public final class ElementCard {
             y += layout.rowHeights()[1];
             property(2, matches ? fact(symbol, "reference_state") : "-", y, layout);
 
-            Gui.drawRect(10, layout.divider(), 178, layout.divider() + 1, StructureStyle.RULE());
+            Gui.drawRect(8, layout.divider(), 180, layout.divider() + 1, StructureStyle.RULE());
             if (config != null) {
                 int[] counts = {config.atomicNumber(), config.neutrons(), config.electrons()};
                 for (int i = 0; i < 3; i++) {
                     try (var ignored = UiThemes.element("particle-count-" + i)) {
-                    float column = 10 + i * 56;
-                    String count = Integer.toString(counts[i]);
-                    text("value", count, column, layout.divider() + 6,
-                            fittedScale(count, layout.countScale(), 54, layout.physicalScale()), StructureStyle.INK());
-                    textBlock("label", layout.countLabels()[i], column, layout.divider() + layout.countLabelTop(), StructureStyle.MUTED());
+                        float column = 8 + i * 58;
+                        String count = Integer.toString(counts[i]);
+                        text("value", count, column, layout.divider() + 4, layout.countScale(), StructureStyle.INK());
+                        textBlock("label", layout.countLabels()[i], column, layout.divider() + layout.countLabelTop(),
+                                StructureStyle.MUTED());
                     }
                 }
             }
@@ -491,8 +537,8 @@ public final class ElementCard {
 
     /** Draws a section caption divider and heading. */
     private static void caption(TextBlock heading, int y) {
-        Gui.drawRect(10, y - 7, 178, y - 6, StructureStyle.RULE());
-        textBlock("heading", heading, 10, y, StructureStyle.MUTED());
+        Gui.drawRect(8, y - 3, 180, y - 2, StructureStyle.RULE());
+        textBlock("heading", heading, 8, y, StructureStyle.MUTED());
     }
 
     /** Calculates natural font scaling for electron configurations. */
@@ -532,14 +578,15 @@ public final class ElementCard {
     /** Draws an individual property row with its corresponding icon. */
     private static void property(int kind, String code, int y, Layout layout) {
         try (var ignored = UiThemes.element("reference-property-" + kind)) {
-        switch (kind) {
-            case 0 -> ElementCardIcons.drawOxide(code, 12, y, 20, UiThemes.color("icon.primary", BLUE));
-            case 1 -> ElementCardIcons.drawCrystal(code, 12, y, 20, UiThemes.color("icon.primary", BLUE));
-            case 2 -> ElementCardIcons.drawState(code, 12, y, 20, UiThemes.color("icon.primary", BLUE));
-            default -> throw new IllegalArgumentException("Unknown reference property");
-        }
-        textBlock("label", layout.propertyNames()[kind], 42, y, StructureStyle.MUTED());
-        textBlock("value", layout.propertyValues()[kind], 42, y + layout.valueOffsets()[kind], StructureStyle.INK());
+            switch (kind) {
+                case 0 -> ElementCardIcons.drawOxide(code, 12, y, 20, UiThemes.color("icon.primary", BLUE));
+                case 1 -> ElementCardIcons.drawCrystal(code, 12, y, 20, UiThemes.color("icon.primary", BLUE));
+                case 2 -> ElementCardIcons.drawState(code, 12, y, 20, UiThemes.color("icon.primary", BLUE));
+                default -> throw new IllegalArgumentException("Unknown reference property");
+            }
+            textBlock("label", layout.propertyNames()[kind], 36, y, StructureStyle.MUTED());
+            textBlock("value", layout.propertyValues()[kind], 36, y + layout.valueOffsets()[kind],
+                    StructureStyle.INK());
         }
     }
 
@@ -557,8 +604,8 @@ public final class ElementCard {
             };
             case 1 -> switch (code) {
                 case "hex" -> "Hexagonal";
-                case "bcc" -> "Body-centred cubic";
                 case "hcp" -> "Hexagonal close-packed";
+                case "bcc" -> "Body-centred cubic";
                 case "diamond" -> "Diamond cubic";
                 case "neutron-cluster" -> "Neutron-cluster packing";
                 case "fcc" -> "Face-centred cubic";

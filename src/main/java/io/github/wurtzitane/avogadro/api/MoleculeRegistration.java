@@ -9,19 +9,25 @@ import io.github.wurtzitane.avogadro.molecule.MoleculeRegistrations;
  * Manages the molecule definitions registered by one mod or pack.
  *
  * <p>
- * The owner name keeps your registrations separate from other contributors. Changes made while a server is running are
+ * Choose a name, usually your mod ID, for the definitions your mod controls. This name is called an owner. Calling
+ * clear or replace affects that set; it does not clear another owner's set. Changes made while a server is running are
  * applied on the server thread. The returned future completes when the new view is ready.
  */
 public final class MoleculeRegistration {
 
-    /** The owner identifier associated with this registration scope. */
+    /**
+     * The owner identifier associated with this registration scope.
+     */
     private final String owner;
 
-    /** Indicates whether this registration layer originates from a script. */
+    /**
+     * Indicates whether this registration layer originates from a script.
+     */
     private final boolean script;
 
     /**
      * Creates a {@link MoleculeRegistration} with the specified owner and script flag.
+     *
      *
      * @param owner the owner identifier string
      * @param script {@code true} if managed by a script, {@code false} otherwise
@@ -32,7 +38,8 @@ public final class MoleculeRegistration {
     }
 
     /**
-     * Returns the owner identifier of this registration layer.
+     * Returns the name used to group these registrations.
+     *
      *
      * @return the owner string
      */
@@ -42,6 +49,7 @@ public final class MoleculeRegistration {
 
     /**
      * Registers a molecule specification under this owner.
+     *
      *
      * @param definition the {@link MoleculeSpec} to register
      * @return a {@link CompletableFuture} resolving to the updated {@link MoleculeView}
@@ -53,6 +61,7 @@ public final class MoleculeRegistration {
     /**
      * Builds and registers a molecule definition under this owner.
      *
+     *
      * @param definition the {@link MoleculeBuilder} containing the definition
      * @return a {@link CompletableFuture} resolving to the updated {@link MoleculeView}
      */
@@ -61,7 +70,9 @@ public final class MoleculeRegistration {
     }
 
     /**
-     * Unregisters a molecule entry by its identifier string under this owner.
+     * Removes this name's registration for a molecule ID. A definition supplied by another source may become visible
+     * afterward; this method does not ban that molecule ID from every source.
+     *
      *
      * @param id the string identifier of the molecule to remove
      * @return a {@link CompletableFuture} resolving to the updated {@link MoleculeView}
@@ -73,6 +84,7 @@ public final class MoleculeRegistration {
     /**
      * Clears all registered definitions and tags under this owner.
      *
+     *
      * @return a {@link CompletableFuture} resolving to the updated {@link MoleculeView}
      */
     public CompletableFuture<MoleculeView> clear() {
@@ -80,7 +92,9 @@ public final class MoleculeRegistration {
     }
 
     /**
-     * Updates this owner's registration batch using a consumer function.
+     * Changes selected entries in this registration set while keeping entries the callback does not mention. All
+     * resulting definitions and tags are checked before the update becomes visible; failure preserves the old set.
+     *
      *
      * @param changes a {@link Consumer} modifying the {@link MoleculeBatch}
      * @return a {@link CompletableFuture} resolving to the updated {@link MoleculeView}
@@ -90,12 +104,28 @@ public final class MoleculeRegistration {
     }
 
     /**
-     * Replaces this owner's complete registration contents with a new batch.
+     * Replaces every molecule and tag registered under this identifier with the supplied batch. Entries omitted from
+     * the batch are removed from this set, which can reveal same-ID definitions from another source. Validation failure
+     * keeps the previous set. Other registration identifiers are unaffected.
+     *
      *
      * @param contents the new {@link MoleculeBatch} containing replacement contents
      * @return a {@link CompletableFuture} resolving to the updated {@link MoleculeView}
      */
     public CompletableFuture<MoleculeView> replace(MoleculeBatch contents) {
         return MoleculeRegistrations.replace(owner, script, contents.data());
+    }
+
+    /**
+     * Applies the supplied changes and returns a job for checking success or removing the resulting registration set
+     * later. Capture the needed input values before this call: the callback runs when the update is applied, on the
+     * server thread while a server is active. Releasing an older job cannot remove a newer replacement.
+     *
+     * @param replace true to discard this owner's previous contents, false to update them
+     * @param changes complete draft edits, including definitions and both tag kinds
+     * @return publication job; cancellation is accepted only before application starts
+     */
+    public RegistrationJob submit(boolean replace, Consumer<MoleculeBatch> changes) {
+        return MoleculeRegistrations.submitOwned(owner, script, replace, changes);
     }
 }

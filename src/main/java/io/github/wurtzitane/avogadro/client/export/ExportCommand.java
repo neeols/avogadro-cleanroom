@@ -51,7 +51,7 @@ public final class ExportCommand extends CommandBase implements IClientCommand {
      */
     @Override
     public String getUsage(ICommandSender sender) {
-        return "/avogadro export <molecule|all|3d molecule|item [held|item-id]|cancel|status|help> [options]";
+        return "/avogadro <cas|export|reload|check|explain> — /avogadro cas help lists CAS commands";
     }
 
     /**
@@ -75,6 +75,19 @@ public final class ExportCommand extends CommandBase implements IClientCommand {
      */
     @Override
     public void execute(MinecraftServer server, ICommandSender sender, String[] args) throws CommandException {
+        if (args.length == 0) {
+            sender.sendMessage(new TextComponentString(getUsage(sender)));
+            return;
+        }
+        if (args[0].equalsIgnoreCase("cas")) {
+            try {
+                io.github.wurtzitane.avogadro.client.CasCommands
+                        .execute(io.github.wurtzitane.avogadro.cas.CasSyntax.parse(String.join(" ", args)));
+            } catch (io.github.wurtzitane.avogadro.cas.CasService.Problem error) {
+                throw new CommandException(error.getMessage());
+            }
+            return;
+        }
         if (args.length == 0 || !args[0].equalsIgnoreCase("export")) {
             // EntityPlayerSP sends the packet directly; GuiScreen.sendChatMessage would recurse.
             if (Minecraft.getMinecraft().player == null) {
@@ -91,13 +104,18 @@ public final class ExportCommand extends CommandBase implements IClientCommand {
             help(sender);
             return;
         }
-        if (args[1].equalsIgnoreCase("cancel") || args[1].equalsIgnoreCase("status")) {
+        boolean cancelRequested = args[1].equalsIgnoreCase("cancel");
+        if (cancelRequested || args[1].equalsIgnoreCase("status")) {
             if (args.length != 2) {
                 throw new CommandException("Use /avogadro export " + args[1] + " without options.");
             }
-            String message = args[1].equalsIgnoreCase("cancel")
-                    ? MoleculeMediaExport.cancel() ? "Export cancellation requested." : "No export is running."
-                    : MoleculeMediaExport.status();
+            String message;
+            if (cancelRequested) {
+                boolean cancellationStarted = MoleculeMediaExport.cancel();
+                message = cancellationStarted ? "Export cancellation requested." : "No export is running.";
+            } else {
+                message = MoleculeMediaExport.status();
+            }
             sender.sendMessage(new TextComponentString("Avogadro: " + message));
             return;
         }
@@ -169,8 +187,55 @@ public final class ExportCommand extends CommandBase implements IClientCommand {
     public List<String> getTabCompletions(MinecraftServer server, ICommandSender sender, String[] args,
             @Nullable BlockPos targetPos) {
         if (args.length == 1) {
-            return getListOfStringsMatchingLastWord(args, "export", "reload");
+            return getListOfStringsMatchingLastWord(args, "cas", "export", "reload", "check", "explain");
         }
+        if (args.length == 0)
+            return List.of();
+        if (args[0].equalsIgnoreCase("cas")) {
+            if (args.length == 2)
+                return getListOfStringsMatchingLastWord(args, "configure", "search", "names", "preview", "import",
+                        "import-list", "status", "cancel", "cache", "help");
+            if (args[1].equalsIgnoreCase("help"))
+                return args.length == 3
+                        ? getListOfStringsMatchingLastWord(args, "commands", "options", "files", "items",
+                                "presentation", "tools")
+                        : List.of();
+            String action = args[1].toLowerCase(Locale.ROOT);
+            if (action.equals("cache")) {
+                if (args.length == 3)
+                    return getListOfStringsMatchingLastWord(args, "open", "clear");
+                return args.length == 4 && args[2].equals("clear")
+                        ? getListOfStringsMatchingLastWord(args, "--yes")
+                        : List.of();
+            }
+            // Every operation needs a query, CAS RN or filename before its options.
+            if (args.length < 4)
+                return List.of();
+            var allowed = io.github.wurtzitane.avogadro.cas.CasService.options(action);
+            var candidates = new ArrayList<>(allowed);
+            for (int i = 2; i < args.length - 1; i++) {
+                String token = args[i];
+                if (!allowed.contains(token)) {
+                    continue;
+                }
+                if (!io.github.wurtzitane.avogadro.cas.CasService.repeatable(token)) {
+                    candidates.remove(token);
+                }
+                if (token.equals("--generate-item") || token.equals("--no-generate-item")) {
+                    candidates.remove("--generate-item");
+                    candidates.remove("--no-generate-item");
+                }
+                if (io.github.wurtzitane.avogadro.cas.CasService.takesValue(token) && ++i == args.length - 1) {
+                    return token.equals("--hei-item-slot") || token.equals("--match-containers")
+                            ? getListOfStringsMatchingLastWord(args, "true", "false")
+                            : List.of();
+                }
+            }
+            return getListOfStringsMatchingLastWord(args, candidates);
+        }
+        if (args[0].equalsIgnoreCase("explain") && args.length == 2)
+            return getListOfStringsMatchingLastWord(args,
+                    MoleculeStore.view().all().stream().map(def -> def.id().toString()).sorted().toList());
         if (!args[0].equalsIgnoreCase("export")) {
             return List.of();
         }
@@ -199,7 +264,11 @@ public final class ExportCommand extends CommandBase implements IClientCommand {
             case "--background" -> item
                     ? List.of("#100010", "#DED8C4", "#FFFFFF", "#000000")
                     : List.of("none", "#DED8C4", "#FFFFFF", "#000000");
-            case "--fps" -> List.of("20", "25", "30", "50", "60", "120", "240", "360", "1000", "2000");
+            case "--fps" -> "mp4".equalsIgnoreCase(
+                    java.util.Arrays.stream(args).filter(value -> value.equalsIgnoreCase("mp4")).findFirst().orElse(""))
+                            ? List.of("20", "25", "30", "50", "60", "120", "240")
+                            : List.of("20", "25", "30", "50");
+            case "--atom" -> List.of("1");
             case "--speed", "--seconds-per-rotation" -> List.of("6", "3", "12");
             case "--rotations" -> List.of("1", "2", "3");
             case "--columns" -> List.of("2", "4", "8", "16");

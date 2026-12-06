@@ -4,12 +4,14 @@ import java.nio.file.Path;
 import java.util.function.Consumer;
 
 /**
- * Represents a single media export job, including its retained outcome after another export has started.
+ * Tracks a single file export from preparation to success, cancellation, or failure. Keep this object to display
+ * progress and read the final result. It continues to describe this export after a later export starts; cancelling an
+ * old job cannot cancel that later export.
  */
 public interface MediaExportJob {
 
     /**
-     * Represents the lifecycle state of a media export job.
+     * Describes which step the export has reached, or how it finished.
      */
     enum State {
         /** The export job is currently being prepared. */
@@ -43,7 +45,7 @@ public interface MediaExportJob {
     }
 
     /**
-     * Represents the terminal result of an export job.
+     * Records how the export finished and where its output and optional network-reproduction data were saved.
      *
      * @param state the final lifecycle state
      * @param output the path to the output file
@@ -51,6 +53,14 @@ public interface MediaExportJob {
      * @param failure the failure message, or {@code null} if successful
      */
     record Result(State state, Path output, Path reproduction, String failure) {
+        /**
+         * Returns the saved file path as text, or an empty string if no file was written.
+         *
+         * @return output path text
+         */
+        public String outputPath() {
+            return output == null ? "" : output.toString();
+        }
     }
 
     /**

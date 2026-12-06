@@ -177,7 +177,11 @@ final class MoleculeAnimationCache {
                 entry.pendingFrame = frame;
                 return false;
             }
-            if (!GpuMoleculeCache.prepare(molecule, cubic, palette) || !FrameWorkBudget.tryAnimation()) {
+            if (!GpuMoleculeCache.prepare(molecule, cubic, palette,
+                    MeshQuality.select(molecule,
+                            MoleculeRenderer.transform(new org.joml.Matrix4f(), molecule, 0, 0, size, 0, 15),
+                            MoleculeStyle.DEFAULT))
+                    || !FrameWorkBudget.tryAnimation()) {
                 return false;
             }
             if (!generate(entry, frame, palette)) {

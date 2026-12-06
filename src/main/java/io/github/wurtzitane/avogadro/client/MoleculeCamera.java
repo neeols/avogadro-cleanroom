@@ -62,8 +62,14 @@ public final class MoleculeCamera {
         return panX;
     }
 
-    /** Resizes the camera viewport dimensions. */
-    void resizeViewport(int width, int height) {
+    /**
+     * Resizes the viewport while retaining rotation and zoom and clamping the existing pan to its new bounds.
+     * Nonpositive dimensions are ignored.
+     *
+     * @param width viewport width in GUI pixels
+     * @param height viewport height in GUI pixels
+     */
+    public void resizeViewport(int width, int height) {
         if (width <= 0 || height <= 0 || (width == viewportWidth && height == viewportHeight)) {
             return;
         }
@@ -89,14 +95,16 @@ public final class MoleculeCamera {
     }
 
     /**
-     * Continuous particle time that follows this camera's pause state. Resuming removes the paused interval,
-     * so electrons continue from their displayed positions instead of jumping to wall-clock time.
+     * Continuous particle time that follows this camera's pause state. Resuming removes the paused interval, so
+     * electrons continue from their displayed positions instead of jumping to wall-clock time.
+     *
      * @param now monotonic timestamp in nanoseconds
      * @return animation timestamp with paused intervals removed
      */
     public long animationTime(long now) {
         if (rotation.isPaused()) {
-            if (animationPause == 0) animationPause = now;
+            if (animationPause == 0)
+                animationPause = now;
             return animationPause - animationOffset;
         }
         if (animationPause != 0) {

@@ -74,7 +74,9 @@ public final class StructureEditor {
         check(index);
         var previous = atoms.get(index);
         var replacement = new StructureFragment.Atom(element, previous.x(), previous.y(), previous.z(),
-                previous.element().equals(element) ? previous.annotation() : io.github.wurtzitane.avogadro.molecule.AtomAnnotation.NONE);
+                previous.element().equals(element)
+                        ? previous.annotation()
+                        : io.github.wurtzitane.avogadro.molecule.AtomAnnotation.NONE);
         if (!previous.element().equals(element)) {
             configurations.remove(index);
         }
@@ -94,7 +96,8 @@ public final class StructureEditor {
      */
     public StructureEditor moveAtom(int index, double x, double y, double z) {
         check(index);
-        atoms.set(index, new StructureFragment.Atom(atoms.get(index).element(), x, y, z, atoms.get(index).annotation()));
+        atoms.set(index,
+                new StructureFragment.Atom(atoms.get(index).element(), x, y, z, atoms.get(index).annotation()));
         return this;
     }
 

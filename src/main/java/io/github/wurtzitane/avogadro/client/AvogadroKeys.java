@@ -20,12 +20,14 @@ public final class AvogadroKeys {
             net.minecraftforge.client.settings.KeyModifier.SHIFT, Keyboard.KEY_N, "key.categories.avogadro");
 
     /** Keybinding for toggling or displaying the world HUD. */
-    public static final KeyBinding WORLD_HUD = new KeyBinding("key.avogadro.worldHud", Keyboard.KEY_NONE,
+    public static final KeyBinding WORLD_HUD = new KeyBinding("key.avogadro.worldHud",
+            net.minecraftforge.client.settings.KeyConflictContext.IN_GAME, Keyboard.KEY_LMENU,
             "key.categories.avogadro");
 
     /** Shows the atomic model in single-atom tooltips; the hold/toggle choice lives in Tooltip options. */
     public static final KeyBinding TOOLTIP_ATOM = new KeyBinding("key.avogadro.tooltipAtom",
-            net.minecraftforge.client.settings.KeyConflictContext.GUI, Keyboard.KEY_LCONTROL, "key.categories.avogadro");
+            net.minecraftforge.client.settings.KeyConflictContext.GUI, Keyboard.KEY_LCONTROL,
+            "key.categories.avogadro");
 
     private AvogadroKeys() {}
 

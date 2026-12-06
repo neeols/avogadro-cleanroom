@@ -92,7 +92,8 @@ public final class PolymerGeometry {
     private static void append(StructureBuilder target, StructureFragment fragment, double x, double y, double z,
             int offset, String instance) {
         for (var atom : fragment.atoms()) {
-            target.atom(atom.element(), atom.x() + x, atom.y() + y, atom.z() + z);
+            int index = target.addAtom(atom.element(), atom.x() + x, atom.y() + y, atom.z() + z);
+            target.annotation(index, atom.annotation());
         }
         for (var bond : fragment.bonds()) {
             target.bond(bond.from() + offset, bond.to() + offset, bond.type());
@@ -140,7 +141,7 @@ public final class PolymerGeometry {
             double z, int offset) {
         for (var atom : fragment.atoms()) {
             target.addAtom(AtomElement.bySymbol(atom.element()), (float) (atom.x() + x), (float) (atom.y() + y),
-                    (float) (atom.z() + z));
+                    (float) (atom.z() + z), atom.annotation());
         }
         for (var bond : fragment.bonds()) {
             target.bond(bond.from() + offset, bond.to() + offset, bond.type());

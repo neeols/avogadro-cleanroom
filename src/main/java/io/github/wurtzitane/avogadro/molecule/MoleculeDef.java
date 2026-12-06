@@ -9,14 +9,24 @@ import net.minecraft.util.ResourceLocation;
 public record MoleculeDef(ResourceLocation id, MoleculeStructure structure, String formula, List<String> items,
         List<String> itemTags, List<String> fluids, List<String> fluidTags, List<String> materials,
         boolean matchContainers, String name, boolean generateItem,
-        io.github.wurtzitane.avogadro.api.MoleculeInspection inspection) {
+        io.github.wurtzitane.avogadro.api.MoleculeInspection inspection,
+        io.github.wurtzitane.avogadro.api.MoleculePresentation presentation) {
+
+    /** Retains the existing constructor; definitions without pack rules use ordinary display settings. */
+    public MoleculeDef(ResourceLocation id, MoleculeStructure structure, String formula, List<String> items,
+            List<String> itemTags, List<String> fluids, List<String> fluidTags, List<String> materials,
+            boolean matchContainers, String name, boolean generateItem,
+            io.github.wurtzitane.avogadro.api.MoleculeInspection inspection) {
+        this(id, structure, formula, items, itemTags, fluids, fluidTags, materials, matchContainers, name, generateItem,
+                inspection, io.github.wurtzitane.avogadro.api.MoleculePresentation.DEFAULT);
+    }
 
     /**
      * Constructs a molecule definition with specified properties, generation flags, and inspection metadata.
      *
      * @param id resource location identifier
      *
-     * @param structure molecule structure instance
+     * @param structure atom positions, bonds and structure annotations
      * @param formula chemical formula string
      * @param items associated item selectors list
      * @param itemTags associated item tags list
@@ -38,7 +48,7 @@ public record MoleculeDef(ResourceLocation id, MoleculeStructure structure, Stri
      * Constructs a molecule definition with specified properties and default item generation settings.
      *
      * @param id resource location identifier
-     * @param structure molecule structure instance
+     * @param structure atom positions, bonds and structure annotations
      * @param formula chemical formula string
      * @param items associated item selectors list
      * @param itemTags associated item tags list
@@ -62,6 +72,7 @@ public record MoleculeDef(ResourceLocation id, MoleculeStructure structure, Stri
      *     definitions, or composition rules are violated
      */
     public MoleculeDef {
+        Objects.requireNonNull(presentation, "Molecule presentation cannot be null");
         Objects.requireNonNull(id, "Molecule ID cannot be null");
         Objects.requireNonNull(inspection, "Molecule inspection metadata cannot be null");
         Objects.requireNonNull(structure, "Molecule structure cannot be null");
@@ -75,6 +86,15 @@ public record MoleculeDef(ResourceLocation id, MoleculeStructure structure, Stri
         // Extract classification and structural metadata
         String classification = inspection.metadata().getOrDefault("classification", "auto")
                 .toLowerCase(java.util.Locale.ROOT);
+
+        try {
+            io.github.wurtzitane.avogadro.api.MoleculeClassification
+                    .valueOf(classification.toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("Unknown molecule classification: " + classification, invalid);
+        }
+        if (generateItem && "mixture".equals(classification))
+            throw new IllegalArgumentException("Variable mixtures cannot be generated as molecule samples");
 
         String cellJson = inspection.metadata().get(io.github.wurtzitane.avogadro.api.CrystalCell.METADATA_KEY);
         boolean crystal = cellJson != null;
@@ -105,6 +125,7 @@ public record MoleculeDef(ResourceLocation id, MoleculeStructure structure, Stri
             var template = io.github.wurtzitane.avogadro.api.PolymerNetworkDefinition
                     .fromJson(com.google.gson.JsonParser.parseString(networkJson).getAsJsonObject());
             var preview = template.preview(template.defaults());
+            requireTemplateGraph(structure, preview.structure());
             if (!io.github.wurtzitane.avogadro.api.MoleculeWeight.composition(formula)
                     .equals(io.github.wurtzitane.avogadro.api.MoleculeWeight.composition(preview.structure()))
                     || !io.github.wurtzitane.avogadro.api.MoleculeWeight.composition(structure).equals(
@@ -125,6 +146,8 @@ public record MoleculeDef(ResourceLocation id, MoleculeStructure structure, Stri
             }
             var chain = io.github.wurtzitane.avogadro.api.PolymerDefinition
                     .fromJson(com.google.gson.JsonParser.parseString(polymerJson).getAsJsonObject());
+            requireTemplateGraph(structure,
+                    io.github.wurtzitane.avogadro.api.PolymerGeometry.chain(chain, chain.previewUnits()));
             if (!formula.equals(chain.formula())) {
                 throw new IllegalArgumentException("Polymer formula must describe its variable repeat unit");
             }
@@ -173,4 +196,25 @@ public record MoleculeDef(ResourceLocation id, MoleculeStructure structure, Stri
         fluidTags = List.copyOf(fluidTags);
         materials = List.copyOf(materials);
     }
+
+    /** Template positions and annotations may be adjusted, but its indexed element/bond graph remains authoritative. */
+    private static void requireTemplateGraph(MoleculeStructure actual, MoleculeStructure generated) {
+        if (actual.atoms().size() != generated.atoms().size())
+            throw new IllegalArgumentException("Template preview atom count differs from generated graph");
+        for (int i = 0; i < actual.atoms().size(); i++)
+            if (!actual.atoms().get(i).element().symbol().equals(generated.atoms().get(i).element().symbol()))
+                throw new IllegalArgumentException("Template preview atom order must match generated graph");
+        if (!edges(actual).equals(edges(generated)))
+            throw new IllegalArgumentException(
+                    "Template preview connectivity must match its recipe; materialize before changing topology");
+    }
+
+    /** Canonical undirected edge keys compare connectivity independently of insertion direction and order. */
+    private static java.util.Set<String> edges(MoleculeStructure structure) {
+        var result = new java.util.HashSet<String>();
+        for (var bond : structure.bonds())
+            result.add(Math.min(bond.from(), bond.to()) + ":" + Math.max(bond.from(), bond.to()) + ":" + bond.type());
+        return result;
+    }
+
 }

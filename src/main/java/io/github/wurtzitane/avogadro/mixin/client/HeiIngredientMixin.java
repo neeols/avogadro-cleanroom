@@ -17,6 +17,7 @@ import net.minecraft.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Group;
 
 /** Bind the ingredient at the exact draw call, excluding nested tooltip callbacks. */
 @Pseudo
@@ -29,16 +30,17 @@ public abstract class HeiIngredientMixin {
     /**
      * Wraps item tooltip rendering in JEI ingredients to bind ingredient context.
      *
-     * @param stack item stack instance
-     * @param minecraft Minecraft client instance
+     * @param stack item stack
+     * @param minecraft Minecraft client
      * @param lines tooltip lines list
      * @param x render X coordinate
      * @param y render Y coordinate
-     * @param font font renderer instance
+     * @param font font used to measure or draw the text
      * @param original original operation invocation
      * @param value ingredient value object
      */
-    @WrapOperation(method = DRAW, at = @At(value = "INVOKE", target = "Lmezz/jei/gui/TooltipRenderer;drawHoveringText(Lnet/minecraft/item/ItemStack;Lnet/minecraft/client/Minecraft;Ljava/util/List;IILnet/minecraft/client/gui/FontRenderer;)V"))
+    @Group(name = "avogadroIngredientText", min = 1)
+    @WrapOperation(method = DRAW, at = @At(value = "INVOKE", target = "Lmezz/jei/gui/TooltipRenderer;drawHoveringText(Lnet/minecraft/item/ItemStack;Lnet/minecraft/client/Minecraft;Ljava/util/List;IILnet/minecraft/client/gui/FontRenderer;)V"), require = 0)
     private void avogadro$item(ItemStack stack, Minecraft minecraft, List<String> lines, int x, int y,
             FontRenderer font, Operation<Void> original, @Local(argsOnly = true) Object value) {
         MoleculeTooltips.withIngredient(value, () -> original.call(stack, minecraft, lines, x, y, font));
@@ -47,31 +49,51 @@ public abstract class HeiIngredientMixin {
     /**
      * Wraps fluid tooltip rendering in JEI ingredients to bind ingredient context.
      *
-     * @param minecraft Minecraft client instance
+     * @param minecraft Minecraft client
      * @param lines tooltip lines list
      * @param x render X coordinate
      * @param y render Y coordinate
-     * @param font font renderer instance
+     * @param font font used to measure or draw the text
      * @param original original operation invocation
      * @param value ingredient value object
      */
-    @WrapOperation(method = DRAW, at = @At(value = "INVOKE", target = "Lmezz/jei/gui/TooltipRenderer;drawHoveringText(Lnet/minecraft/client/Minecraft;Ljava/util/List;IILnet/minecraft/client/gui/FontRenderer;)V"))
+    @Group(name = "avogadroIngredientText", min = 1)
+    @WrapOperation(method = DRAW, at = @At(value = "INVOKE", target = "Lmezz/jei/gui/TooltipRenderer;drawHoveringText(Lnet/minecraft/client/Minecraft;Ljava/util/List;IILnet/minecraft/client/gui/FontRenderer;)V"), require = 0)
     private void avogadro$fluid(Minecraft minecraft, List<String> lines, int x, int y, FontRenderer font,
             Operation<Void> original, @Local(argsOnly = true) Object value) {
         MoleculeTooltips.withIngredient(value, () -> original.call(minecraft, lines, x, y, font));
     }
 
     /**
+     * Binds the ingredient supplied directly by ingredient-aware tooltip renderers.
+     *
+     * @param value ingredient being rendered
+     * @param stack tooltip item stack
+     * @param minecraft Minecraft client
+     * @param lines tooltip lines
+     * @param x render X coordinate
+     * @param y render Y coordinate
+     * @param font font renderer
+     * @param original native tooltip operation
+     */
+    @Group(name = "avogadroIngredientText", min = 1)
+    @WrapOperation(method = DRAW, at = @At(value = "INVOKE", target = "Lmezz/jei/gui/TooltipRenderer;drawHoveringText(Ljava/lang/Object;Lnet/minecraft/item/ItemStack;Lnet/minecraft/client/Minecraft;Ljava/util/List;IILnet/minecraft/client/gui/FontRenderer;)V"), require = 0)
+    private void avogadro$ingredient(Object value, ItemStack stack, Minecraft minecraft, List<String> lines, int x,
+            int y, FontRenderer font, Operation<Void> original) {
+        MoleculeTooltips.withIngredient(value, () -> original.call(value, stack, minecraft, lines, x, y, font));
+    }
+
+    /**
      * Wraps rich tooltip rendering with items in JEI ingredients to bind ingredient context.
      *
-     * @param stack item stack instance
-     * @param minecraft Minecraft client instance
+     * @param stack item stack
+     * @param minecraft Minecraft client
      * @param lines tooltip lines list
      * @param itemLines nested item lines list
      * @param x render X coordinate
      * @param y render Y coordinate
      * @param maxWidth maximum allowed width
-     * @param font font renderer instance
+     * @param font font used to measure or draw the text
      * @param layout layout rectangle consumer
      * @param original original operation invocation
      * @param value ingredient value object

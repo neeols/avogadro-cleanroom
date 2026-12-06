@@ -26,11 +26,12 @@ import org.apache.logging.log4j.LogManager;
 /** Parses a complete merged source layer, so copies may refer to lower-priority sources. */
 public final class MoleculeLoader {
 
-    /** Allowed root fields in molecule JSON definitions. Legacy presentation keys are accepted but ignored. */
+    /** Allowed root fields in molecule JSON definitions. */
     private static final Set<String> FIELDS = Set.of("smiles", "atoms", "bonds", "formula", "items", "item_tags",
-            "fluids", "fluid_tags", "materials", "match_containers", "copy", "structure", "diagram", "tooltip", "name",
-            "generate_item", "elements", "atom_configurations", "components", "inspection", "crystal", "polymer",
-            "polymer_network", "edits", "materialize", "atom_annotations", "constraints");
+            "fluids", "fluid_tags", "materials", "match_containers", "copy", "structure", "name", "generate_item",
+            "elements", "atom_configurations", "components", "inspection", "crystal", "polymer", "polymer_network",
+            "edits", "materialize", "atom_annotations", "constraints", "presentation", "molecule_tags",
+            "stereochemistry", "atom_isotopes");
 
     /** Allowed atom object fields in explicit JSON geometry definitions. */
     private static final Set<String> ATOM_FIELDS = Set.of("e", "x", "y", "z", "nuclear", "label", "radical_electrons");
@@ -102,7 +103,35 @@ public final class MoleculeLoader {
     }
 
     /** Composite key used for caching compiled molecule definitions. */
-    private record DefinitionKey(ResourceLocation id, String raw, MoleculeDef dependency) {
+    private record DefinitionKey(ResourceLocation id, String raw, Dependency dependency) {
+        /** Stores dependency identity without retaining its complete source graph. */
+        DefinitionKey(ResourceLocation id, String raw, MoleculeDef dependency) {
+            this(id, raw, dependency == null ? null : new Dependency(dependency));
+        }
+    }
+
+    /** Stable weak identity keys allow warm-copy reuse without retaining evicted parent definitions. */
+    private static final class Dependency extends java.lang.ref.WeakReference<MoleculeDef> {
+        /** Hash remains stable after the referent is collected. */
+        private final int hash;
+        /** Wraps one immutable dependency. */
+        Dependency(MoleculeDef value) {
+            super(value);
+            hash = System.identityHashCode(value);
+        }
+
+        /** {@inheritDoc} */
+        @Override
+        public int hashCode() {
+            return hash;
+        }
+
+        /** {@inheritDoc} */
+        @Override
+        public boolean equals(Object other) {
+            return this == other
+                    || other instanceof Dependency dependency && get() != null && get() == dependency.get();
+        }
     }
 
     /**
@@ -172,7 +201,7 @@ public final class MoleculeLoader {
      * Parses and validates JSON source syntax.
      *
      * @param source raw JSON source string
-     * @return parsed {@link Syntax} result instance
+     * @return validated syntax ready for reference resolution
      */
     private static Syntax syntax(String source) {
         Syntax cached = SYNTAX.get(source);
@@ -185,6 +214,17 @@ public final class MoleculeLoader {
             JsonObject object = json.getAsJsonObject();
             for (String key : object.keySet())
                 require(FIELDS.contains(key), "unsupported field '" + key + "'");
+            int sources = 0;
+            for (String key : List.of("copy", "atoms", "smiles", "structure", "polymer", "polymer_network"))
+                if (object.has(key))
+                    sources++;
+            require(sources <= 1,
+                    object.has("structure")
+                            ? "structure cannot be combined with another geometry source"
+                            : "Supply exactly one structure source");
+            if (object.has("bonds"))
+                require(object.has("atoms"),
+                        object.has("structure") ? "structure cannot be combined with bonds" : "bonds requires atoms");
             if (object.has("edits")) {
                 require(object.has("copy"), "edits requires a copy source");
                 io.github.wurtzitane.avogadro.api.StructureEdits.fromJson(object.getAsJsonArray("edits"));
@@ -327,6 +367,8 @@ public final class MoleculeLoader {
                 orderedRaw.put(id, selected.get(id));
             }
         }
+        long expandedBytes = ordered.values().stream().mapToLong(MoleculeLoader::associationBytes).sum();
+        require(expandedBytes <= 8L * 1024 * 1024, "Resolved associations exceed the 8 MiB snapshot budget");
         return new Loaded(ordered, orderedRaw);
     }
 
@@ -403,6 +445,7 @@ public final class MoleculeLoader {
                     definition = definition(frame.id, candidate.object, resolved);
                     long bytes = 512L + candidate.raw.length() * 2L + definition.structure().atoms().size() * 64L
                             + definition.structure().bonds().size() * 32L;
+                    bytes += associationBytes(definition);
                     DEFINITIONS.put(key, definition, bytes);
                 }
                 resolved.put(frame.id, definition);
@@ -459,7 +502,6 @@ public final class MoleculeLoader {
         }
         MoleculeStructure structure;
         io.github.wurtzitane.avogadro.api.MoleculeInspection inherited = io.github.wurtzitane.avogadro.api.MoleculeInspection.EMPTY;
-        // Original precedence is copy > atoms > smiles. Lower-priority geometry is intentionally unused.
         if (object.has("polymer_network")) {
             var network = io.github.wurtzitane.avogadro.api.PolymerNetworkDefinition
                     .fromJson(object.getAsJsonObject("polymer_network"));
@@ -502,6 +544,16 @@ public final class MoleculeLoader {
             require(!object.has("atom_configurations") || !base.inspection().metadata()
                     .containsKey(io.github.wurtzitane.avogadro.api.PolymerNetworkDefinition.METADATA_KEY),
                     "Network atom configurations belong to template-local atoms; materialize before overriding preview indices");
+            // A copied slot choice stays explicit unless the new definition supplies its own choice.
+            if (base.presentation().heiItemSlot() != null) {
+                object = object.deepCopy();
+                JsonObject display = object.has("presentation")
+                        ? object.getAsJsonObject("presentation")
+                        : new JsonObject();
+                if (!display.has("hei_item_slot"))
+                    display.addProperty("hei_item_slot", base.presentation().heiItemSlot());
+                object.add("presentation", display);
+            }
             inherited = base.inspection();
             structure = base.structure();
             if (formula == null)
@@ -532,23 +584,59 @@ public final class MoleculeLoader {
             throw new IllegalArgumentException("one of copy, atoms, smiles, structure, or polymer is required");
         }
         if (object.has("atom_annotations")) {
-            require(object.get("atom_annotations").isJsonObject(), "atom_annotations must be an object keyed by atom index");
+            require(object.get("atom_annotations").isJsonObject(),
+                    "atom_annotations must be an object keyed by atom index");
             Map<Integer, AtomAnnotation> annotations = new LinkedHashMap<>();
             for (var entry : object.getAsJsonObject("atom_annotations").entrySet()) {
-                require(entry.getKey().matches("0|[1-9][0-9]*"), "atom_annotations keys must be zero-based atom indices");
+                require(entry.getKey().matches("0|[1-9][0-9]*"),
+                        "atom_annotations keys must be zero-based atom indices");
                 int index = Integer.parseInt(entry.getKey());
                 require(index < structure.atoms().size(), "atom_annotations index outside the structure: " + index);
                 require(entry.getValue().isJsonObject(), "Each atom annotation must be an object");
                 JsonObject annotation = entry.getValue().getAsJsonObject();
                 for (String field : annotation.keySet())
-                    require(field.equals("label") || field.equals("radical_electrons"), "Unsupported atom annotation: " + field);
-                annotations.put(index, AtomAnnotation.fromJson(annotation, structure.atoms().get(index).element().symbol()));
+                    require(field.equals("label") || field.equals("radical_electrons"),
+                            "Unsupported atom annotation: " + field);
+                annotations.put(index,
+                        AtomAnnotation.fromJson(annotation, structure.atoms().get(index).element().symbol()));
             }
             structure = structure.withAtomAnnotations(annotations);
         }
+        if (object.has("atom_isotopes")) {
+            var masses = new LinkedHashMap<Integer, Integer>();
+            for (var entry : object.getAsJsonObject("atom_isotopes").entrySet()) {
+                require(entry.getKey().matches("0|[1-9][0-9]*"), "Invalid isotope index");
+                require(entry.getValue().isJsonPrimitive() && entry.getValue().getAsJsonPrimitive().isNumber(),
+                        "Isotope masses must be numbers");
+                masses.put(Integer.parseInt(entry.getKey()), entry.getValue().getAsBigDecimal().intValueExact());
+            }
+            structure = structure.withIsotopeMasses(masses);
+        }
+        if (object.has("stereochemistry")) {
+            var assignments = new LinkedHashMap<Integer, StereoConfiguration>();
+            for (var entry : object.getAsJsonObject("stereochemistry").entrySet()) {
+                require(entry.getKey().matches("0|[1-9][0-9]*"), "Invalid stereochemistry index");
+                assignments.put(Integer.parseInt(entry.getKey()),
+                        StereoConfiguration.valueOf(requiredString(entry.getValue(), "stereochemistry")));
+            }
+            structure = structure.withValidatedStereochemistry(assignments);
+        }
+        if (object.has("atom_annotations") && (object.has("polymer") || object.has("polymer_network"))) {
+            object = object.deepCopy();
+            JsonObject metadata = object.has("inspection") ? object.getAsJsonObject("inspection") : new JsonObject();
+            metadata.addProperty("geometry_annotations", object.get("atom_annotations").toString());
+            object.add("inspection", metadata);
+        }
         if (object.has("constraints")) {
             require(object.get("constraints").isJsonArray(), "constraints must be an array");
-            structure = io.github.wurtzitane.avogadro.api.StructureConstraints.fromJson(object.getAsJsonArray("constraints")).apply(structure);
+            structure = io.github.wurtzitane.avogadro.api.StructureConstraints
+                    .fromJson(object.getAsJsonArray("constraints")).apply(structure);
+        }
+        if (object.has("constraints")) {
+            object = object.deepCopy();
+            JsonObject metadata = object.has("inspection") ? object.getAsJsonObject("inspection") : new JsonObject();
+            metadata.addProperty("geometry_constraints", object.get("constraints").toString());
+            object.add("inspection", metadata);
         }
         if (object.has("crystal")) {
             var cell = io.github.wurtzitane.avogadro.api.CrystalCell.fromJson(object.getAsJsonObject("crystal"));
@@ -562,15 +650,23 @@ public final class MoleculeLoader {
         }
         if (formula == null)
             formula = formula(structure);
+        var moleculeTags = new LinkedHashSet<String>();
+        for (String tag : strings(object, "molecule_tags", true))
+            moleculeTags.add(identifier(tag).toString());
+        require(moleculeTags.size() <= 256, "At most 256 molecule tags are allowed");
+        if (object.has("presentation"))
+            require(object.get("presentation").isJsonObject(), "presentation must be an object");
+        var presentation = io.github.wurtzitane.avogadro.api.MoleculePresentation.fromJson(
+                object.has("presentation") ? object.getAsJsonObject("presentation") : new JsonObject(), moleculeTags);
         return new MoleculeDef(id, structure, formula, items, itemTags, fluids, fluidTags, materials, matchContainers,
-                name, generateItem, inspection(object, structure, inherited));
+                name, generateItem, inspection(object, structure, inherited), presentation);
     }
 
     /**
      * Enriches structural fragment metadata into the JSON object representation.
      *
      * @param source source JSON object
-     * @param fragment structure fragment instance
+     * @param fragment structure fragment
      * @return enriched {@link JsonObject}
      */
     private static JsonObject fragmentMetadata(JsonObject source,
@@ -612,7 +708,7 @@ public final class MoleculeLoader {
      * Builds molecule inspection metadata from JSON definitions and structural contexts.
      *
      * @param object JSON object containing inspection data
-     * @param structure molecule structure instance
+     * @param structure atom positions, bonds and structure annotations
      * @param base base molecule inspection instance to inherit from
      * @return constructed {@link io.github.wurtzitane.avogadro.api.MoleculeInspection}
      */
@@ -630,6 +726,7 @@ public final class MoleculeLoader {
             });
         if (object.has("atom_configurations"))
             object.getAsJsonObject("atom_configurations").entrySet().forEach(entry -> {
+                require(entry.getKey().matches("0|[1-9][0-9]*"), "Noncanonical atomic index");
                 int index = Integer.parseInt(entry.getKey());
                 require(index >= 0 && index < structure.atoms().size(), "Atomic configuration index outside molecule");
                 atoms.put(index, io.github.wurtzitane.avogadro.api.AtomicConfiguration
@@ -640,7 +737,7 @@ public final class MoleculeLoader {
             for (int i = 0; i < explicit.size(); i++) {
                 var atom = explicit.get(i).getAsJsonObject();
                 if (atom.has("nuclear"))
-                    atoms.put(i, io.github.wurtzitane.avogadro.api.AtomicConfiguration
+                    atoms.putIfAbsent(i, io.github.wurtzitane.avogadro.api.AtomicConfiguration
                             .fromJson(atom.getAsJsonObject("nuclear")));
             }
         }
@@ -686,7 +783,8 @@ public final class MoleculeLoader {
             for (String key : atom.keySet())
                 require(ATOM_FIELDS.contains(key), "unsupported atom field '" + key + "'");
             String symbol = requiredString(atom.get("e"), "atom.e");
-            require(symbol.equals("*") || ELEMENT_SYMBOL.matcher(symbol).matches(), "atom.e must be an element symbol or *");
+            require(symbol.equals("*") || ELEMENT_SYMBOL.matcher(symbol).matches(),
+                    "atom.e must be an element symbol or *");
             builder.addAtom(AtomElement.bySymbol(symbol), coordinate(atom, "x"), coordinate(atom, "y"),
                     coordinate(atom, "z"), AtomAnnotation.fromJson(atom, symbol));
         }
@@ -709,7 +807,7 @@ public final class MoleculeLoader {
      *
      * @param object atom JSON object
      * @param key coordinate key string (e.g., "x", "y", "z")
-     * @return coordinate float value
+     * @return finite coordinate in structure units
      */
     private static float coordinate(JsonObject object, String key) {
         JsonElement element = object.get(key);
@@ -728,10 +826,14 @@ public final class MoleculeLoader {
      */
     private static int index(JsonElement element) {
         require(element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber(), "bond index must be an integer");
-        double value = element.getAsDouble();
-        require(Double.isFinite(value) && value == Math.floor(value) && value >= 0 && value <= Integer.MAX_VALUE,
-                "bond index must be a nonnegative integer");
-        return (int) value;
+        int value;
+        try {
+            value = element.getAsBigDecimal().intValueExact();
+        } catch (ArithmeticException invalid) {
+            throw new IllegalArgumentException("bond index must be an exact integer", invalid);
+        }
+        require(value >= 0, "bond index must be a nonnegative integer");
+        return value;
     }
 
     /**
@@ -743,10 +845,14 @@ public final class MoleculeLoader {
     private static BondType bondType(JsonElement element) {
         require(element.isJsonPrimitive(), "bond type must be a string or number");
         if (element.getAsJsonPrimitive().isNumber()) {
-            int order = index(element);
-            return order >= 4
-                    ? BondType.QUADRUPLE
-                    : order == 3 ? BondType.TRIPLE : order == 2 ? BondType.DOUBLE : BondType.SINGLE;
+            int order = element.getAsBigDecimal().intValueExact();
+            require(order >= 1 && order <= 4, "Bond order must be 1..4");
+            return switch (order) {
+                case 2 -> BondType.DOUBLE;
+                case 3 -> BondType.TRIPLE;
+                case 4 -> BondType.QUADRUPLE;
+                default -> BondType.SINGLE;
+            };
         }
         String text = requiredString(element, "bond type").trim().toUpperCase(Locale.ROOT);
         return switch (text) {
@@ -821,6 +927,14 @@ public final class MoleculeLoader {
         return element.getAsString();
     }
 
+    /** Accounts for copied selector strings and list storage, independently of compact source JSON. */
+    private static long associationBytes(MoleculeDef definition) {
+        return java.util.stream.Stream
+                .of(definition.items(), definition.itemTags(), definition.fluids(), definition.fluidTags(),
+                        definition.materials())
+                .flatMap(java.util.Collection::stream).mapToLong(value -> 32L + value.length() * 2L).sum();
+    }
+
     /**
      * Computes the union of two string lists while preserving insertion order and uniqueness.
      *
@@ -833,19 +947,22 @@ public final class MoleculeLoader {
             return List.of();
         LinkedHashSet<String> values = new LinkedHashSet<>(first);
         values.addAll(second);
+        require(values.size() <= 1024, "Resolved association list exceeds 1024 entries");
         return List.copyOf(values);
     }
 
     /**
      * Computes the chemical formula string for a molecule structure.
      *
-     * @param structure molecule structure instance
+     * @param structure atom positions, bonds and structure annotations
      * @return formatted chemical formula string with subscript characters
      */
     public static String formula(MoleculeStructure structure) {
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (MoleculeStructure.Atom atom : structure.atoms())
-            counts.merge(atom.element().symbol().equals("*") ? atom.annotation().label() : atom.element().symbol(), 1, Integer::sum);
+            counts.merge(atom.element().symbol().equals("*")
+                    ? "[R:" + atom.annotation().label() + "]"
+                    : atom.element().symbol(), 1, Integer::sum);
         StringBuilder result = new StringBuilder();
         take(counts, result, "C");
         take(counts, result, "H");
@@ -884,7 +1001,7 @@ public final class MoleculeLoader {
     /**
      * Extracts an error message string from a runtime exception.
      *
-     * @param error runtime exception instance
+     * @param error runtime exception
      * @return error message string or class simple name
      */
     private static String message(RuntimeException error) {

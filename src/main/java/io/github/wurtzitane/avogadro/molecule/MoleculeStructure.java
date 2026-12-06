@@ -27,6 +27,9 @@ public final class MoleculeStructure {
 
     /** Validated tetrahedral assignments; absence means unspecified, never an inferred R/S label. */
     private final Map<Integer, StereoConfiguration> stereochemistry;
+
+    /** Authored isotope masses needed to verify absolute stereo priorities after a snapshot. */
+    private final Map<Integer, Integer> isotopeMasses;
     /** Preselected annotation labels; ordinary structures pay no per-atom label traversal cost. */
     private final List<Atom> annotatedAtoms;
 
@@ -57,6 +60,7 @@ public final class MoleculeStructure {
 
     /**
      * Freezes geometry and its already validated load-time assignments.
+     *
      * @param id structure identifier
      * @param formula display formula
      * @param atoms complete atom list
@@ -65,15 +69,23 @@ public final class MoleculeStructure {
      */
     private MoleculeStructure(String id, String formula, List<Atom> atoms, List<Bond> bonds,
             Map<Integer, StereoConfiguration> stereochemistry) {
+        this(id, formula, atoms, bonds, stereochemistry, Map.of());
+    }
+
+    /** Creates complete immutable geometry with retained isotope inputs for stereo verification. */
+    private MoleculeStructure(String id, String formula, List<Atom> atoms, List<Bond> bonds,
+            Map<Integer, StereoConfiguration> stereochemistry, Map<Integer, Integer> isotopeMasses) {
         this.id = id;
         this.formula = formula;
         this.atoms = List.copyOf(atoms);
         this.bonds = List.copyOf(bonds);
         this.stereochemistry = Map.copyOf(stereochemistry);
-        annotatedAtoms = this.atoms.stream().filter(atom -> !atom.annotation().label().isEmpty()
-                || atom.annotation().radicalElectrons() != 0).toList();
+        this.isotopeMasses = Map.copyOf(isotopeMasses);
+        annotatedAtoms = this.atoms.stream()
+                .filter(atom -> !atom.annotation().label().isEmpty() || atom.annotation().radicalElectrons() != 0)
+                .toList();
 
-        float cx = 0f, cy = 0f, cz = 0f;
+        float cx = 0, cy = 0, cz = 0;
         for (Atom atom : this.atoms) {
             cx += atom.x();
             cy += atom.y();
@@ -93,6 +105,8 @@ public final class MoleculeStructure {
             if (distance > max)
                 max = distance;
         }
+        if (!Float.isFinite(centerX) || !Float.isFinite(centerY) || !Float.isFinite(centerZ) || !Float.isFinite(max))
+            throw new IllegalArgumentException("Molecule bounds exceed finite renderer range");
         radius = max;
     }
 
@@ -117,6 +131,7 @@ public final class MoleculeStructure {
         atoms = source.atoms;
         bonds = source.bonds;
         stereochemistry = source.stereochemistry;
+        isotopeMasses = source.isotopeMasses;
         annotatedAtoms = source.annotatedAtoms;
         centerX = source.centerX;
         centerY = source.centerY;
@@ -162,9 +177,10 @@ public final class MoleculeStructure {
     }
 
     /**
-     * Returns immutable, load-time CIP assignments keyed by index in {@link #atoms()}.
-     * Unspecified centers and explicit-coordinate structures have no entries. A visible
-     * tetrahedral arrangement alone does not establish an authored configuration.
+     * Returns immutable, load-time CIP assignments keyed by index in {@link #atoms()}. Unspecified centers and
+     * explicit-coordinate structures have no entries. A visible tetrahedral arrangement alone does not establish an
+     * authored configuration.
+     *
      * @return supplied, validated R/S assignments
      */
     public Map<Integer, StereoConfiguration> stereochemistry() {
@@ -173,12 +189,16 @@ public final class MoleculeStructure {
 
     /**
      * Returns the load-time selection of atoms needing an external-group or radical label.
+     *
      * @return immutable subset of the atom list
      */
-    public List<Atom> annotatedAtoms() { return annotatedAtoms; }
+    public List<Atom> annotatedAtoms() {
+        return annotatedAtoms;
+    }
 
     /**
      * Reports unresolved wildcard groups, whose mass and internal chemistry are unknown.
+     *
      * @return whether any wildcard placeholder remains
      */
     public boolean hasExternalGroups() {
@@ -187,6 +207,7 @@ public final class MoleculeStructure {
 
     /**
      * Copies atom-local annotations without changing geometry or validated stereochemistry.
+     *
      * @param annotations replacement annotations keyed by existing atom index
      * @return immutable annotated structure
      */
@@ -196,38 +217,45 @@ public final class MoleculeStructure {
             var atom = atoms.get(index);
             result.set(index, new Atom(atom.element(), atom.position(), annotation));
         });
-        return new MoleculeStructure(id, formula, result, bonds, stereochemistry);
+        return new MoleculeStructure(id, formula, result, bonds, stereochemistry, isotopeMasses);
     }
 
     /**
-     * Repositions the same graph while preserving annotations and absolute configurations.
-     * A specified tetrahedron may not become flat or change handedness. This supports
-     * rigid bond/torsion constraints without recomputing priorities or chemistry in a viewer.
+     * Repositions the same graph while preserving annotations and absolute configurations. A specified tetrahedron may
+     * not become flat or change handedness. This supports rigid bond/torsion constraints without recomputing priorities
+     * or chemistry in a viewer.
+     *
      * @param positions exactly one finite position per existing atom
      * @return immutable repositioned structure
      * @throws IllegalArgumentException if atom counts differ or a specified center is inverted/flattened
      */
     public MoleculeStructure withPositions(List<Vector3f> positions) {
-        if (positions.size() != atoms.size()) throw new IllegalArgumentException("A position is required for every atom");
+        if (positions.size() != atoms.size())
+            throw new IllegalArgumentException("A position is required for every atom");
         List<Atom> replacement = new ArrayList<>(atoms.size());
         for (int i = 0; i < atoms.size(); i++)
             replacement.add(new Atom(atoms.get(i).element(), positions.get(i), atoms.get(i).annotation()));
         for (int center : stereochemistry.keySet()) {
             List<Integer> neighbors = new ArrayList<>(4);
             for (Bond bond : bonds) {
-                if (bond.from() == center) neighbors.add(bond.to());
-                else if (bond.to() == center) neighbors.add(bond.from());
+                if (bond.from() == center)
+                    neighbors.add(bond.to());
+                else if (bond.to() == center)
+                    neighbors.add(bond.from());
             }
-            if (neighbors.size() != 4) throw new IllegalArgumentException("Specified tetrahedral center has incomplete connectivity");
+            if (neighbors.size() != 4)
+                throw new IllegalArgumentException("Specified tetrahedral center has incomplete connectivity");
             double before = tetrahedron(atoms, neighbors), after = tetrahedron(replacement, neighbors);
             if (Math.abs(after) < 1e-8 || Math.signum(before) != Math.signum(after))
-                throw new IllegalArgumentException("Position change inverts or flattens specified stereocenter " + center);
+                throw new IllegalArgumentException(
+                        "Position change inverts or flattens specified stereocenter " + center);
         }
-        return new MoleculeStructure(id, formula, replacement, bonds, stereochemistry);
+        return new MoleculeStructure(id, formula, replacement, bonds, stereochemistry, isotopeMasses);
     }
 
     /**
      * Computes the oriented determinant of four ligand positions for load-time validation.
+     *
      * @param values atom coordinates
      * @param neighbors four ligand indices in the same order for both compared structures
      * @return signed volume multiplied by six
@@ -241,7 +269,94 @@ public final class MoleculeStructure {
     }
 
     /**
+     * Returns authored isotope masses used for stereo priorities; no electron or neutron inspection data is inferred.
+     *
+     * @return immutable zero-based atom-index to mass-number map
+     */
+    public Map<Integer, Integer> isotopeMasses() {
+        return isotopeMasses;
+    }
+
+    /**
+     * Retains explicit isotope inputs before validating absolute labels from coordinates.
+     *
+     * @param masses canonical atom indices and positive mass numbers, at most 10000
+     * @return complete geometry with retained isotope inputs
+     * @throws IllegalArgumentException for invalid indices, mass numbers, or a mass below the proton count
+     */
+    public MoleculeStructure withIsotopeMasses(Map<Integer, Integer> masses) {
+        for (var entry : masses.entrySet()) {
+            int index = entry.getKey(), mass = entry.getValue();
+            if (index < 0 || index >= atoms.size() || mass < 1 || mass > 10000)
+                throw new IllegalArgumentException("Invalid isotope index or mass number");
+            var element = io.github.wurtzitane.avogadro.api.ElementCatalog
+                    .bySymbol(atoms.get(index).element().symbol());
+            if (mass < element.atomicNumber())
+                throw new IllegalArgumentException("Isotope mass is below its proton count");
+        }
+        var result = new MoleculeStructure(id, formula, atoms, bonds, stereochemistry, masses);
+        StereoGeometry.validateAssignments(result, stereochemistry);
+        return result;
+    }
+
+    /**
+     * Restores absolute labels from a saved explicit graph after independently checking its geometry and priorities.
+     *
+     * @param assignments zero-based centers and absolute R/S configurations
+     * @return the same complete geometry with verified labels
+     * @throws IllegalArgumentException if any label disagrees with the coordinates or graph
+     */
+    public MoleculeStructure withValidatedStereochemistry(Map<Integer, StereoConfiguration> assignments) {
+        StereoGeometry.validateAssignments(this, assignments);
+        return withStereochemistry(assignments);
+    }
+
+    /**
+     * Transfers labels to contiguous translated copies of one source graph, as used by finite crystal previews. No
+     * bonds may be added, removed or reordered; every copy must be a translation of the original coordinates.
+     *
+     * @param source original immutable cell graph
+     * @return repeated geometry with remapped absolute configurations
+     * @throws IllegalArgumentException if the repeated graph or coordinates differ
+     */
+    public MoleculeStructure withTranslatedStereochemistry(MoleculeStructure source) {
+        if (source.stereochemistry.isEmpty())
+            return this;
+        int count = source.atoms.size();
+        if (count == 0 || atoms.size() % count != 0 || bonds.size() != source.bonds.size() * (atoms.size() / count))
+            throw new IllegalArgumentException("Stereo repetition requires complete copies of the source graph");
+        Map<Integer, StereoConfiguration> assignments = new java.util.LinkedHashMap<>();
+        Map<Integer, Integer> repeatedMasses = new java.util.LinkedHashMap<>();
+        for (int offset = 0; offset < atoms.size(); offset += count) {
+            double dx = atoms.get(offset).x() - source.atoms.getFirst().x();
+            double dy = atoms.get(offset).y() - source.atoms.getFirst().y();
+            double dz = atoms.get(offset).z() - source.atoms.getFirst().z();
+            for (int i = 0; i < count; i++) {
+                Atom atom = atoms.get(offset + i), original = source.atoms.get(i);
+                if (!atom.element().equals(original.element()) || Math.abs(atom.x() - original.x() - dx) > .001
+                        || Math.abs(atom.y() - original.y() - dy) > .001
+                        || Math.abs(atom.z() - original.z() - dz) > .001)
+                    throw new IllegalArgumentException(
+                            "Stereo repetition must preserve the source positions by translation");
+            }
+            int bondOffset = offset / count * source.bonds.size();
+            for (int i = 0; i < source.bonds.size(); i++) {
+                Bond original = source.bonds.get(i), bond = bonds.get(bondOffset + i);
+                if (bond.from() != original.from() + offset || bond.to() != original.to() + offset
+                        || bond.type() != original.type())
+                    throw new IllegalArgumentException("Stereo repetition must preserve source bonds");
+            }
+            for (var entry : source.isotopeMasses.entrySet())
+                repeatedMasses.put(offset + entry.getKey(), entry.getValue());
+            for (var entry : source.stereochemistry.entrySet())
+                assignments.put(offset + entry.getKey(), entry.getValue());
+        }
+        return new MoleculeStructure(id, formula, atoms, bonds, assignments, repeatedMasses);
+    }
+
+    /**
      * Attaches validated assignments without exposing an unchecked public label setter.
+     *
      * @param assignments assignments produced by the stereo loader or verified disk cache
      * @return immutable structure containing the assignments
      */
@@ -249,7 +364,7 @@ public final class MoleculeStructure {
         for (var entry : assignments.entrySet())
             if (entry.getKey() < 0 || entry.getKey() >= atoms.size() || entry.getValue() == null)
                 throw new IllegalArgumentException("Invalid tetrahedral atom index or configuration");
-        return new MoleculeStructure(id, formula, atoms, bonds, assignments);
+        return new MoleculeStructure(id, formula, atoms, bonds, assignments, isotopeMasses);
     }
 
     /**
@@ -302,6 +417,7 @@ public final class MoleculeStructure {
 
         /**
          * Creates an ordinary atom, retaining the existing two-argument API.
+         *
          * @param element rendering element
          * @param position coordinates copied by the canonical constructor
          */
@@ -457,6 +573,7 @@ public final class MoleculeStructure {
 
         /**
          * Adds an atom with explicit external-group or radical metadata.
+         *
          * @param element element or wildcard rendering identity
          * @param x horizontal coordinate
          * @param y vertical coordinate
@@ -472,7 +589,8 @@ public final class MoleculeStructure {
         /**
          * Adds a single chemical bond between two atom indices.
          *
-         * @param from source atom index 5 * @param to target atom index
+         * @param from source atom index
+         * @param to target atom index
          * @return this {@link Builder}
          */
         public Builder bond(int from, int to) {
@@ -485,7 +603,7 @@ public final class MoleculeStructure {
          *
          * @param from source atom index
          * @param to target atom index
-         * @param type bond type instance
+         * @param type bond type
          * @return this {@link Builder}
          */
         public Builder bond(int from, int to, BondType type) {
@@ -498,15 +616,26 @@ public final class MoleculeStructure {
          *
          * @return this {@link Builder}
          */
+        /** Existing edges are authoritative during an automatic neighbor pass. */
+        private java.util.Set<Long> automaticEdges;
+
         public Builder autoBond() {
-            if (atoms.size() >= 128 && autoBondGrid())
-                return this;
-            for (int i = 0; i < atoms.size(); i++) {
-                for (int j = i + 1; j < atoms.size(); j++) {
-                    autoBondPair(i, j);
+            automaticEdges = new java.util.HashSet<>();
+            for (Bond bond : bonds)
+                automaticEdges.add(((long) Math.min(bond.from(), bond.to()) << 32)
+                        | (Math.max(bond.from(), bond.to()) & 0xffffffffL));
+            try {
+                if (atoms.size() >= 128 && autoBondGrid())
+                    return this;
+                for (int i = 0; i < atoms.size(); i++) {
+                    for (int j = i + 1; j < atoms.size(); j++) {
+                        autoBondPair(i, j);
+                    }
                 }
+                return this;
+            } finally {
+                automaticEdges = null;
             }
-            return this;
         }
 
         /** Spatial cell grid container for accelerated neighbor searching during auto-bonding. */
@@ -562,7 +691,7 @@ public final class MoleculeStructure {
             /**
              * Adds an atom index into the spatial cell grid.
              *
-             * 5 * @param atom atom index
+             * @param atom atom index
              *
              * @param cellX cell X coordinate
              * @param cellY cell Y coordinate
@@ -669,7 +798,7 @@ public final class MoleculeStructure {
             float ri = first.element().radius(), rj = second.element().radius();
             float dx = first.x() - second.x(), dy = first.y() - second.y(), dz = first.z() - second.z();
             float dist = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (dist < (ri + rj) * 1.3f)
+            if (dist < (ri + rj) * 1.3f && automaticEdges.add(((long) i << 32) | (j & 0xffffffffL)))
                 bonds.add(new Bond(i, j, BondType.SINGLE));
         }
 
@@ -682,7 +811,11 @@ public final class MoleculeStructure {
         public MoleculeStructure build() {
             if (atoms.isEmpty())
                 throw new IllegalArgumentException("A molecule must contain at least one atom");
+            java.util.Set<Long> edges = new java.util.HashSet<>();
             for (Bond bond : bonds) {
+                long edge = ((long) Math.min(bond.from, bond.to) << 32) | (Math.max(bond.from, bond.to) & 0xffffffffL);
+                if (!edges.add(edge))
+                    throw new IllegalArgumentException("Duplicate molecule bond");
                 if (bond.from < 0 || bond.to < 0 || bond.from >= atoms.size() || bond.to >= atoms.size())
                     throw new IllegalArgumentException("Bond index is outside the atom array");
                 if (bond.from == bond.to)

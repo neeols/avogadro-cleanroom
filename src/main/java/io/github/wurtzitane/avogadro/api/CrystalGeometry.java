@@ -56,7 +56,8 @@ public final class CrystalGeometry {
                     Vector3f shift = cell.position(i, j, k).sub(origin);
 
                     for (var atom : source.atoms()) {
-                        result.addAtom(atom.element(), atom.x() + shift.x, atom.y() + shift.y, atom.z() + shift.z);
+                        result.addAtom(atom.element(), atom.x() + shift.x, atom.y() + shift.y, atom.z() + shift.z,
+                                atom.annotation());
                     }
 
                     if (bonds) {
@@ -70,6 +71,7 @@ public final class CrystalGeometry {
             }
         }
 
-        return result.build();
+        var geometry = result.build();
+        return bonds ? geometry.withTranslatedStereochemistry(source) : geometry;
     }
 }

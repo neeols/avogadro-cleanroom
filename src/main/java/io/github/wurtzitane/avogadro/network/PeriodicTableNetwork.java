@@ -14,7 +14,7 @@ import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import net.minecraftforge.fml.relauncher.Side;
 
-/** Handles network communication and packet serialization for periodic table item resizing actions. */
+/** Synchronizes periodic-table item resizing and transient painting-category pulses. */
 public final class PeriodicTableNetwork {
 
     /** Simple network wrapper channel instance for periodic table network messages. */
@@ -25,6 +25,129 @@ public final class PeriodicTableNetwork {
     /** Registers network message handlers and packet channels on the server side. */
     public static void register() {
         CHANNEL.registerMessage(ResizeHandler.class, ResizeRequest.class, 0, Side.SERVER);
+        CHANNEL.registerMessage(FlashRequestHandler.class, FlashRequest.class, 1, Side.SERVER);
+        CHANNEL.registerMessage(FlashClientHandler.class, FlashEvent.class, 2, Side.CLIENT);
+    }
+
+    /** Requests a shared painting pulse; every receiving client chooses its own visual settings. */
+    public static void requestCategoryFlash(io.github.wurtzitane.avogadro.entity.PeriodicTableEntity table,
+            String category) {
+        CHANNEL.sendToServer(new FlashRequest(table, category));
+    }
+
+    /** Small transient event. Colors, duration and repeat count never travel over the network. */
+    public static class CategoryPulse implements IMessage {
+        private int entityId, dimension;
+        private java.util.UUID uuid;
+        private String category;
+        private boolean valid;
+
+        public CategoryPulse() {}
+
+        CategoryPulse(io.github.wurtzitane.avogadro.entity.PeriodicTableEntity table, String category) {
+            entityId = table.getEntityId();
+            dimension = table.dimension;
+            uuid = table.getUniqueID();
+            this.category = category;
+            valid = validCategory(category);
+        }
+
+        @Override
+        public void toBytes(ByteBuf buffer) {
+            buffer.writeInt(entityId).writeInt(dimension).writeLong(uuid.getMostSignificantBits())
+                    .writeLong(uuid.getLeastSignificantBits());
+            net.minecraftforge.fml.common.network.ByteBufUtils.writeUTF8String(buffer, category);
+        }
+
+        @Override
+        public void fromBytes(ByteBuf buffer) {
+            valid = false;
+            if (buffer.readableBytes() < 25 || buffer.readableBytes() > 90)
+                return;
+            try {
+                entityId = buffer.readInt();
+                dimension = buffer.readInt();
+                uuid = new java.util.UUID(buffer.readLong(), buffer.readLong());
+                category = net.minecraftforge.fml.common.network.ByteBufUtils.readUTF8String(buffer);
+                valid = buffer.readableBytes() == 0 && validCategory(category);
+            } catch (RuntimeException malformed) {
+                valid = false;
+            }
+        }
+    }
+
+    /** Client request, with a distinct wire ID from the server event. */
+    public static final class FlashRequest extends CategoryPulse {
+        public FlashRequest() {}
+
+        private FlashRequest(io.github.wurtzitane.avogadro.entity.PeriodicTableEntity table, String category) {
+            super(table, category);
+        }
+    }
+
+    /** Server-validated pulse delivered to clients tracking this painting. */
+    public static final class FlashEvent extends CategoryPulse {
+        public FlashEvent() {}
+
+        private FlashEvent(io.github.wurtzitane.avogadro.entity.PeriodicTableEntity table, String category) {
+            super(table, category);
+        }
+    }
+
+    private static boolean validCategory(String category) {
+        return category != null && category.length() <= 32 && io.github.wurtzitane.avogadro.api.ElementCatalog
+                .elements().stream().anyMatch(element -> category.equals(element.category()));
+    }
+
+    /** Validates the live painting and reach on the server before notifying its observers. */
+    public static final class FlashRequestHandler implements IMessageHandler<FlashRequest, IMessage> {
+        private static final java.util.Map<EntityPlayerMP, Long> LAST_PULSE = new java.util.WeakHashMap<>();
+
+        @Override
+        public IMessage onMessage(FlashRequest message, MessageContext context) {
+            CategoryPulse pulse = message;
+            if (!pulse.valid)
+                return null;
+            EntityPlayerMP player = context.getServerHandler().player;
+            player.getServerWorld().addScheduledTask(() -> {
+                if (player.isDead || player.dimension != pulse.dimension)
+                    return;
+                var entity = player.world.getEntityByID(pulse.entityId);
+                if (!(entity instanceof io.github.wurtzitane.avogadro.entity.PeriodicTableEntity table) || table.isDead
+                        || !table.getUniqueID().equals(pulse.uuid))
+                    return;
+                var eye = player.getPositionEyes(1);
+                double reach = Math
+                        .clamp(player.getEntityAttribute(net.minecraft.entity.player.EntityPlayer.REACH_DISTANCE)
+                                .getAttributeValue(), 0, 16);
+                var end = eye.add(player.getLook(1).scale(reach));
+                var hit = table.getEntityBoundingBox().grow(.05).calculateIntercept(eye, end);
+                if (hit == null)
+                    return;
+                var obstacle = player.world.rayTraceBlocks(eye, hit.hitVec, false, true, false);
+                if (obstacle != null && obstacle.hitVec.squareDistanceTo(eye) + .01 < hit.hitVec.squareDistanceTo(eye))
+                    return;
+                long now = System.nanoTime();
+                Long previous = LAST_PULSE.get(player);
+                if (previous != null && now - previous < 100_000_000L)
+                    return;
+                LAST_PULSE.put(player, now);
+                CHANNEL.sendToAllTracking(new FlashEvent(table, pulse.category), table);
+            });
+            return null;
+        }
+    }
+
+    /** Uses the sided proxy so dedicated servers never resolve client rendering classes. */
+    public static final class FlashClientHandler implements IMessageHandler<FlashEvent, IMessage> {
+        @Override
+        public IMessage onMessage(FlashEvent message, MessageContext context) {
+            CategoryPulse pulse = message;
+            if (pulse.valid)
+                io.github.wurtzitane.avogadro.Avogadro.proxy.flashPeriodicTable(pulse.dimension, pulse.entityId,
+                        pulse.uuid, pulse.category);
+            return null;
+        }
     }
 
     /**
@@ -142,7 +265,7 @@ public final class PeriodicTableNetwork {
          * Handles incoming resize requests on the server thread.
          *
          * @param message incoming resize request message
-         * @param context message context instance
+         * @param context message context
          * @return response message, or {@code null}
          */
         @Override

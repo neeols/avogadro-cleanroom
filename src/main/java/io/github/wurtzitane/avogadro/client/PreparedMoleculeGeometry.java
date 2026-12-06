@@ -4,6 +4,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.LinkedHashMap;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 
@@ -33,7 +34,7 @@ final class PreparedMoleculeGeometry {
     private static long reserved;
 
     /**
-     * Record representing a cache lookup key for prepared molecule geometry.
+     * The geometry and style inputs that determine whether prepared mesh data can be reused.
      *
      * @param molecule molecule structure
      * @param cubic whether geometry is cubic
@@ -128,12 +129,14 @@ final class PreparedMoleculeGeometry {
                 Thread.currentThread().interrupt();
                 return null;
             } catch (ExecutionException failure) {
+                release(this);
                 if (!reported) {
                     reported = true;
                     Avogadro.LOGGER.error("Cannot prepare molecule geometry {}", key.molecule.id(), failure.getCause());
                 }
                 return null;
             } catch (CancellationException cancelled) {
+                release(this);
                 return null;
             }
         }
@@ -150,6 +153,7 @@ final class PreparedMoleculeGeometry {
                 Thread.currentThread().interrupt();
                 throw new CancellationException("Molecule preparation interrupted");
             } catch (ExecutionException failure) {
+                release(this);
                 throw new IllegalStateException("Cannot prepare molecule geometry " + key.molecule.id(),
                         failure.getCause());
             }
@@ -187,7 +191,11 @@ final class PreparedMoleculeGeometry {
         Job existing = JOBS.get(key);
         if (existing != null)
             return existing;
-        long bytes = estimate(molecule, cubic, instanced);
+        Data cached = UiPreviewCache.find(cacheKey(key));
+        if (cached != null) {
+            return new Job(key, 0, CompletableFuture.completedFuture(cached));
+        }
+        long bytes = estimate(molecule, cubic, instanced, style);
         if (bytes > MAX_BYTES)
             throw new IllegalArgumentException("Molecule geometry exceeds the 128 MiB preparation limit");
         var oldest = JOBS.values().iterator();
@@ -251,6 +259,35 @@ final class PreparedMoleculeGeometry {
      */
     static Data prepare(MoleculeStructure molecule, boolean cubic, ElementPalette.Snapshot palette, boolean instanced,
             MoleculeStyle style) {
+        Key key = new Key(molecule, !instanced && cubic, palette.revision(), instanced, style);
+        return UiPreviewCache.get(cacheKey(key), () -> {
+            UiGeometryDiskCache disk = UiPreviewCache.disk();
+            long generation = disk == null ? 0 : disk.generation();
+            String fingerprint = disk == null || !io.github.wurtzitane.avogadro.Config.UI_CACHE_PERSIST.get()
+                    || !io.github.wurtzitane.avogadro.Config.UI_CACHE_ENABLED.get()
+                            ? null
+                            : UiGeometryDiskCache.key(molecule, cubic, palette, instanced, style);
+            if (fingerprint != null) {
+                Data saved = disk.read(fingerprint, instanced);
+                if (saved != null) {
+                    return saved;
+                }
+            }
+            Data data = build(molecule, cubic, palette, instanced, style);
+            if (fingerprint != null) {
+                disk.write(fingerprint, data, generation);
+            }
+            return data;
+        }, Data::bytes);
+    }
+
+    private static UiPreviewCache.Key cacheKey(Key key) {
+        return new UiPreviewCache.Key("vertices", key, null);
+    }
+
+    /** Worker-only construction used when neither a memory result nor a validated disk payload exists. */
+    private static Data build(MoleculeStructure molecule, boolean cubic, ElementPalette.Snapshot palette,
+            boolean instanced, MoleculeStyle style) {
         GeometryPreparation.checkCancelled();
         if (instanced) {
             MoleculeInstances instances = new MoleculeInstances(molecule, palette, style);
@@ -273,7 +310,7 @@ final class PreparedMoleculeGeometry {
      * Converts a float array into a read-only native-ordered byte buffer.
      *
      * @param values float array
-     * @return ByteBuffer instance
+     * @return read-only, native-order bytes positioned at the first encoded float
      */
     private static ByteBuffer floats(float[] values) {
         ByteBuffer result = BufferUtils.createByteBuffer(values.length * Float.BYTES);
@@ -303,11 +340,29 @@ final class PreparedMoleculeGeometry {
      * @param instanced whether geometry is instanced
      * @return estimated byte count
      */
-    private static long estimate(MoleculeStructure molecule, boolean cubic, boolean instanced) {
-        long atoms = molecule.atoms().size(), bonds = molecule.bonds().size();
-        if (instanced)
-            return (atoms * MoleculeInstances.ATOM_STRIDE * 4L) + (bonds * MoleculeInstances.BOND_STRIDE * 4L * 3L);
+    private static long estimate(MoleculeStructure molecule, boolean cubic, boolean instanced, MoleculeStyle style) {
+        long atomCount = molecule.atoms().size();
+        long bondCount = molecule.bonds().size();
         // Each multiple bond has at most three cylinders. Degenerate bonds use less.
-        return (atoms * (cubic ? 36 : 840) + bonds * (cubic ? 24 : 60) * 3) * 16;
+        long maxCylinderCount = bondCount * 3;
+        if (instanced) {
+            long atomFloats = atomCount * MoleculeInstances.ATOM_STRIDE;
+            long bondFloats = maxCylinderCount * MoleculeInstances.BOND_STRIDE;
+            return (atomFloats + bondFloats) * Float.BYTES;
+        }
+
+        int atomVertices;
+        int cylinderVertices;
+        if (cubic) {
+            atomVertices = 36;
+            cylinderVertices = 24;
+        } else {
+            int detail = style.detail();
+            atomVertices = detail == 14 ? 840 : detail * (detail / 2) * 6;
+            cylinderVertices = (detail == 14 ? 10 : detail) * 6;
+        }
+        long vertexCount = atomCount * atomVertices + maxCylinderCount * cylinderVertices;
+        int vertexBytes = 3 * Float.BYTES + Integer.BYTES;
+        return vertexCount * vertexBytes;
     }
 }
